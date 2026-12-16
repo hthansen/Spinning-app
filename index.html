@@ -175,6 +175,34 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
 .btns button{flex:1;min-height:50px;border-radius:12px;border:1px solid var(--line);background:#1a2420;font-weight:700}
 .btns button.pri{background:var(--acc);color:#140a05;border:0}
 .msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2a1a12;border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:9;max-width:92%;font-size:15px}
+.dim{opacity:.35;pointer-events:none}
+.chal{background:#2a1a12;border:1px solid var(--acc);border-radius:16px;padding:14px 16px;display:grid;gap:8px;margin-bottom:6px}
+.chal b{font-size:20px}.chal .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.chal .go{margin:0;padding:0 18px}
+.sgrid.hist small{display:block;color:var(--mute);font-size:13px}
+.hcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:8px 0}
+.hcharts>div{background:#1a2420;border-radius:12px;padding:10px 12px}
+#hist h4{margin:12px 0 6px;font-size:14px;color:var(--mute);font-weight:600}.hcharts h4{margin:0 0 4px!important}
+.hsvg{width:100%;height:auto;display:block}
+.pbs{display:flex;gap:8px;flex-wrap:wrap}.pbs span{background:#1a2420;border-radius:10px;padding:6px 10px;font-size:13px;color:var(--mute)}.pbs b{display:block;color:var(--ink);font-family:"Barlow Condensed";font-size:22px}
+.ftpres{background:#2a1a12;border:1px solid var(--acc);border-radius:16px;padding:14px 16px;margin:12px 0;display:grid;gap:4px}
+.ftpres span{color:var(--mute)}.ftpres b{font-family:"Barlow Condensed";font-size:56px;line-height:1}.ftpres small{color:var(--mute)}.ftpres .go{margin-top:8px}
+.linkbox{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d1411;color:var(--ink);font-size:13px}
+.ctrl button[aria-pressed=true]{background:var(--acc);color:#140a05}
+.tv{position:absolute;left:12px;top:96px;z-index:2;min-width:220px;max-width:300px;font-family:"Barlow Condensed",Arial,sans-serif;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+.tv .tvh{display:flex;justify-content:space-between;background:#ffd200;color:#111;font-weight:700;font-size:16px;padding:3px 10px;letter-spacing:.02em;text-transform:uppercase}
+.tv .tvr{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(12,18,16,.88);padding:4px 10px;border-top:1px solid rgba(255,255,255,.08)}
+.tv .tvr.me{background:rgba(70,32,14,.92);box-shadow:inset 4px 0 0 var(--acc)}
+.tv .tvn{font-size:18px;font-weight:700;line-height:1.05}.tv small{display:block;font-size:13px;font-weight:500;color:#c9d3ce;font-family:system-ui,sans-serif}
+.tv b{font-size:22px;color:#ffd200;font-variant-numeric:tabular-nums}
+#view.compact .tv{top:64px}
+@media (max-width:600px){.tv{top:auto;left:auto;bottom:58px;right:8px;min-width:200px;transform:scale(.8);transform-origin:right bottom}#view.compact .tv{top:auto}body>.bign{position:fixed;padding:14px 10px 34px;z-index:50;background:#070b0a}body>.bign:after{content:'Tryck för att stänga';position:absolute;bottom:10px;left:0;right:0;text-align:center;color:var(--mute);font-size:13px}}
+.bign{position:absolute;inset:0;z-index:1;background:rgba(6,10,9,.82);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px;padding:76px 10px 10px;cursor:pointer}
+.bigon .tv,.bigon .grade{display:none}
+.bign div{background:rgba(26,36,32,.9);border-radius:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0}
+.bign span{color:var(--mute);font-size:clamp(13px,2.2vw,20px)}
+.bign b{font-family:"Barlow Condensed";font-size:calc(clamp(44px,10vw,120px)*var(--k,1));line-height:1;font-variant-numeric:tabular-nums}
+.bign small{font-size:.35em;margin-left:4px;color:var(--mute)}
+@media (orientation:portrait){.bign{grid-template-columns:repeat(2,1fr)}.bign b{font-size:calc(clamp(44px,21vw,140px)*var(--k,1))}}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -199,13 +227,16 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
       <section><h2>Föreslagna rutter</h2><div class="routes" id="routes"></div></section>
     </div>
     <div id="raceUI">
+      <div id="chal"></div>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
+      <section id="rrouteS"><h2>Vilket berg?</h2><div class="row" id="rroutes"></div></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
       <section><h2>Etapper</h2><div class="stages" id="stages"></div></section>
       <section><h2>Startfältet</h2><div class="field" id="field"></div>
-        <div style="margin-top:14px"><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
+        <div style="margin-top:14px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
     </div>
+    <section><h2>Min utveckling</h2><div id="hist"></div></section>
     <section>
       <h2>Din profil</h2>
       <div class="prof">
@@ -213,6 +244,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
         <label>Vilopuls<input id="prest" type="number" inputmode="numeric" min="30" max="100"></label>
         <label>Vikt inkl. cykel (kg)<input id="pkg" type="number" inputmode="numeric" min="40" max="160"></label>
         <label>FTP, ungefär (W)<input id="pftp" type="number" inputmode="numeric" min="80" max="500"></label>
+        <label>Namn (visas i utmaningar)<input id="pname" type="text" maxlength="24" autocomplete="nickname"></label>
       </div>
     </section>
     <section>
@@ -224,7 +256,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
       </div>
       <p class="note" id="srcnote"></p>
     </section>
-    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), augusti 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
+    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
   </main>
 </div>
 
@@ -241,6 +273,8 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
       </div>
       <div class="pill clock"><div class="sub" id="clockL" style="color:var(--mute);font-size:13px"></div><div class="big" id="clock">--:--</div></div>
       <div class="ctrl">
+        <button id="bigb" aria-label="Stora siffror">123</button>
+        <button id="snd" aria-label="Ljud av eller på">🔊</button>
         <button id="camb" aria-label="Byt kamera">Kamera</button>
         <button id="cam" aria-label="Byt vy" class="hide">3D</button>
         <button id="spd" aria-label="Spola fram">1×</button>
@@ -249,6 +283,8 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
         <button id="stop" aria-label="Avsluta">■</button>
       </div>
     </div>
+    <div class="tv hide" id="tv"></div>
+    <div class="bign hide" id="bign"></div>
     <div class="alert" id="alert"></div>
     <div class="grade" id="gradeB"></div>
     <div class="tips" id="tip">Trampa igång</div>

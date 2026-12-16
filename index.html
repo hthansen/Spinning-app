@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Spinning prototyp</title>
+<meta name="claude:search" content="En cykelsimulator för inomhuscykel i webbläsaren. Man cyklar kända stigningar som Alpe d'Huez och Stelvio i 3D över riktiga satellitbilder och höjddata, antingen som träningspass med puls, kadens, RPE och intervaller eller som lopp mot datorstyrda ryttare som attackerar i backarna, i endagslopp och etapplopp. Liknar Zwift och ROUVY.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1411;--panel:rgba(10,15,13,.72);--line:rgba(255,255,255,.12);--ink:#f2f5f1;--mute:#a7b3ad;--acc:#ff6a2b;--z1:#8fa3b0;--z2:#3fb4ff;--z3:#3ed48a;--z4:#ffb020;--z5:#ff3d5a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input{font:inherit;font-size:16px}
+.hide{display:none!important}
+
+/* setup */
+.hero{position:relative;min-height:44vh;display:flex;align-items:flex-end;background:#16231c center/cover no-repeat;padding:28px max(16px,calc((100% - 1180px)/2)) 22px}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,20,17,.1) 0%,rgba(13,20,17,.35) 55%,var(--bg) 100%)}
+.hero>div{position:relative;z-index:1;max-width:680px}
+.hero h1{font-size:clamp(40px,7vw,64px);line-height:1;margin:0 0 10px}
+.hero p{margin:0;color:#dfe7e2;font-size:17px}
+.modes{display:flex;gap:6px;margin-top:18px;background:rgba(0,0,0,.45);border-radius:999px;padding:5px;width:max-content;max-width:100%}
+.modes button{min-height:48px;padding:6px 24px;border-radius:999px;border:0;background:none;font-weight:700;font-size:17px}
+.modes button[aria-pressed=true]{background:var(--acc);color:#140a05}
+main{max-width:1180px;margin:0 auto;padding:6px 16px 60px}
+section{margin-top:28px}
+section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.chip{min-height:48px;padding:8px 20px;border-radius:999px;border:1px solid var(--line);background:#16201b;font-weight:600}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#140a05}
+.goals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px}
+.goal{text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:#141d19;min-height:90px}
+.goal b{display:block;font-family:"Barlow Condensed";font-size:22px;line-height:1.1}
+.goal span{color:var(--mute);font-size:14px}
+.goal i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:2px}
+.goal[aria-pressed=true]{border-color:var(--acc);background:#2a1a12}
+.prof{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.prof label{display:block;font-size:14px;color:var(--mute)}
+.prof input{width:100%;margin-top:4px;padding:10px 12px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#141d19;color:var(--ink)}
+.routes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
+.route{border-radius:18px;overflow:hidden;background:#141d19;border:1px solid var(--line);display:flex;flex-direction:column}
+.route .pic{height:170px;background:center/cover;position:relative}
+.route .fit{position:absolute;z-index:1;top:12px;left:12px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
+.route .fit.top{background:var(--acc);color:#140a05}
+.route .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.route h3{margin:0;font-size:26px;line-height:1.05}
+.route .where{color:var(--mute);font-size:14px}
+.route .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
+.route .stats b{display:block;color:var(--ink);font-size:20px;font-family:"Barlow Condensed"}
+.prof-svg{width:100%;height:46px;display:block}
+.go{margin-top:auto;min-height:50px;border:0;border-radius:12px;background:var(--acc);color:#140a05;font-weight:700;font-size:18px}
+.plan{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:2px}
+.planlbl{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}
+.note{color:var(--mute);font-size:14px;margin-top:8px;max-width:760px}
+.credit{color:var(--mute);font-size:13px;margin-top:40px}
+.vid{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
+.vbtn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#1a2420;color:var(--ink);font-weight:600;display:grid;place-items:center;cursor:pointer;padding:0 14px}
+.vid .trim{display:flex;gap:8px}.vid .trim label{flex:1}.vid .trim input{width:100%;min-height:40px;border-radius:8px;border:1px solid var(--line);background:#0f1714;color:var(--ink);padding:4px 8px}
+.field{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
+.field div{display:flex;gap:10px;align-items:center;background:#141d19;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.field i{width:14px;height:28px;border-radius:4px;flex:none}
+.field b{flex:1;font-weight:600}
+.field span{color:var(--mute);font-size:14px}
+.stages{display:flex;gap:10px;flex-wrap:wrap}
+.stages div{flex:1;min-width:220px;border-radius:14px;overflow:hidden;background:#141d19;border:1px solid var(--line)}
+.stages div p{margin:0;padding:8px 12px;font-size:14px;color:var(--mute)}
+.stages div b{display:block;color:var(--ink);font-family:"Barlow Condensed";font-size:22px}
+.devs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.devs span{background:#1a2420;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
+
+/* ride */
+#ride{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto;background:#000}
+#view{grid-column:1;grid-row:1;position:relative;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;position:relative;z-index:0}
+#side{grid-column:2;grid-row:1/3;background:#0d1411;border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+#bottom{grid-column:1;grid-row:2;background:#0d1411;border-top:1px solid var(--line);padding:8px 14px 10px}
+.top{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:10px;align-items:flex-start;pointer-events:none;z-index:2}
+.pill{pointer-events:auto;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.iv{flex:1;max-width:520px}
+.iv .nm{font-family:"Barlow Condensed";font-size:24px;line-height:1}
+.iv .sub{color:var(--mute);font-size:14px}
+.iv .bar{height:6px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:6px;overflow:hidden}
+.iv .bar div{height:100%;background:var(--acc);width:0}
+.clock{text-align:right}
+.clock .big{font-size:30px;line-height:1}
+.ctrl{pointer-events:auto;margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ctrl button{min-width:48px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700;padding:0 10px}
+.tips{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 18px;font-weight:600;white-space:nowrap;max-width:94%;overflow:hidden;text-overflow:ellipsis;z-index:2}
+.tips.hot{background:#c81e3a;border-color:#ff5a74;color:#fff}
+.alert{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:3;background:#c81e3a;color:#fff;font-family:"Barlow Condensed";font-size:30px;padding:6px 22px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);white-space:nowrap;opacity:0;transition:opacity .3s}
+.alert.on{opacity:1}
+.card{background:#141d19;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.card h4{margin:0;font-size:14px;color:var(--mute);font-weight:500;display:flex;justify-content:space-between}
+.card .big{font-size:56px;line-height:1}
+.card .big small{font-size:20px;color:var(--mute);margin-left:4px}
+.zones{display:flex;gap:3px;margin-top:6px}
+.zones div{flex:1;height:10px;border-radius:3px;opacity:.28}
+.zones div.on{opacity:1;outline:2px solid #fff}
+.zones div.tg{opacity:.7}
+.tgt{font-size:14px;color:var(--mute);margin-top:4px}
+.gauge{position:relative;height:10px;background:rgba(255,255,255,.12);border-radius:5px;margin-top:8px}
+.gauge .band{position:absolute;top:0;bottom:0;background:rgba(62,212,138,.45);border-radius:5px}
+.gauge .needle{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;margin-left:-2px;transition:left .4s}
+.rpe{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:6px}
+.rpe div{height:26px;border-radius:4px;display:grid;place-items:center;font-size:13px;font-weight:600;opacity:.3;color:#111}
+.rpe div.on{opacity:1;outline:2px solid #fff}
+.rpelbl{font-size:15px;margin-top:6px}
+.stats4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stats4 div{background:#141d19;border:1px solid var(--line);border-radius:12px;padding:6px 10px}
+.stats4 span{font-size:13px;color:var(--mute);display:block}
+.stats4 b{font-family:"Barlow Condensed";font-size:26px;line-height:1.1}
+.mini3{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini3 .card .big{font-size:36px}
+#profile{width:100%;height:84px;display:block}
+.tl{display:flex;height:10px;gap:1px;margin-top:6px;position:relative;border-radius:3px;overflow:hidden}
+.tl .now{position:absolute;top:0;bottom:0;width:3px;background:#fff}
+.demo{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}
+.demo button{min-height:44px;flex:1;border-radius:10px;border:1px solid var(--line);background:#141d19;font-weight:600;color:var(--ink)}
+.board{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.board div{display:grid;grid-template-columns:24px 8px 1fr auto;gap:8px;align-items:center;padding:4px 6px;border-radius:6px}
+.board div.me{background:#2a1a12;outline:1px solid var(--acc)}
+.board i{width:8px;height:18px;border-radius:2px}
+.board em{font-style:normal;color:var(--mute);font-variant-numeric:tabular-nums}
+.board .grp{display:block;color:var(--mute);font-size:12px;padding:6px 6px 0;grid-template-columns:none}
+.wheel{height:12px;border-radius:6px;background:rgba(255,255,255,.12);position:relative;overflow:hidden;margin-top:6px}
+.wheel div{position:absolute;left:0;top:0;bottom:0;background:var(--z3);transition:width .3s}
+#view.compact .iv,#view.compact .tips,#view.compact #clockL{display:none}
+#view.compact .clock{padding:4px 10px}#view.compact .clock .big{font-size:20px}
+.iv,.clock{cursor:pointer}.iv{position:relative}.iv::after{content:"▴";position:absolute;right:10px;top:6px;color:var(--mute);font-size:14px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:#0d1411;font-family:"Barlow Condensed";font-size:26px;z-index:4;text-align:center}
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:1}
+.mini{position:absolute;right:12px;bottom:12px;width:min(28%,170px);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.6);background:center/cover;z-index:2}
+.mini svg{width:100%;height:100%;display:block}
+@media (max-width:820px),(orientation:portrait){
+  #ride{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto}
+  #view{grid-row:1}
+  #bottom{grid-row:2;grid-column:1}
+  #side{grid-row:3;grid-column:1;border-left:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;padding:8px}
+  .card .big{font-size:40px}
+  .card.wide,.stats4,.demo,.boardc,.mini3{grid-column:1/3}
+  .stats4{grid-template-columns:repeat(4,1fr)}
+  .stats4 b{font-size:20px}
+  #profile{height:60px}
+  .clock .big{font-size:24px}
+  .iv .nm{font-size:20px}
+  .alert{font-size:22px;top:76px}
+  #ride.compact #side{max-height:30vh}
+  #ride.compact #profile{height:44px}
+}
+@media (max-width:600px){.top{flex-wrap:wrap}.iv{order:3;flex:1 1 100%;max-width:none}.clock{padding:6px 10px}.ctrl button{min-width:44px;min-height:44px}.alert{top:150px}}
+#summary{position:fixed;inset:0;background:rgba(5,8,7,.86);display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
+#summary .box{max-width:680px;width:100%;background:#121a17;border:1px solid var(--line);border-radius:20px;padding:22px}
+#summary h2{font-size:40px;margin:0 0 4px;line-height:1}
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.sgrid div{background:#1a2420;border-radius:12px;padding:8px 12px}
+.sgrid span{display:block;color:var(--mute);font-size:13px}
+.sgrid b{font-family:"Barlow Condensed";font-size:30px}
+.zrow{display:grid;grid-template-columns:42px 1fr 60px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.zrow div{height:14px;border-radius:4px}
+table.res{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+table.res td,table.res th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line)}
+table.res th{color:var(--mute);font-weight:500;font-size:13px}
+table.res tr.me td{background:#2a1a12}
+table.res td:last-child,table.res th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btns button{flex:1;min-height:50px;border-radius:12px;border:1px solid var(--line);background:#1a2420;font-weight:700}
+.btns button.pri{background:var(--acc);color:#140a05;border:0}
+.msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2a1a12;border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:9;max-width:92%;font-size:15px}
+@media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
+</style>
+</head>
+<body>
+
+<div id="setup">
+  <div class="hero" id="hero">
+    <div>
+      <h1>Cykla bergen hemma</h1>
+      <p>Träna med puls, kadens och RPE, eller tävla mot datorstyrda ryttare som attackerar i backarna. Allt på riktiga stigningar i 3D, byggt av satellitbilder och höjddata.</p>
+      <div class="modes" role="group" aria-label="Läge"><button data-m="train">Träna</button><button data-m="race">Tävla</button></div>
+    </div>
+  </div>
+  <main>
+    <div id="trainUI">
+      <section><h2>Hur länge vill du cykla?</h2><div class="row" id="durs"></div></section>
+      <section>
+        <h2>Vad vill du träna?</h2>
+        <div class="goals" id="goals"></div>
+        <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
+      </section>
+      <section><h2>Föreslagna rutter</h2><div class="routes" id="routes"></div></section>
+    </div>
+    <div id="raceUI">
+      <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
+      <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
+        <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
+      <section><h2>Etapper</h2><div class="stages" id="stages"></div></section>
+      <section><h2>Startfältet</h2><div class="field" id="field"></div>
+        <div style="margin-top:14px"><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
+    </div>
+    <section>
+      <h2>Din profil</h2>
+      <div class="prof">
+        <label>Maxpuls<input id="pmax" type="number" inputmode="numeric" min="120" max="230"></label>
+        <label>Vilopuls<input id="prest" type="number" inputmode="numeric" min="30" max="100"></label>
+        <label>Vikt inkl. cykel (kg)<input id="pkg" type="number" inputmode="numeric" min="40" max="160"></label>
+        <label>FTP, ungefär (W)<input id="pftp" type="number" inputmode="numeric" min="80" max="500"></label>
+      </div>
+    </section>
+    <section>
+      <h2>Datakälla</h2>
+      <div class="goals" id="srcs"></div>
+      <div id="bleBox" class="hide">
+        <div class="row" style="margin-top:10px"><button class="vbtn" id="addDev">Anslut enhet</button></div>
+        <div class="devs" id="devs"></div>
+      </div>
+      <p class="note" id="srcnote"></p>
+    </section>
+    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), augusti 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
+  </main>
+</div>
+
+<div id="ride" class="hide">
+  <div id="view">
+    <div class="loading" id="loading">Laddar terräng …</div>
+    <video id="vid" class="hide" playsinline muted preload="auto"></video>
+    <div class="mini hide" id="mini"></div>
+    <div class="top">
+      <div class="pill iv">
+        <div class="nm" id="ivName"></div>
+        <div class="sub" id="ivSub"></div>
+        <div class="bar"><div id="ivBar"></div></div>
+      </div>
+      <div class="pill clock"><div class="sub" id="clockL" style="color:var(--mute);font-size:13px"></div><div class="big" id="clock">--:--</div></div>
+      <div class="ctrl">
+        <button id="camb" aria-label="Byt kamera">Kamera</button>
+        <button id="cam" aria-label="Byt vy" class="hide">3D</button>
+        <button id="spd" aria-label="Spola fram">1×</button>
+        <button id="skip" aria-label="Hoppa till nästa intervall">⏭</button>
+        <button id="pause" aria-label="Pausa">II</button>
+        <button id="stop" aria-label="Avsluta">■</button>
+      </div>
+    </div>
+    <div class="alert" id="alert"></div>
+    <div class="tips" id="tip">Trampa igång</div>
+  </div>
+  <div id="bottom">
+    <svg id="profile" aria-label="Höjdprofil"></svg>
+    <div class="tl" id="tl"></div>
+  </div>
+  <div id="side"></div>
+</div>
+
+<div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

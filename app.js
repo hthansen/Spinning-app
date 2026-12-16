@@ -254,10 +254,10 @@ const fresh=k=>sensor[k]!=null&&performance.now()-(sensor[k+'T']||0)<4000;
 async function connectBLE(all){
   if(!navigator.bluetooth){toast('Bluetooth går inte att nå i den här webbläsaren. Kör Demo, eller öppna i Chrome på Android eller dator.');return}
   try{
-    const OPT=['0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb'];
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']}],
-      optionalServices:['0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb']});
-    const srv=await dev.gatt.connect();const got=[];
+    const OPT=['0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb','0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb'];
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']},{namePrefix:'Group Cycle'},{namePrefix:'Technogym'},{namePrefix:'TG'},{namePrefix:'GCX'}],
+      optionalServices:OPT});
+    const srv=await dev.gatt.connect();const got=[];let svcs=[];try{svcs=(await srv.getPrimaryServices()).map(x=>x.uuid.slice(4,8))}catch(e){}
     const sub=async(svc,ch,fn)=>{try{const c=await(await srv.getPrimaryService(svc)).getCharacteristic(ch);c.addEventListener('characteristicvaluechanged',e=>fn(e.target.value));await c.startNotifications();got.push(svc)}catch(e){}};
     await sub('0000180d-0000-1000-8000-00805f9b34fb','00002a37-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()});
     await sub('00001818-0000-1000-8000-00805f9b34fb','00002a63-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;
@@ -269,7 +269,7 @@ async function connectBLE(all){
     await sub('00001816-0000-1000-8000-00805f9b34fb','00002a5b-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
       if(f&2){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastCrank={rev,t}}});
     const lbl={'0000180d-0000-1000-8000-00805f9b34fb':'puls','00001818-0000-1000-8000-00805f9b34fb':'watt','00001826-0000-1000-8000-00805f9b34fb':'watt','00001816-0000-1000-8000-00805f9b34fb':'kadens'};
-    sensor.devs.push(`${dev.name||'Enhet'}: ${[...new Set(got.map(g=>lbl[g]))].join(', ')||'ingen data'}`);renderSetup();
+    sensor.devs.push(`${dev.name||'Enhet'}: ${[...new Set(got.map(g=>lbl[g]))].join(', ')||'ingen data'}${got.length?'':' (tjänster: '+(svcs.join(', ')||'inga synliga')+')'}`);if(!got.length)toast('Ansluten till '+(dev.name||'enheten')+' men den skickar ingen watt, kadens eller puls som appen känner igen. Tjänster: '+(svcs.join(', ')||'inga synliga'));else toast('Ansluten: '+(dev.name||'enhet'));renderSetup();
   }catch(e){toast('Ingen enhet ansluten: '+e.message)}
 }
 $('addDev').onclick=()=>connectBLE(false);$('addAll').onclick=()=>connectBLE(true);

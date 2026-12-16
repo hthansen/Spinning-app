@@ -254,20 +254,20 @@ const fresh=k=>sensor[k]!=null&&performance.now()-(sensor[k+'T']||0)<4000;
 async function connectBLE(){
   if(!navigator.bluetooth){toast('Bluetooth går inte att nå i den här webbläsaren. Kör Demo, eller öppna i Chrome på Android eller dator.');return}
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']},{services:['cycling_power']},{services:['fitness_machine']},{services:['cycling_speed_and_cadence']}],
-      optionalServices:['heart_rate','cycling_power','fitness_machine','cycling_speed_and_cadence']});
+    const dev=await navigator.bluetooth.requestDevice({filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']}],
+      optionalServices:['0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb']});
     const srv=await dev.gatt.connect();const got=[];
     const sub=async(svc,ch,fn)=>{try{const c=await(await srv.getPrimaryService(svc)).getCharacteristic(ch);c.addEventListener('characteristicvaluechanged',e=>fn(e.target.value));await c.startNotifications();got.push(svc)}catch(e){}};
-    await sub('heart_rate','heart_rate_measurement',v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()});
-    await sub('cycling_power','cycling_power_measurement',v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;
+    await sub('0000180d-0000-1000-8000-00805f9b34fb','00002a37-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()});
+    await sub('00001818-0000-1000-8000-00805f9b34fb','00002a63-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;
       if(f&1)o+=1;if(f&4)o+=2;if(f&16)o+=6;
       if(f&32){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastPCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastPCrank={rev,t}}});
-    await sub('fitness_machine','indoor_bike_data',v=>{const f=v.getUint16(0,true);let o=2;if(!(f&1))o+=2;if(f&2)o+=2;
+    await sub('00001826-0000-1000-8000-00805f9b34fb','00002ad2-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint16(0,true);let o=2;if(!(f&1))o+=2;if(f&2)o+=2;
       if(f&4){sensor.cad=v.getUint16(o,true)/2;sensor.cadT=performance.now();o+=2}if(f&8)o+=2;if(f&16)o+=3;if(f&32)o+=2;
       if(f&64){sensor.power=v.getInt16(o,true);sensor.powerT=performance.now();o+=2}if(f&128)o+=2;if(f&256)o+=5;if(f&512){sensor.hr=v.getUint8(o);sensor.hrT=performance.now()}});
-    await sub('cycling_speed_and_cadence','csc_measurement',v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
+    await sub('00001816-0000-1000-8000-00805f9b34fb','00002a5b-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
       if(f&2){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastCrank={rev,t}}});
-    const lbl={heart_rate:'puls',cycling_power:'watt',fitness_machine:'watt',cycling_speed_and_cadence:'kadens'};
+    const lbl={'0000180d-0000-1000-8000-00805f9b34fb':'puls','00001818-0000-1000-8000-00805f9b34fb':'watt','00001826-0000-1000-8000-00805f9b34fb':'watt','00001816-0000-1000-8000-00805f9b34fb':'kadens'};
     sensor.devs.push(`${dev.name||'Enhet'}: ${[...new Set(got.map(g=>lbl[g]))].join(', ')||'ingen data'}`);renderSetup();
   }catch(e){toast('Ingen enhet ansluten: '+e.message)}
 }

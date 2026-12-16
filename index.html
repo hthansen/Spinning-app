@@ -132,6 +132,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 #view.compact .iv,#view.compact .tips,#view.compact #clockL{display:none}
 #view.compact .clock{padding:4px 10px}#view.compact .clock .big{font-size:20px}
 .iv,.clock{cursor:pointer}.iv{position:relative}.iv::after{content:"▴";position:absolute;right:10px;top:6px;color:var(--mute);font-size:14px}
+.grade{position:absolute;left:12px;bottom:64px;z-index:2;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px 14px;pointer-events:none}
+.grade b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
+.grade span{font-size:13px;color:var(--mute)}.grade em{font-style:normal;font-weight:700}
+#view.compact .grade{bottom:12px}
 .loading{position:absolute;inset:0;display:grid;place-items:center;background:#0d1411;font-family:"Barlow Condensed";font-size:26px;z-index:4;text-align:center}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:1}
 .mini{position:absolute;right:12px;bottom:12px;width:min(28%,170px);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.6);background:center/cover;z-index:2}
@@ -246,6 +250,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
       </div>
     </div>
     <div class="alert" id="alert"></div>
+    <div class="grade" id="gradeB"></div>
     <div class="tips" id="tip">Trampa igång</div>
   </div>
   <div id="bottom">

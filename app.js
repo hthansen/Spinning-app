@@ -251,10 +251,11 @@ $('raceGo').onclick=()=>startRace();
 /* ---------- sensors ---------- */
 const sensor={hr:null,cad:null,power:null,devs:[],lastCrank:null,lastPCrank:null};
 const fresh=k=>sensor[k]!=null&&performance.now()-(sensor[k+'T']||0)<4000;
-async function connectBLE(){
+async function connectBLE(all){
   if(!navigator.bluetooth){toast('Bluetooth går inte att nå i den här webbläsaren. Kör Demo, eller öppna i Chrome på Android eller dator.');return}
   try{
-    const dev=await navigator.bluetooth.requestDevice({filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']}],
+    const OPT=['0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb'];
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']}],
       optionalServices:['0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb']});
     const srv=await dev.gatt.connect();const got=[];
     const sub=async(svc,ch,fn)=>{try{const c=await(await srv.getPrimaryService(svc)).getCharacteristic(ch);c.addEventListener('characteristicvaluechanged',e=>fn(e.target.value));await c.startNotifications();got.push(svc)}catch(e){}};
@@ -271,7 +272,7 @@ async function connectBLE(){
     sensor.devs.push(`${dev.name||'Enhet'}: ${[...new Set(got.map(g=>lbl[g]))].join(', ')||'ingen data'}`);renderSetup();
   }catch(e){toast('Ingen enhet ansluten: '+e.message)}
 }
-$('addDev').onclick=connectBLE;
+$('addDev').onclick=()=>connectBLE(false);$('addAll').onclick=()=>connectBLE(true);
 
 /* ---------- world loading ---------- */
 const assets={};

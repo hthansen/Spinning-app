@@ -176,6 +176,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
 .btns button.pri{background:var(--acc);color:#140a05;border:0}
 .msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2a1a12;border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:9;max-width:92%;font-size:15px}
 .dim{opacity:.35;pointer-events:none}
+.diag{margin-top:10px;background:#0b1110;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#c9d3ce;word-break:break-all}.diag h4{margin:8px 0 2px;font:600 12px system-ui;color:var(--mute)}.diag b{color:var(--ink)}
 .chal{background:#2a1a12;border:1px solid var(--acc);border-radius:16px;padding:14px 16px;display:grid;gap:8px;margin-bottom:6px}
 .chal b{font-size:20px}.chal .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.chal .go{margin:0;padding:0 18px}
 .sgrid.hist small{display:block;color:var(--mute);font-size:13px}
@@ -257,7 +258,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
       <div class="goals" id="srcs"></div>
       <div id="bleBox" class="hide">
         <div class="row" style="margin-top:10px"><button class="vbtn" id="addDev">Anslut enhet</button><button class="vbtn" id="addAll">Visa alla enheter</button></div>
-        <div class="devs" id="devs"></div>
+        <div class="devs" id="devs"></div><div class="diag hide" id="diag"></div>
       </div>
       <p class="note" id="srcnote"></p>
     </section>
@@ -304,6 +305,6 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="app.js?v=20261216d"></script>
+<script src="app.js?v=20261216e"></script>
 </body>
 </html>

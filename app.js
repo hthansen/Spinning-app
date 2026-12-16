@@ -251,26 +251,48 @@ $('raceGo').onclick=()=>startRace();
 /* ---------- sensors ---------- */
 const sensor={hr:null,cad:null,power:null,devs:[],lastCrank:null,lastPCrank:null};
 const fresh=k=>sensor[k]!=null&&performance.now()-(sensor[k+'T']||0)<4000;
+const U16=h=>`0000${h}-0000-1000-8000-00805f9b34fb`;
+const diag={lines:[],ch:{}};
+const hex=v=>{let o=[];for(let i=0;i<Math.min(v.byteLength,20);i++)o.push(v.getUint8(i).toString(16).padStart(2,'0'));return o.join(' ')};
+function dlog(t){diag.lines.push(new Date().toLocaleTimeString('sv-SE')+' '+t);if(diag.lines.length>30)diag.lines.shift();renderDiag()}
+function renderDiag(){const el=$('diag');if(!el||S.src!=='ble')return;
+  const live=`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
+  const chs=Object.entries(diag.ch).map(([k,c])=>`<div>${esc(k)}: <b>${c.n}</b> st${c.last?' · '+c.last:''}</div>`).join('');
+  el.innerHTML=`<div>${live}</div>${chs?'<h4>Data från enheterna</h4>'+chs:''}${diag.lines.length?'<h4>Logg</h4>'+diag.lines.slice(-14).map(l=>`<div>${esc(l)}</div>`).join(''):''}`;
+  el.classList.toggle('hide',!sensor.devs.length&&!diag.lines.length)}
+setInterval(()=>{if(!$('setup').classList.contains('hide'))renderDiag()},700);
 async function connectBLE(all){
   if(!navigator.bluetooth){toast('Bluetooth går inte att nå i den här webbläsaren. Kör Demo, eller öppna i Chrome på Android eller dator.');return}
   try{
-    const OPT=['0000180a-0000-1000-8000-00805f9b34fb','0000180f-0000-1000-8000-00805f9b34fb','0000180d-0000-1000-8000-00805f9b34fb','00001818-0000-1000-8000-00805f9b34fb','00001826-0000-1000-8000-00805f9b34fb','00001816-0000-1000-8000-00805f9b34fb'];
-    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[{services:['0000180d-0000-1000-8000-00805f9b34fb']},{services:['00001818-0000-1000-8000-00805f9b34fb']},{services:['00001826-0000-1000-8000-00805f9b34fb']},{services:['00001816-0000-1000-8000-00805f9b34fb']},{namePrefix:'Group Cycle'},{namePrefix:'Technogym'},{namePrefix:'TG'},{namePrefix:'GCX'}],
-      optionalServices:OPT});
-    const srv=await dev.gatt.connect();const got=[];let svcs=[];try{svcs=(await srv.getPrimaryServices()).map(x=>x.uuid.slice(4,8))}catch(e){}
-    const sub=async(svc,ch,fn)=>{try{const c=await(await srv.getPrimaryService(svc)).getCharacteristic(ch);c.addEventListener('characteristicvaluechanged',e=>fn(e.target.value));await c.startNotifications();got.push(svc)}catch(e){}};
-    await sub('0000180d-0000-1000-8000-00805f9b34fb','00002a37-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()});
-    await sub('00001818-0000-1000-8000-00805f9b34fb','00002a63-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;
-      if(f&1)o+=1;if(f&4)o+=2;if(f&16)o+=6;
-      if(f&32){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastPCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastPCrank={rev,t}}});
-    await sub('00001826-0000-1000-8000-00805f9b34fb','00002ad2-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint16(0,true);let o=2;if(!(f&1))o+=2;if(f&2)o+=2;
-      if(f&4){sensor.cad=v.getUint16(o,true)/2;sensor.cadT=performance.now();o+=2}if(f&8)o+=2;if(f&16)o+=3;if(f&32)o+=2;
-      if(f&64){sensor.power=v.getInt16(o,true);sensor.powerT=performance.now();o+=2}if(f&128)o+=2;if(f&256)o+=5;if(f&512){sensor.hr=v.getUint8(o);sensor.hrT=performance.now()}});
-    await sub('00001816-0000-1000-8000-00805f9b34fb','00002a5b-0000-1000-8000-00805f9b34fb',v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
-      if(f&2){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastCrank={rev,t}}});
-    const lbl={'0000180d-0000-1000-8000-00805f9b34fb':'puls','00001818-0000-1000-8000-00805f9b34fb':'watt','00001826-0000-1000-8000-00805f9b34fb':'watt','00001816-0000-1000-8000-00805f9b34fb':'kadens'};
-    sensor.devs.push(`${dev.name||'Enhet'}: ${[...new Set(got.map(g=>lbl[g]))].join(', ')||'ingen data'}${got.length?'':' (tjänster: '+(svcs.join(', ')||'inga synliga')+')'}`);if(!got.length)toast('Ansluten till '+(dev.name||'enheten')+' men den skickar ingen watt, kadens eller puls som appen känner igen. Tjänster: '+(svcs.join(', ')||'inga synliga'));else toast('Ansluten: '+(dev.name||'enhet'));renderSetup();
-  }catch(e){toast('Ingen enhet ansluten: '+e.message)}
+    const OPT=['180a','180f','180d','1818','1826','1816','fe59'].map(U16);
+    const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[...['180d','1818','1826','1816'].map(h=>({services:[U16(h)]})),{namePrefix:'Group Cycle'},{namePrefix:'Technogym'},{namePrefix:'TG'},{namePrefix:'GCX'}],optionalServices:OPT});
+    const name=dev.name||'Enhet';dlog('Valde '+name+', ansluter …');
+    dev.addEventListener('gattserverdisconnected',()=>{dlog(name+' kopplades från');toast(name+' kopplades från')});
+    const srv=await dev.gatt.connect();dlog('Ansluten till '+name);
+    const services=[];for(const u of OPT){try{const sv=await srv.getPrimaryService(u);const cs=await sv.getCharacteristics();
+      services.push({u,sv,cs});dlog(`Tjänst ${u.slice(4,8)}: `+cs.map(c=>{const p=c.properties;return c.uuid.slice(4,8)+'('+(p.notify?'n':'')+(p.indicate?'i':'')+(p.read?'r':'')+(p.write||p.writeWithoutResponse?'w':'')+')'}).join(' '))}catch(e){}}
+    if(!services.length)dlog('Inga standardtjänster för watt, kadens eller puls hittades.');
+    const parsers={
+      '2a37':v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()},
+      '2a63':v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;if(f&1)o+=1;if(f&4)o+=2;if(f&16)o+=6;
+        if(f&32){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastPCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastPCrank={rev,t}}},
+      '2ad2':v=>{const f=v.getUint16(0,true);let o=2;if(!(f&1))o+=2;if(f&2)o+=2;
+        if(f&4){sensor.cad=v.getUint16(o,true)/2;sensor.cadT=performance.now();o+=2}if(f&8)o+=2;if(f&16)o+=3;if(f&32)o+=2;
+        if(f&64){sensor.power=v.getInt16(o,true);sensor.powerT=performance.now();o+=2}if(f&128)o+=2;if(f&256)o+=5;if(f&512){const h=v.getUint8(o);if(h>0){sensor.hr=h;sensor.hrT=performance.now()}}},
+      '2a5b':v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
+        if(f&2){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastCrank={rev,t}}}};
+    const got=new Set();const lbl={'2a37':'puls','2a63':'watt','2ad2':'watt/kadens','2a5b':'kadens'};let cp=null;
+    for(const {cs} of services)for(const c of cs){const id=c.uuid.slice(4,8),p=c.properties;
+      if(id==='2ad9')cp=c;
+      if(!(p.notify||p.indicate))continue;
+      const key=name.slice(0,14)+' '+id;diag.ch[key]={n:0,last:''};
+      c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;const d=diag.ch[key];d.n++;d.last=hex(v);try{parsers[id]&&parsers[id](v)}catch(err){d.last+=' (fel: '+err.message+')'}});
+      try{await c.startNotifications();if(lbl[id])got.add(lbl[id]);dlog('Lyssnar på '+id)}catch(e){dlog('Kunde inte lyssna på '+id+': '+e.message)}}
+    if(cp){try{await cp.writeValue(new Uint8Array([0x00]));dlog('FTMS: begärde kontroll');await new Promise(r=>setTimeout(r,300));await cp.writeValue(new Uint8Array([0x07]));dlog('FTMS: start skickad')}catch(e){dlog('FTMS-kontroll: '+e.message)}}
+    sensor.devs.push(`${name}: ${[...got].join(', ')||'ingen data'}`);
+    toast(got.size?'Ansluten: '+name+'. Trampa så syns watt och kadens under Live.':'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
+    setTimeout(()=>{const tot=Object.entries(diag.ch).filter(([k])=>k.startsWith(name.slice(0,14))).reduce((a,[,c])=>a+c.n,0);dlog(tot?`${tot} paket mottagna från ${name}`:`Inga paket från ${name} på 8 s. Trampa och kontrollera att konsolen är i Bluetooth-läge.`)},8000);
+  }catch(e){toast('Ingen enhet ansluten: '+e.message);dlog('Fel: '+e.message)}
 }
 $('addDev').onclick=()=>connectBLE(false);$('addAll').onclick=()=>connectBLE(true);
 

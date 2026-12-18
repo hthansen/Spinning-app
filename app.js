@@ -11,8 +11,14 @@ const ROUTES=[
  {id:'tourmalet',name:'Col du Tourmalet',where:'Luz-Saint-Sauveur, Frankrike',tag:'Pyrenéernas mest kända pass',steep:7.4,pins:0,finish:'ARRIVÉE'},
  {id:'galibier',name:'Col du Galibier',where:'Col du Lautaret, Frankrike',tag:'Kort och högt, över 2 600 m',steep:6.9,pins:0,finish:'ARRIVÉE'},
  {id:'giau',name:'Passo Giau',where:'Selva di Cadore, Italien',tag:'29 hårnålar under Dolomiternas toppar',steep:9.3,pins:29,finish:'ARRIVO'},
- {id:'mortirolo',name:'Passo del Mortirolo',where:'Monno, Italien',tag:'Smal, brant och vild',steep:7.6,pins:0,finish:'ARRIVO'}
+ {id:'mortirolo',name:'Passo del Mortirolo',where:'Monno, Italien',tag:'Smal, brant och vild',steep:7.6,pins:0,finish:'ARRIVO'},
+ {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på grus via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
+ {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på stig genom skogen, rötter och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true}
 ];
+// underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
+const SURF={road:{crr:.004,vmax:25,name:'Asfalt'},gravel:{crr:.009,vmax:14,name:'MTB · grus'},trail:{crr:.013,vmax:9,name:'Trail · stig'}};
+let SURFK='road';
+function setSurf(id){const r=ROUTES.find(x=>x.id===id);SURFK=(r&&r.surf)||'road';CRR=SURF[SURFK].crr}
 const GT_ORDER=['ventoux','tourmalet','galibier','adh','mortirolo','giau','stelvio'];
 const GOALS=[
  {id:'rec',name:'Återhämtning',d:'Lugn rullning i zon 1, kroppen får vila.',z:1},
@@ -82,17 +88,17 @@ function hrPower(hr,cad){
   for(let i=1;i<hrToFtp.length;i++){const[a,fa]=hrToFtp[i-1],[b,fb]=hrToFtp[i];if(p>=a)f=p>=b?fb:fa+(fb-fa)*(p-a)/(b-a)}
   return S.pftp*f;
 }
-const RHO=1.05,CRR=.004,G9=9.81;
+const RHO=1.05,G9=9.81;let CRR=.004;
 function steadySpeed(P,grade,m,cda=.32){
   const th=Math.atan(grade);let lo=0,hi=30;
   for(let i=0;i<40;i++){const v=(lo+hi)/2;const need=v*(m*G9*(Math.sin(th)+CRR*Math.cos(th)))+.5*RHO*cda*v*v*v;if(need>P)hi=v;else lo=v}
-  return lo;
+  return Math.min(lo,SURF[SURFK].vmax);
 }
 function powerFor(v,grade,m,cda=.32){const th=Math.atan(grade);return Math.max(0,v*(m*G9*(Math.sin(th)+CRR*Math.cos(th)))+.5*RHO*cda*v*v*v)}
 function stepRider(r,P,grade,dt,cda){
   const th=Math.atan(grade);
   const F=P/Math.max(r.v,.7)-r.m*G9*(Math.sin(th)+CRR*Math.cos(th))-.5*RHO*cda*r.v*r.v;
-  r.v=Math.max(grade<-.02?3:0,Math.min(25,r.v+F/(r.m+1.5)*dt));
+  r.v=Math.max(grade<-.02?Math.min(3,SURF[SURFK].vmax):0,Math.min(SURF[SURFK].vmax,r.v+F/(r.m+1.5)*dt));
   r.dist+=r.v*dt;
 }
 function gradeAt(d,dist){const i=Math.max(5,Math.min(d.ele.length-6,Math.floor(dist/10)));return (d.ele[i+5]-d.ele[i-5])/100}
@@ -112,6 +118,9 @@ function addVideo(id,file){
 }
 function routeFit(r,goal,dur){
   const d=routeData[r.id];if(!d)return{score:0};
+  const prevS=SURFK;setSurf(r.id);try{return routeFit0(r,goal,dur,d)}finally{SURFK=prevS;CRR=SURF[prevS].crr}
+}
+function routeFit0(r,goal,dur,d){
   const plan=buildPlan(goal,dur);let dist=0;
   for(const s of plan){const P=hrPower(S.pmax*(s.z[0]+s.z[1])/200,90);
     for(let k=0;k<s.sec;k+=10){dist=Math.min(d.total,dist+steadySpeed(P,gradeAt(d,dist),S.pkg)*10)}}
@@ -122,11 +131,13 @@ function routeFit(r,goal,dur){
   if(goal==='end'||goal==='tempo'||goal==='rec')score+=(d.total/1000-18)*1.2;
   score=Math.max(20,Math.min(99,Math.round(score)));
   const g=GOALS.find(x=>x.id===goal);
-  let why=cover>=1?`Du hinner upp, sedan rullar du vidare från dalen igen.`:`Du kommer cirka ${Math.round(cover*100)} % upp (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`;
+  let why=r.loop?(cover>=1?`Du hinner ett helt varv och fortsätter på nästa.`:`Du hinner cirka ${Math.round(cover*100)} % av varvet (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`):cover>=1?`Du hinner upp, sedan rullar du vidare från dalen igen.`:`Du kommer cirka ${Math.round(cover*100)} % upp (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`;
   const longR=d.total>17000,steepR=r.steep>=7.6;
   if(goal==='ftp')why='Rutten är bara kuliss, testet styrs av watt. Välj den du gillar.';
   else if(goal==='hills')why+=steepR?' Många branta partier, perfekt för backintervaller.':' Färre riktigt branta partier, intervallerna blir kortare.';
   else if(goal==='vo2'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
+  else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
+  else if(r.surf==='gravel')why+=' Grus ger tyngre rullmotstånd, varje meter kostar lite mer än på asfalt.';
   else why+=longR?' Lång och jämn, passar långa block.':' Kortare och brantare, kräver att du håller igen.';
   return{score,why};
 }
@@ -197,7 +208,7 @@ function renderSetup(){
     if(!d)return `<div class="route"><div class="body"><h3>${r.name}</h3><div class="where">${routeErr[r.id]?'Kunde inte laddas':'Laddar …'}</div></div></div>`;
     const st=rStats(d);
     return `<div class="route"><div class="pic" style="background-image:url(data/${r.id}-thumb.jpg)">${routeOverlay(d)}<span class="fit ${i===0?'top':''}">${i===0?'Bäst för ditt pass · ':''}${f.score} % match</span></div>
-    <div class="body"><h3>${r.name}</h3><div class="where">${r.where} · ${r.tag}</div>
+    <div class="body"><h3>${r.name}${r.surf?` <span class="surf ${r.surf}">${SURF[r.surf].name}</span>`:''}</h3><div class="where">${r.where} · ${r.tag}</div>
     <div class="stats"><span><b>${st.km} km</b>längd</span><span><b>${st.gain} m</b>stigning</span><span><b>${st.avg} %</b>snitt</span><span><b>${Math.round(st.hi)} m</b>topp</span></div>
     ${profileSVG(d,300,46,i===0?'#ff6a2b':'#5d6e66')}<div>${f.why}</div>${vidPicker(r.id)}
     <button class="go" data-r="${r.id}">Starta ${r.name}${VID[r.id]?' med film':''}</button></div></div>`}).join('');
@@ -337,6 +348,7 @@ function terrainMaterial(tex,size,detail){
   return m;
 }
 function buildWorld(id,d,A){
+  setSurf(id);
   initRenderer();
   scene=new THREE.Scene();
   const horizon=new THREE.Color(0xcfdde6);
@@ -370,7 +382,7 @@ function buildWorld(id,d,A){
   const cell=size/(N-1);
   for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
     for(let a=Math.floor(gx)-3;a<=Math.ceil(gx)+3;a++)for(let b=Math.floor(gy)-3;b<=Math.ceil(gy)+3;b++){if(a<0||b<0||a>=N||b>=N)continue;
-      const dx=(a-gx)*cell,dy=(b-gy)*cell,dist=Math.hypot(dx,dy);const r0=6+cell*.75,r1=r0+cell*1.2;if(dist>r1)continue;const k=b*N+a;
+      const dx=(a-gx)*cell,dy=(b-gy)*cell,dist=Math.hypot(dx,dy);const r0=(SURFK==='trail'?1.5:SURFK==='gravel'?3.5:6)+cell*.75,r1=r0+cell*1.2;if(dist>r1)continue;const k=b*N+a;
       const t=Math.max(0,Math.min(1,(dist-r0)/(r1-r0)));const target=rh[i]-.8;W.dem[k]=Math.min(W.dem[k],target+(W.dem[k]-target)*t*t)}}
   // inner terrain
   const tex=new THREE.Texture(A.img);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
@@ -401,12 +413,14 @@ function routeFrame(d,dist){ // position + unit tangent
 function buildRoad(d,rh){
   // finer resampling (2.5 m) for smooth curves
   const step=2.5,pts=[];for(let s=0;s<=d.total;s+=step){const f=routeFrame(d,s);pts.push([f.x,f.y,f.h,f.tx,f.ty,s])}
-  const across=[[-6.2,-1.4,0],[-4.6,0,.02],[-3.2,0,.2],[3.2,0,.8],[4.6,0,.98],[6.2,-1.4,1]]; // offset,dh,u
+  const across=SURFK==='trail'?[[-1.7,-.35,0],[-1.1,0,.1],[-.6,0,.22],[.6,0,.78],[1.1,0,.9],[1.7,-.35,1]]
+    :SURFK==='gravel'?[[-3.8,-.7,0],[-2.9,0,.05],[-2.1,0,.2],[2.1,0,.8],[2.9,0,.95],[3.8,-.7,1]]
+    :[[-6.2,-1.4,0],[-4.6,0,.02],[-3.2,0,.2],[3.2,0,.8],[4.6,0,.98],[6.2,-1.4,1]]; // offset,dh,u
   const v=[],uv=[],idx=[],col=[];const C=across.length;
   pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/8)});
     if(i<pts.length-1)for(let k=0;k<C-1;k++){const a=i*C+k,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const rt=canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
+  const rt=SURFK!=='road'?dirtTex(SURFK):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
     const x0=w*.2,x1=w*.8;c.fillStyle='#3a3c3f';c.fillRect(x0,0,x1-x0,h);
     for(let k=0;k<5000;k++){const g2=40+Math.random()*50;c.fillStyle=`rgba(${g2},${g2},${g2+3},.5)`;c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,2,2)}
     for(let k=0;k<1500;k++){c.fillStyle=`rgba(${80+Math.random()*60},${90+Math.random()*50},60,.5)`;c.fillRect(Math.random()<.5?Math.random()*x0:x1+Math.random()*(w-x1),Math.random()*h,3,3)}
@@ -415,6 +429,31 @@ function buildRoad(d,rh){
   rt.wrapT=THREE.RepeatWrapping;rt.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const m=new THREE.MeshLambertMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const road=new THREE.Mesh(g,m);road.receiveShadow=true;scene.add(road);
+}
+function dirtTex(kind){ // grusväg eller stig, sedd uppifrån; u 0..1 tvärs, v längs
+  const trail=kind==='trail';
+  return canvasTex(256,512,(c,w,h)=>{const x0=w*.2,x1=w*.8;
+    c.fillStyle=trail?'#4f5a35':'#6f7350';c.fillRect(0,0,w,h);
+    c.fillStyle=trail?'#6a5136':'#a8987a';c.fillRect(x0,0,x1-x0,h);
+    // mjuk kant mot gräs/mossa
+    for(const [a,b] of[[x0-14,x0+14],[x1-14,x1+14]]){const gr=c.createLinearGradient(a,0,b,0);const e=trail?'rgba(79,90,53,':'rgba(111,115,80,';
+      if(a<w/2){gr.addColorStop(0,e+'1)');gr.addColorStop(1,e+'0)')}else{gr.addColorStop(0,e+'0)');gr.addColorStop(1,e+'1)')}c.fillStyle=gr;c.fillRect(a,0,b-a,h)}
+    // grus/jord-korn
+    for(let k=0;k<9000;k++){const v=trail?50+Math.random()*60:120+Math.random()*90;c.fillStyle=trail?`rgba(${v+20},${v},${v*.6},.55)`:`rgba(${v},${v*.95},${v*.82},.5)`;
+      c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,1+Math.random()*2.5,1+Math.random()*2.5)}
+    // hjulspår
+    c.fillStyle=trail?'rgba(40,28,18,.35)':'rgba(90,80,62,.35)';
+    if(trail)c.fillRect(w/2-10,0,20,h);else{c.fillRect(w*.33,0,16,h);c.fillRect(w*.63,0,16,h)}
+    // stenar
+    for(let k=0;k<(trail?140:220);k++){const x=x0+Math.random()*(x1-x0),y=Math.random()*h,r=trail?2+Math.random()*7:1.5+Math.random()*4;const g=110+Math.random()*80;
+      c.fillStyle=`rgb(${g},${g},${g-6})`;c.beginPath();c.ellipse(x,y,r,r*.75,Math.random()*3,0,7);c.fill();c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(x+1.5,y+1.5,r,r*.6,0,0,7);c.fill()}
+    // rötter tvärs över stigen
+    if(trail)for(let k=0;k<7;k++){const y=Math.random()*h;c.strokeStyle='#3e2a1a';c.lineWidth=3+Math.random()*4;c.beginPath();c.moveTo(x0-20,y);
+      c.bezierCurveTo(w*.4,y+(Math.random()-.5)*60,w*.6,y+(Math.random()-.5)*60,x1+20,y+(Math.random()-.5)*40);c.stroke()}
+    // gräs och mossa på kanterna
+    for(let k=0;k<2200;k++){c.fillStyle=`rgba(${60+Math.random()*50},${90+Math.random()*60},${40+Math.random()*30},.6)`;
+      c.fillRect(Math.random()<.5?Math.random()*x0:x1+Math.random()*(w-x1),Math.random()*h,2,3)}
+  });
 }
 function buildTrees(d,img){
   const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');g.drawImage(img,0,0,512,512);const px=g.getImageData(0,0,512,512).data;
@@ -462,12 +501,12 @@ function buildProps(id,d,rh){
     if(dot<-.4){if(!pins.length||s-pins[pins.length-1].s>140)pins.push({s,cross:a.tx*b.ty-a.ty*b.tx});else if(dot<pins[pins.length-1].dot)pins[pins.length-1]={s,cross:a.tx*b.ty-a.ty*b.tx,dot}}
     if(pins.length&&pins[pins.length-1].dot===undefined)pins[pins.length-1].dot=dot}
   // roadside reflector posts every 25 m, low stone walls on the outside of hairpins
-  {const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
+  if(SURFK==='road'){const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
     const pm=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0xf2f2ee}),n);const M=new THREE.Matrix4();let i=0;
     for(let s=10;s<d.total-10&&i<n;s+=step)for(const side of[-1,1]){const f=routeFrame(d,s);M.makeTranslation(f.x-f.ty*5.4*side,f.h-.05,-(f.y+f.tx*5.4*side));pm.setMatrixAt(i++,M)}
     pm.count=i;pm.castShadow=true;scene.add(pm);
     const bg=new THREE.BoxGeometry(.1,.16,.16);bg.translate(0,.82,0);const bm=new THREE.InstancedMesh(bg,new THREE.MeshBasicMaterial({color:0xd81e2a}),n);for(let k=0;k<i;k++){pm.getMatrixAt(k,M);bm.setMatrixAt(k,M)}bm.count=i;scene.add(bm)}
-  {const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
+  if(SURFK==='road'){const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
     pins.forEach(p=>{for(let s=p.s-45;s<=p.s+45;s+=2.5){if(s<0||s>d.total)continue;segs.push([s,p.cross>0?-1:1])}});
     const wm=new THREE.InstancedMesh(wallGeo,new THREE.MeshLambertMaterial({color:0x9a958a}),Math.max(1,segs.length));const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),U=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),Sc=new THREE.Vector3(1,1,1);
     segs.forEach(([s,side],i)=>{const f=routeFrame(d,s);Q.setFromAxisAngle(U,Math.atan2(f.tx,-f.ty));P.set(f.x-f.ty*5.9*side,f.h-.1,-(f.y+f.tx*5.9*side));M.compose(P,Q,Sc);wm.setMatrixAt(i,M)});
@@ -477,6 +516,7 @@ function buildProps(id,d,rh){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.4,6),poleM);pole.position.y=1.2;g.add(pole);
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
     place(g,p.s,p.cross>0?-1:1,7.5)});
+  if(SURFK!=='road')buildWoods(d);
   // km-to-go banners for the last 5 km, flamme rouge, finish arch
   const arch=(dist,text,bg,fg,wide=1)=>{const g=new THREE.Group();const span=12;
     [-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.5,6,.5),new THREE.MeshLambertMaterial({color:bg}));p.position.set(s*span/2,3,0);p.castShadow=true;g.add(p)});
@@ -488,11 +528,35 @@ function buildProps(id,d,rh){
     const bar=new THREE.Mesh(new THREE.BoxGeometry(12.4,.4,.4),new THREE.MeshLambertMaterial({color:0xd81e2a}));bar.position.y=7.3;g.add(bar);place(g,d.total-1000,0,0)}
   arch(d.total-2,R0.finish,'#111111','#ffd200',1.4);
   // spectators along the last 2.5 km
-  const nS=700,body=new THREE.CapsuleGeometry?new THREE.CapsuleGeometry(.25,.9,3,6):new THREE.CylinderGeometry(.25,.25,1.4,6);body.translate(0,.95,0);
+  const nS=SURFK==='road'?700:SURFK==='gravel'?260:120,body=new THREE.CapsuleGeometry?new THREE.CapsuleGeometry(.25,.9,3,6):new THREE.CylinderGeometry(.25,.25,1.4,6);body.translate(0,.95,0);
   const sm=new THREE.InstancedMesh(body,new THREE.MeshLambertMaterial(),nS);const M=new THREE.Matrix4(),Cc=new THREE.Color();
-  for(let i=0;i<nS;i++){const s=d.total-2500+Math.random()*2480;const f=routeFrame(d,Math.max(0,s));const side=Math.random()<.5?-1:1;const off=5+Math.random()*3.5;
+  for(let i=0;i<nS;i++){const s=d.total-2500+Math.random()*2480;const f=routeFrame(d,Math.max(0,s));const side=Math.random()<.5?-1:1;const off=(SURFK==='trail'?2.2:SURFK==='gravel'?4.2:5)+Math.random()*3.5;
     const x=f.x-f.ty*off*side,y=f.y+f.tx*off*side;M.makeTranslation(x,Math.max(terrainH(x,y),f.h-1),-y);sm.setMatrixAt(i,M);Cc.setHSL(Math.random(),.6,.45+Math.random()*.2);sm.setColorAt(i,Cc)}
   sm.castShadow=true;scene.add(sm);
+}
+
+// täta träd, buskar och stenblock nära stigen/grusvägen (satellitbilden är för grov för dem)
+function buildWoods(d){
+  const trail=SURFK==='trail',pts=[],rocks=[];
+  for(let s=0;s<d.total;s+=trail?3:6){const f=routeFrame(d,s);
+    for(const side of[-1,1]){if(Math.random()<(trail?.55:.35)){const off=(trail?2.6:4.8)+Math.random()*(trail?9:12);
+      const x=f.x-f.ty*off*side+(Math.random()-.5)*2,y=f.y+f.tx*off*side+(Math.random()-.5)*2;pts.push([x,y,terrainH(x,y)])}
+      if(Math.random()<(trail?.12:.06)){const off=(trail?1.9:3.6)+Math.random()*3;const x=f.x-f.ty*off*side,y=f.y+f.tx*off*side;rocks.push([x,y,terrainH(x,y)])}}}
+  // ta bort sådant som hamnar på en annan del av slingan
+  const near=(x,y)=>{for(let s=0;s<d.total;s+=8){const dx=lerpArr(d.x,s)-x,dy=lerpArr(d.y,s)-y;if(dx*dx+dy*dy<(trail?5.5:10)**2)return true}return false};
+  const P2=pts.filter(([x,y])=>!near(x,y)),R2=rocks.filter(([x,y])=>!near(x,y));
+  const paint=(geo,col)=>{const n=geo.attributes.position.count,a=new Float32Array(n*3);const C=new THREE.Color(col);for(let i=0;i<n;i++){a[i*3]=C.r;a[i*3+1]=C.g;a[i*3+2]=C.b}geo.setAttribute('color',new THREE.BufferAttribute(a,3));return geo};
+  const trunk=new THREE.CylinderGeometry(.18,.3,6,6);trunk.translate(0,3,0);
+  const c1=new THREE.ConeGeometry(2.4,7,8);c1.translate(0,6.5,0);const c2=new THREE.ConeGeometry(1.8,5.5,8);c2.translate(0,9.6,0);const c3=new THREE.ConeGeometry(1.1,3.6,8);c3.translate(0,12.4,0);
+  const pine=mergeGeos([paint(trunk,0x5a3e2a),paint(c1,0x2b4524),paint(c2,0x30502a),paint(c3,0x35582c)]);
+  const tm=new THREE.InstancedMesh(pine,new THREE.MeshLambertMaterial({vertexColors:true}),Math.max(1,P2.length));
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),Sv=new THREE.Vector3(),P=new THREE.Vector3(),Cc=new THREE.Color(),U=new THREE.Vector3(0,1,0);
+  P2.forEach(([x,y,h],i)=>{const sc=.7+Math.random()*.9;Q.setFromAxisAngle(U,Math.random()*6.28);Sv.set(sc,sc*(.9+Math.random()*.5),sc);P.set(x,h-.3,-y);M.compose(P,Q,Sv);tm.setMatrixAt(i,M);
+    Cc.setHSL(.26+Math.random()*.08,.3+Math.random()*.2,.34+Math.random()*.16);tm.setColorAt(i,Cc)});
+  tm.count=P2.length;tm.castShadow=true;tm.receiveShadow=true;scene.add(tm);
+  const rg=new THREE.DodecahedronGeometry(.7,0);const rm=new THREE.InstancedMesh(rg,new THREE.MeshLambertMaterial({color:0x8d8b84,flatShading:true}),Math.max(1,R2.length));
+  R2.forEach(([x,y,h],i)=>{const sc=.4+Math.random()*1.3;Q.setFromEuler(new THREE.Euler(Math.random()*3,Math.random()*3,Math.random()*3));Sv.set(sc,sc*(.5+Math.random()*.4),sc*(.8+Math.random()*.4));P.set(x,h-.15*sc,-y);M.compose(P,Q,Sv);rm.setMatrixAt(i,M)});
+  rm.count=R2.length;rm.castShadow=true;rm.receiveShadow=true;scene.add(rm);
 }
 
 /* ---------- 3D cyclists ---------- */
@@ -504,7 +568,7 @@ function makeRider(c1,c2,name){
   const place=(m,a,b)=>{const dir=new THREE.Vector3().subVectors(b,a);const L=dir.length();m.position.copy(a).addScaledVector(dir,.5);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize())};
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const rear=V(0,.34,-.5),front=V(0,.34,.52),crank=V(0,.3,0),saddle=V(0,.98,-.17),stem=V(0,1.0,.42);
-  [rear,front].forEach(p=>{const w=new THREE.Mesh(new THREE.TorusGeometry(.33,.022,6,28),black);w.position.copy(p);w.rotation.y=Math.PI/2;w.castShadow=true;bodyG.add(w);
+  [rear,front].forEach(p=>{const w=new THREE.Mesh(new THREE.TorusGeometry(SURFK==='road'?.33:.34,SURFK==='road'?.022:.05,6,28),black);w.position.copy(p);w.rotation.y=Math.PI/2;w.castShadow=true;bodyG.add(w);
     const rim=new THREE.Mesh(new THREE.CircleGeometry(.31,20),new THREE.MeshLambertMaterial({color:0x888888,transparent:true,opacity:.18,side:THREE.DoubleSide}));rim.position.copy(p);rim.rotation.y=Math.PI/2;bodyG.add(rim)});
   [[crank,saddle],[crank,stem],[saddle,stem],[crank,rear],[saddle,rear],[stem,front]].forEach(([a,b])=>place(seg(frame,.02),a,b));
   const bar=new THREE.Mesh(new THREE.BoxGeometry(.42,.03,.05),black);bar.position.set(0,1.0,.5);bodyG.add(bar);
@@ -864,7 +928,7 @@ async function startTraining(id){
     if(R.ramp){const el=R.cur().el;if(el>12&&R.P<s.w*.88)R.failT+=dt;else R.failT=Math.max(0,R.failT-dt*.5);if(R.failT>12)R.endRamp()}
     if(!R.ftpRes&&s.kind==='easy'&&si===R.plan.length-1&&S.goal==='ftp')R.endRamp();
     const g=gradeAt(d,me.dist);stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);
-    if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast('Toppen! Vi tar en runda till från dalen.')}
+    if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast(ROUTES.find(r=>r.id===R.id)?.loop?'Varvet klart! Vi kör ett till.':'Toppen! Vi tar en runda till från dalen.')}
     const e=lerpArr(d.ele,me.dist);if(e>R.log.lastEle)R.log.gain+=e-R.log.lastEle;R.log.lastEle=e;
     acc+=dt;if(acc>=1){acc=0;R.log.zone[zoneOf(R.hr/S.pmax*100)]++;R.log.hr.push(R.hr);R.log.maxHr=Math.max(R.log.maxHr,R.hr);const p=R.hr/S.pmax*100;if(p>=s.z[0]-1&&p<=s.z[1]+1)R.log.inZone++}
     recTick(dt,R.laps*d.total+me.dist);R.p3.push(R.P);if(R.p3.length>15)R.p3.shift();

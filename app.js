@@ -44,6 +44,7 @@ function getRT(){const k=S.rkind,r=ROUTES.find(x=>x.id===S.rroute)||ROUTES[0];
   return{id:'one-'+r.id,name:'Endagslopp: '+r.name,stages:[r.id]}}
 const DIFFS=[{id:'easy',name:'Lätt',f:.88},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.1}];
 const TEAMS=[['#e8202a','#ffffff'],['#1d4fd8','#ffd200'],['#111111','#36c06a'],['#ffd200','#111111'],['#00a7e1','#ffffff'],['#7a1fa2','#ff8ad8']];
+const sur=r=>r.name.split(' ').slice(1).join(' ')||r.name;
 const NAMES=[['Luc Moreau','FR'],['Matteo Rinaldi','IT'],['Jonas Lindqvist','SE'],['Pablo Ibarra','ES'],['Tom de Vries','NL'],['Sam Keller','CH'],['Elia Bassi','IT'],['Yann Rivière','FR'],['Kasper Holm','DK'],['Diego Arroyo','CO'],['Nils Brandt','DE'],['Owen Gale','GB']];
 
 let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,sound:true,bign:false,name:'',voice:'ds'};
@@ -636,44 +637,100 @@ function ds(key,lines,cool=40,prio=1){
   const t=performance.now()/1000;if(t-(DS.keys[key]??-1e9)<cool)return false;
   if(prio<3&&t-DS.last<(prio<2?9:5))return false;
   if(speechSynthesis.speaking){if(prio<3)return false;speechSynthesis.cancel()}
-  DS.keys[key]=t;DS.last=t;speakEn(pick(lines));return true}
-const dsOnce=(key,lines,prio=2)=>{if(!R)return;R.dsk=R.dsk||{};if(R.dsk[key])return;if(ds(key,lines,0,prio))R.dsk[key]=1};
-const PEP=["Beautiful. This is what we trained for.","You look strong today. Keep that rhythm.","Breathe. Relax the shoulders. Smooth pedal stroke.","Every pedal stroke counts. Stay with it.","Think about the view at the top. Keep climbing.","Pain is temporary. The result is forever. Keep going!","You're riding like a pro today. Stay focused.","Head up, hands relaxed, legs doing the work.","This is your mountain today. Own it!"];
+  DS.keys[key]=t;DS.last=t;speakEn(dsName(dsPick(lines)));return true}
+const dsPick=a=>{if(!Array.isArray(a))return a;DS.recent=DS.recent||[];const f=a.filter(x=>!DS.recent.includes(x)),x=pick(f.length?f:a);DS.recent.push(x);if(DS.recent.length>12)DS.recent.shift();return x};
+/* {H} in a line becomes ", Henning" now and then (the name from the profile), otherwise nothing */
+const dsName=t=>t.replace(/\{H\}/g,()=>{const f=(S.name||'').split(' ')[0];return f&&Math.random()<.45?', '+f:''}).replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+const dsTime=s=>s<90?`${s} seconds`:`about ${Math.round(s/60)} minutes`;
+const dsOnce=(key,lines,prio=2)=>{if(!R)return false;R.dsk=R.dsk||{};if(R.dsk[key])return false;if(ds(key,lines,0,prio)){R.dsk[key]=1;return true}return false};
+const callN=r=>r.mate?r.name.split(' ')[0]:sur(r);
+const andJ=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const NUMW=['no','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve'];
+const ORDW=['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth'];
+/* is this route a real climb? (flat trail loops should not hear about mountains and summits) */
+const dsHilly=()=>{if(!R)return true;if(R.hilly==null){const d=R.d,lo=Math.min(...d.ele),hi=Math.max(...d.ele);R.hilly=(hi-lo)/d.total>.025&&hi-lo>150}return R.hilly};
+const PEP_CLIMB=["Beautiful. This is what we trained for.","You look strong today{H}. Keep that rhythm.","Breathe. Relax the shoulders. Smooth pedal stroke.","Think about the view from the top. Every pedal stroke gets you closer.","Head up, hands relaxed, let the legs do the work.","This is your mountain today{H}. Own it!","One hairpin at a time. Don't think about the top, think about the next corner.","Great climbing{H}. Light on the pedals, like you're dancing up here.","Remember why you're here. You love this. Keep going!"];
+const PEP_FLAT=["Nice rhythm{H}. Smooth and light on the pedals.","Stay relaxed, soft hands on the bars. You're flying along.","Good tempo. Keep it steady, keep it efficient.","Beautiful. This is what we trained for.","Head up, shoulders down, let the legs do the work.","You look sharp today{H}. Keep that cadence ticking over."];
+const PEP_DIRT=["Loose surface. Stay smooth, keep the power even.","Nice and fluid{H}. Look ahead and pick your line.","Good riding. Relax the upper body and let the bike float."];
+const dsPep=extra=>{const p=(SURFK!=='road'?PEP_DIRT:[]).concat(dsHilly()?PEP_CLIMB:PEP_FLAT);return extra?p.concat(extra):p};
 function dsRace(c){
-  const {me,remM,atk,gap,ahead,mate,myG,groups,order}=c;const hrp=R.hr/S.pmax,wf=me.wbal/me.wp,steepAhead=c.ah500>=8,limit=hrp>.94||wf<.2;
-  const n=r=>r.name.split(' ')[1];
-  if(remM<1000)return dsOnce('k1',["Flamme rouge! Final kilometre. Empty the tank!","Last kilometre! Everything you have, leave nothing on the road!"],3);
-  if(atk&&R.t-(atk.atkT||0)<8&&atk.dist>me.dist-10)return limit?ds('atk'+atk.name,[`${n(atk)} attacks. Let him go, ride your own tempo. He'll pay for it later.`,`Don't follow ${n(atk)}! You're on the limit. Steady, he'll come back.`],60,3)
-    :ds('atk'+atk.name,[`${n(atk)} has gone! Get on his wheel, now, now, now!`,`Attack from ${n(atk)}! Close it down, don't give him a metre!`,`Allez! ${n(atk)} is going. Follow, follow!`],60,3);
-  if(limit)return ds('limit',["Easy, easy. You're in the red. Ease off ten watts and breathe.","Careful! You're right on the limit. Find your rhythm, don't blow up.","Steady now. Control the breathing. Ride at your own pace for a minute."],45,2);
+  const {me,remM,atk,gap,ahead,mate,myG,groups,order}=c;if(me.done)return;
+  const hrp=R.hr/S.pmax,wf=me.wbal/me.wp,steepAhead=c.ah500>=8,steepHere=c.gr>=8,limit=hrp>.94||wf<.2;
+  const multi=TOUR&&TOUR.rt.stages.length>1;
+  const mineG=groups[myG]||{riders:[me]},grp=mineG.riders.filter(r=>!r.me&&!r.done),G=R.dsG||(R.dsG={sig:null,since:0,said:null,prev:[],ahead:[],met:[],aloneT:-1e9});
+  const pos=order.indexOf(me)+1;
+  if(remM<1000)return dsOnce('k1',["Flamme rouge! Final kilometre. Empty the tank{H}!","Last kilometre! Everything you have, leave nothing on the road!","One kilometre to go{H}! This is what you've worked for. Go!"],3);
+  if(atk&&R.t-(atk.atkT||0)<8&&atk.dist>me.dist-10){const n=sur(atk),inG=grp.includes(atk);
+    return limit?ds('atk'+atk.name,[`${n} attacks. Let him go, ride your own tempo. He'll pay for it later.`,`Don't follow ${n}! You're on the limit. Stay steady, he'll come back to you.`],60,3)
+    :ds('atk'+atk.name,[`${n} has gone! Get on his wheel, now!`,`Attack from ${n}! Close it down, don't give him a metre!`,`Allez! ${n} is going. Follow{H}, follow!`].concat(inG&&grp.length>1?[`${n} attacks the group! Be the first to react, don't wait for the others!`]:[]),60,3)}
+  if(limit){R.dsLim=R.dsLim||0;if(ds('limit',R.dsLim<2?["Easy, easy. You're in the red. Ease off a touch and breathe.","Careful{H}! You're right on the limit. Find your rhythm, don't blow up.","Steady now. Control the breathing. Ride your own pace for a minute, then we go again."]
+      :["It hurts, I know. But it hurts for them too. Stay steady.","You're suffering{H}, but you're still fighting. That's what counts.","Control what you can. Breathing, cadence, rhythm. Nothing else."],45*Math.min(4,1+R.dsLim),2))R.dsLim++;return}
+  else if(hrp<.88&&wf>.5)R.dsLim=0;
+  // who am I riding with? Name them when the group gets small, but only once it has been stable for a few seconds
+  const sig=grp.map(r=>r.name).sort().join('|');
+  if(sig!==G.sig){G.sig=sig;G.since=R.t}
+  const aheadNow=groups.slice(0,Math.max(0,myG)).flatMap(g=>g.riders.map(r=>r.name));
+  if(grp.length>5||order.length-1<=5&&grp.length===order.length-1){G.said=null;G.prev=[];G.ahead=aheadNow}
+  else if(R.t-G.since>8&&sig!==G.said&&R.t>45){
+    const names=andJ(grp.map(callN)),lost=G.prev.filter(x=>!grp.some(r=>r.name===x)),fromAhead=grp.filter(r=>G.ahead.includes(r.name)),
+      dropped=lost.some(x=>aheadNow.includes(x)),backTo=fromAhead.filter(r=>r.state==='cracked'||r.wbal<r.wp*.3),bridged=fromAhead.length>backTo.length;
+    let L;
+    const again=grp.length&&grp.every(r=>G.met.includes(r.name));
+    if(!grp.length&&(myG===0&&order[1]&&me.dist-order[1].dist<40||R.t-G.aloneT<180))L=null;
+    else if(!grp.length)L=myG===0?["You're alone at the front! Head down, this is your breakaway. Make them suffer behind.","Solo at the front{H}! Steady and strong, don't look back."]
+      :["You're on your own now. No panic. Ride your tempo, others will pay for their efforts later.","On your own for now{H}. Find your rhythm. It's a long way and things will change."];
+    else if(backTo.length&&!bridged)L=[`${andJ(backTo.map(sur))} ${backTo.length>1?"have":"has"} dropped back to you. Now you're with ${names}. Keep going, you're stronger than them right now!`];
+    else if(again&&grp.length<=2)L=[`You're back with ${names}. Stay calm, ride smart.`,`${names} again. Sit in, then see what you've got left.`];
+    else if(bridged)L=[`Great work{H}! You've made it across. Now you're with ${names}. Take a breather on the wheel.`];
+    else if(dropped)L=[`Okay, they've gone a bit. You're with ${names} now. Work together and keep them in sight.`];
+    else if(lost.length&&G.said!=null)L=[`${andJ(lost.map(x=>sur({name:x})))} ${lost.length>1?"are":"is"} gone. It's just you and ${names} now.`];
+    else if(grp.length===1)L=grp[0].mate?[`It's you and ${names}. Perfect, stay on his wheel.`]:[`It's just you and ${names}. Share the work, but don't do more than your share.`];
+    else L=[`Okay, smaller group now. You're with ${names}.`,`Listen{H}. You're in a group of ${NUMW[grp.length+1]}: you, ${names}.`];
+    if(!L)G.said=sig;else if(ds('grp',L,25,2)){if(!grp.length)G.aloneT=R.t;grp.forEach(r=>G.met.includes(r.name)||G.met.push(r.name));G.said=sig;G.prev=grp.map(r=>r.name);G.ahead=aheadNow;return}
+  }
   const weak=order.find(r=>!r.me&&!r.mate&&!r.done&&Math.abs(r.dist-me.dist)<40&&(r.state==='cracked'||r.wbal<r.wp*.3));
-  if(remM<4500&&wf>.55&&hrp<.92&&(steepAhead||c.gr>=8)&&weak)return ds('go',[`${n(weak)} is suffering! It's steep here. This is your moment. Attack now! Go, go, go!`,`They're on the limit! Attack on this ramp! Now!`],120,2);
-  if(remM<2500&&wf>.6&&myG===0&&groups[0].riders.length>1)return ds('go2',["You've got the legs today. Wait for the steep part, then go full gas!","Feel good? Then this is the place. Attack!"],120,2);
-  const cr=order.find(r=>!r.me&&r.state==='cracked'&&r.dist>me.dist-60&&r.dist<me.dist+80);
-  if(cr)return ds('cr'+cr.name,[`${n(cr)} is cracking! Keep the pressure on.`,`${n(cr)} is dropped. Good. Stay on it.`],300,1);
+  if(remM<4500&&wf>.55&&hrp<.92&&(steepAhead||steepHere)&&weak)return ds('go',steepHere?[`${sur(weak)} is suffering! It's steep here. This is your moment. Attack now! Go{H}, go!`,`They're on the limit! Attack on this ramp! Now!`]:[`${sur(weak)} is suffering, and it gets steep just ahead. When it kicks up, you go!`],120,2);
+  if(remM<2500&&wf>.6&&myG===0&&groups[0].riders.length>1)return ds('go2',steepAhead?["You've got the legs today. It kicks up just ahead. That's where you go full gas!"]:["Feel good{H}? Then pick your moment and go!","You've still got matches left. Choose your moment and make it count!"],120,2);
+  const cr=order.find(r=>!r.me&&!r.mate&&r.state==='cracked'&&r.dist>me.dist-60&&r.dist<me.dist+80);
+  if(cr)return ds('cr'+cr.name,[`${sur(cr)} is cracking! Keep the pressure on.`,`${sur(cr)} is dropped. Good. Stay on it.`],300,1);
   if(mate&&mate.pulling)return ds('mate',[`${mate.name.split(' ')[0]} is doing the work for you. Stay glued to his wheel.`,`Good, sit behind ${mate.name.split(' ')[0]}. Save every watt for the finale.`],100,1);
-  if(ahead&&gap>8&&gap<45)return ds('gap',[`Gap of ${Math.round(gap)} metres. Close it steadily, don't burn a match.`,`Don't let that gap grow. ${Math.round(gap)} metres. Bring it back calmly.`],35,1);
-  if(c.ah500>=9)return ds('steep',["Steep section coming. Shift your weight forward and keep the cadence up.","It kicks up ahead. Stay seated, steady power."],110,1);
-  if(remM<5000&&c.tot>7000)return dsOnce('k5',"Five kilometres to go. Now the race really starts.",2);
-  if(remM<2000)return dsOnce('k2',"Two kilometres. Stay focused, stay in position.",2);
-  if(myG>0&&groups[myG])return ds('tvgap',`Time check. Gap to the front: ${Math.round(groups[myG].gap)} seconds. ${groups[myG].gap<40?"We can bring this back!":"Ride your race. Steady tempo."}`,120,1);
-  if(ahead&&gap<4)return ds('wheel',["Perfect. Sit on that wheel. Save everything.","Good position. Let them do the work."],100,1);
-  ds('pep',PEP,80,1);
+  if(ahead&&gap>8&&gap<45){const who=callN(ahead);return ds('gap',[`${Math.round(gap)} metres to ${who}. Close it steadily, don't burn a match.`,`Don't let that gap to ${who} grow. Bring it back calmly.`,`${who} is just up the road. Small steps, you'll get there.`],70,1)}
+  if(c.ah500>=9&&c.ah500-c.gr>=3&&dsHilly())return ds('steep',["Steep section coming. Shift your weight forward and keep the cadence up.","It kicks up ahead. Stay seated, steady power."],110,1);
+  if(remM<5000&&c.tot>7000&&dsOnce('k5',pos<=3?"Five kilometres to go. You're right there{H}. Now the race really starts.":myG>0&&groups[myG].gap>60?"Five kilometres to go. Keep pushing{H}, every place counts.":"Five kilometres to go. Now the race really starts. Every place counts.",2))return;
+  if(remM<2000&&dsOnce('k2',"Two kilometres. Stay focused, stay in position.",2))return;
+  if(me.dist>c.tot/2&&c.tot>6000&&dsOnce('half',dsHilly()?"Halfway up. You're doing great{H}. Same rhythm, nothing silly yet.":"Halfway. You're doing great. Same rhythm, nothing silly yet.",1))return;
+  // tactics inside a small group, by name
+  if(grp.length&&grp.length<=5&&G.said===sig){
+    const rivals=grp.filter(r=>!r.mate);
+    const fresh=rivals.slice().sort((a,b)=>b.wbal/b.wp*b.wkg-a.wbal/a.wp*a.wkg)[0],tired=rivals.find(r=>r.wbal<r.wp*.35&&r.state!=='attack');
+    if(tired&&rivals.length>1)return ds('tired'+tired.name,[`${sur(tired)} is struggling. Look at him, he's rocking on the bike. Keep the pace high.`,`${sur(tired)} looks tired. Don't let him recover.`],150,1);
+    if(fresh&&rivals.length>1)return ds('fresh',[`Watch ${sur(fresh)}. He looks the freshest in this group. If he goes, you go.`,`${sur(fresh)} is the danger man here. Stay close to him.`],150,1);
+    if(myG>0&&rivals.length>=1)return ds('coop',[`Work with ${andJ(rivals.map(sur))}. Share the pulls and we close this together.`,`Talk to ${andJ(rivals.map(sur))}. Everyone takes a turn, and we bring the front back.`],150,1);
+    if(myG===0&&remM<6000)return ds('podium',`Only ${andJ(grp.map(callN))} left with you. One of you ${NUMW[grp.length+1]} wins this. Why not you{H}?`,200,1);
+  }
+  if(myG>0&&groups[myG]&&groups[myG].gap>=3){const g0=groups[0].riders,front=g0.length<=3?andJ(g0.map(sur)):'the front group',s=Math.round(groups[myG].gap);
+    return ds('tvgap',`Time check. ${dsTime(s)} to ${front}. ${s<40?"We can bring this back!":multi?"Ride your race. Every second counts in the overall.":s>150?"Forget them. Race the riders around you.":"Ride your race. Steady tempo."}`,s>150?300:150,1)}
+  if(ahead&&gap<4)return ds('wheel',[`Perfect. Sit on ${callN(ahead)}'s wheel. Save everything.`,"Good position. Let them do the work."],100,1);
+  if(R.t>60)ds('pep',dsPep(myG===0?["Front of the race. This is exactly where we want you{H}.","You're riding like a pro today. Stay focused."]:["Keep fighting{H}. Races change in the last kilometres."]),80,1);
 }
 function dsTT(delta,remM,who){const hrp=R.hr/S.pmax;
-  if(remM<1000)return dsOnce('k1',"Last kilometre! Full gas to the line!",3);
+  if(remM<1000)return dsOnce('k1',"Last kilometre! Full gas to the line{H}!",3);
   if(hrp>.95)return ds('limit',"Careful, you're over the limit. Back off a touch, then build again.",45,2);
   const km=Math.floor((R.d.total-remM)/2000);
-  if(delta!=null&&km>0)return dsOnce('d'+km,`${Math.round((R.d.total-remM)/1000)} kilometres. You're ${Math.abs(Math.round(delta))} seconds ${delta<=0?'up on':'down on'} ${who}. ${delta<=0?'Hold that power.':'Lift it a little!'}`,2);
-  ds('pep',PEP.concat(["Smooth and steady. Time trials are won by the patient.","Find the rhythm. Same power, every pedal stroke."]),90,1)}
+  if(delta!=null&&km>0){const k=Math.round((R.d.total-remM)/1000),a=Math.abs(Math.round(delta));
+    if(dsOnce('d'+km,a<2?`${k} kilometres. Dead level with ${who}. Lift it a little and take the lead!`:`${k} kilometres. You're ${a} seconds ${delta<=0?'up on':'down on'} ${who}. ${delta<=0?'Hold that power{H}.':'Lift it a little!'}`,2))return}
+  else if(km>0){const k=Math.round((R.d.total-remM)/1000),left=Math.round(remM/1000);
+    if(left>=2&&dsOnce('d'+km,`${k} kilometres done, ${left} to go. ${pick(["Good pace{H}, keep it there.","Nice and even. That's how you set a benchmark.","Stay on top of the gear. You're doing this well."])}`,2))return}
+  if(R.t>60)ds('pep',dsPep(["Smooth and steady. Time trials are won by the patient.","Find the rhythm. Same power, every pedal stroke."]),150,1)}
 function dsTrain(s,p,cad){
   if(s.w)return ds('rw',p<s.w*.95?`Come on, lift it to ${s.w} watts!`:"Good. Stay on top of it.",25,1);
-  if(s.kind==='hills'){if(s.hot)return ds('hill',["Here's the climb. Zone four, push now!","This is the steep part. Strong and steady, all the way up."],60,2)}
+  if(s.kind==='hills'){if(s.hot)return ds('hill',["Here's the climb. Zone four, push now!","This is the steep part. Strong and steady, all the way up{H}."],60,2)}
   const hz=p,lo=s.z[0],hi=s.z[1];
   if(R.cad>=30&&hz>hi+2)return ds('hot',"Too hot. Back off a little, stay in the zone.",50,1);
-  if(R.cad>=30&&s.kind!=='easy'&&hz<lo-2)return ds('low',"Come on, lift it. You're below target.",50,1);
+  if(R.cad>=30&&s.kind!=='easy'&&hz<lo-2)return ds('low',"Come on, lift it a little. You're below target.",50,1);
   if(cad<s.cad[0]-5)return ds('cad',"Spin a bit faster. Higher cadence.",70,1);
-  ds('pep',PEP,90,1)}
+  ds('pep',s.kind==='easy'?["Nice and easy. Let the legs recover.","Easy spin. Breathe deep, enjoy the view."]:dsPep(["Good work{H}. Right in the zone. That's quality training."]),90,1)}
+const dsHello=()=>{const h=new Date().getHours();return h<11?"Good morning":h<17?"Good afternoon":"Good evening"};
 const sayOnce=(k,t)=>{if(!R)return;R.said=R.said||{};if(R.said[k])return;R.said[k]=1;speak(t)};
 function crowd(level){if(!crowdG)return;const v=S.sound&&R&&!R.paused?level:0;crowdG.gain.setTargetAtTime(v,AC.currentTime,.6)}
 function cheer(){if(!crowdG||!S.sound)return;crowdG.gain.cancelScheduledValues(AC.currentTime);crowdG.gain.setValueAtTime(.5,AC.currentTime);crowdG.gain.setTargetAtTime(0,AC.currentTime+2.5,1.2)}
@@ -965,13 +1022,13 @@ async function startTraining(id){
   drawProfile();
   $('tl').classList.remove('hide');$('tl').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.5:1}"></div>`).join('')+'<span class="now" id="tln"></span>';
   R.video=setupVideo(id);resetCtrls('train');
-  $('loading').classList.add('hide');ds('start',S.goal==='ftp'?"Ramp test. Every minute it gets twenty watts harder. Go until you can't. I'll be right here.":["Okay, let's get to work. Warm up easy, I'll talk you through it.","Good morning! Nice and easy to start. The work comes later."],0,3);startLoop();
+  $('loading').classList.add('hide');ds('start',S.goal==='ftp'?"Ramp test. Every minute it gets twenty watts harder. Go until you can't. I'll be right here.":["Okay, let's get to work. Warm up easy, I'll talk you through it.",dsHello()+"{H}! Nice and easy to start. The work comes later."],0,3);startLoop();
 }
 function trainSummary(){
   const ST=stash(R.ftpRes?'FTP '+R.ftpRes+' W':GOALS.find(g=>g.id===R.goal).name);
   if(R.t>60)logSession({kind:R.goal==='ftp'?'ftp':'train',route:R.id,dur:Math.round(R.t),dist:ST.dist,avgP:ST.avgP,avgHr:ST.avgHr,gain:ST.gain,note:ST.note});
   const ftpBox=R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'';
-  speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:"Session done. Good work today.");
+  speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:dsName("Session done{H}. One more in the bank. Great work today."));
   const L=R.log,hrs=L.hr,avg=hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):0,secs=Math.max(1,hrs.length);
   $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${GOALS.find(g=>g.id===R.goal).name}</div>
   <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf((R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
@@ -1010,7 +1067,7 @@ async function runStage(si,tt){
   const gsrc=chal?{name:chal.n,trace:chal.tr,step:chal.s||10,time:chal.t}:(tt&&TT.best?{name:'Personbästa',trace:TT.best.trace,step:5,time:TT.best.time}:null);
   if(gsrc){ghost={name:gsrc.name,team:['#9be7ff','#fff'],dist:0,v:0,lane:1.6,ghost:true,trace:gsrc.trace,step:gsrc.step,time:gsrc.time,chal:!!chal};
     ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
-  ai.forEach(r=>{r.v3d=makeRider(new THREE.Color(r.team[0]).getHex(),new THREE.Color(r.team[1]).getHex(),r.name.split(' ')[1]);scene.add(r.v3d.g)});
+  ai.forEach(r=>{r.v3d=makeRider(new THREE.Color(r.team[0]).getHex(),new THREE.Color(r.team[1]).getHex(),sur(r));scene.add(r.v3d.g)});
   R={kind:'race',tt:!!tt,TT,ghost,trace:[],id,d,me,ai,all:[me,...ai,...(ghost?[ghost]:[])],speed:1,t:0,hr:S.prest+40,cad:0,effort:0,gear:6,paused:false,lastAtk:0,events:[],P:0,p3:[],start:Date.now(),rec:[],lead:[0]};
   const mate=ai.find(r=>r.mate);if(mate){mate.dist=-1.2;mate.lane=me.lane}
   const groupPace=.84;
@@ -1032,7 +1089,7 @@ async function runStage(si,tt){
         const front=order.indexOf(r)<6;const late=remain(r)<d.total*.55;const steep=gradeAt(d,r.dist)>.065;
         const p=r.agg*(late?.05:.012)*(steep?1.6:1)*(front?1.3:.6)*dt*10;
         if(r.mate)continue;
-        if(Math.random()<p){r.attacks=(r.attacks||0)+1;r.atkT=R.t;r.state='attack';r.until=R.t+25+Math.random()*50;r.atkP=r.ftp*(1.28+r.agg*.25);R.lastAtk=R.t;bigAlert(`${r.name.split(' ')[1]} attackerar!`);R.events.push({t:R.t,text:`${r.name} attackerar`});break}}
+        if(Math.random()<p){r.attacks=(r.attacks||0)+1;r.atkT=R.t;r.state='attack';r.until=R.t+25+Math.random()*50;r.atkP=r.ftp*(1.28+r.agg*.25);R.lastAtk=R.t;bigAlert(`${sur(r)} attackerar!`);R.events.push({t:R.t,text:`${r.name} attackerar`});break}}
     }
     for(const r of ai){if(r.done)continue;
       const g=gradeAt(d,r.dist);const idx=order.indexOf(r);const ahead=idx>0?order[idx-1]:null;const gap=ahead?ahead.dist-r.dist:1e9;
@@ -1111,15 +1168,15 @@ async function runStage(si,tt){
     $('board').innerHTML=groups.map((g,gi)=>(gi?`<div class="grp">${g.done?'I mål':`+${fmt(g.gap)}`} · ${g.riders.length} ${g.riders.length>1?'ryttare':'ryttare'}</div>`:'')+g.riders.map(r=>
       `<div class="${r.me?'me':''}"><em>${order.indexOf(r)+1}</em><i style="background:${r.team[0]}"></i><span>${esc(r.name)}${r.mate?' (lagkamrat)':''}${jer(r)}${r.state==='attack'?' ⚡':r.state==='cracked'?' ↓':''}</span><em>${r.done?fmt(r.time):''}</em></div>`).join('')).join('');
     // TV graphic like on the Tour de France broadcast
-    const tvName=(g,i)=>g.riders.some(r=>r.me)?(i===0?'Täten (du)':'Din grupp'):i===0?(g.riders.length===1?'Ensam i täten':'Täten'):g.riders.length>=4?'Klungan':g.riders.length===1?g.riders[0].name.split(' ')[1]:'Jagande grupp';
+    const tvName=(g,i)=>g.riders.some(r=>r.me)?(i===0?'Täten (du)':'Din grupp'):i===0?(g.riders.length===1?'Ensam i täten':'Täten'):g.riders.length>=4?'Klungan':g.riders.length===1?sur(g.riders[0]):'Jagande grupp';
     const myG=groups.findIndex(g=>g.riders.includes(me));const shown=groups.map((g,i)=>({g,i})).filter(({i})=>i<3||i===myG).slice(0,4);
     $('tv').classList.remove('hide');
-    $('tv').innerHTML=`<div class="tvh"><span>${me.done?'I mål':nf(Math.max(0,remM)/1000)+' km kvar'}</span><span>${fmt(R.t)}</span></div>`+shown.map(({g,i})=>`<div class="tvr${g.riders.includes(me)?' me':''}"><span class="tvn">${esc(tvName(g,i))}<small>${g.riders.slice(0,3).map(r=>r.me?'Du':esc(r.name.split(' ')[1])).join(', ')}${g.riders.length>3?' +'+(g.riders.length-3):''}</small></span><b>${i===0?(g.done?'Mål':''):(g.done?'Mål':'+'+fmt(g.gap))}</b></div>`).join('');
+    $('tv').innerHTML=`<div class="tvh"><span>${me.done?'I mål':nf(Math.max(0,remM)/1000)+' km kvar'}</span><span>${fmt(R.t)}</span></div>`+shown.map(({g,i})=>`<div class="tvr${g.riders.includes(me)?' me':''}"><span class="tvn">${esc(tvName(g,i))}<small>${g.riders.slice(0,3).map(r=>r.me?'Du':esc(sur(r))).join(', ')}${g.riders.length>3?' +'+(g.riders.length-3):''}</small></span><b>${i===0?(g.done?'Mål':''):(g.done?'Mål':'+'+fmt(g.gap))}</b></div>`).join('');
     $('posT').textContent=`${pos}/${order.length}`;
     let tip='Häng på hjulet framför',hot=false;
     const atk=R.ai.find(r=>r.state==='attack'&&r.dist>me.dist-30&&r.dist-me.dist<150);
     if(R.cad<20&&S.src!=='demo')tip='Trampa igång';
-    else if(atk&&atk.dist>me.dist){tip=`Följ med ${atk.name.split(' ')[1]}! Öka till ${Math.round(S.pftp*1.25)} W`;hot=true}
+    else if(atk&&atk.dist>me.dist){tip=`Följ med ${sur(atk)}! Öka till ${Math.round(S.pftp*1.25)} W`;hot=true}
     else if(!ahead)tip='Du leder. Håll farten jämn';
     else if(gap>8&&gap<60){tip=`Stäng luckan på ${Math.round(gap)} m`;hot=gap>25}
     else if(gap<5)tip='Du sitter på hjul och sparar kraft';
@@ -1132,7 +1189,7 @@ async function runStage(si,tt){
   R.onDone=()=>finishStage();
   drawProfile();$('tl').classList.add('hide');$('tv').classList.toggle('hide',!!tt);R.video=null;$('vid').classList.add('hide');$('mini').classList.add('hide');$('cam').classList.add('hide');resetCtrls('race');
   $('loading').classList.add('hide');bigAlert('Start!');
-  ds('start',tt?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
+  ds('start',tt?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go{H}. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
 }
 function finishStage(){
   const d=R.d,me=R.me;
@@ -1172,7 +1229,7 @@ function finishStage(){
     R.ai.forEach((r,i)=>{const f=TOUR.field[i];if(!f)return;const loss=.006+rnd()*.014+(r.attacks||0)*.004+(r.spent?.01:0);f.ftp*=1-loss;f.wp*=1-loss*.5;f.wkg=f.ftp/f.kg});
     if(!last)LS.set('spin-tour',{rtId:TOUR.rt.id,field:TOUR.field,stage:TOUR.stage+1,gc:TOUR.gc,kom:TOUR.kom});else LS.set('spin-tour',null)}
   speak(myPos===1?'Seger!':myPos<=3?'Pallplats!':'Plats '+myPos);
-  if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(myPos===1?"Yes! Yes! You've won it! What a ride!":myPos<=3?`Podium! Position ${myPos}. Brilliant ride today.`:`Position ${myPos}. Good work today. We go again tomorrow.`)}if(myPos<=3)cheer();
+  if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(dsName(myPos===1?(multi&&!last?"Yes! Yes! You've won the stage{H}! What a ride!":"Yes! Yes! You've won it{H}! What a ride!"):myPos<=3?`Podium! ${ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)} place. Brilliant ride today{H}.`:`${ORDW[myPos]?ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)+' place':'Position '+myPos}. ${sur(res[0])} won it. ${multi&&!last?"Good work today. Recover well, we go again tomorrow.":"Good work today{H}. Every race makes you stronger."}`))}if(myPos<=3)cheer();
   const avgP=Math.round(R.Psum/Math.max(1,R.Pn)||0);
   $('sumbox').innerHTML=`<h2>${myPos===1?'Seger!':myPos<=3?'Pallplats!':'Plats '+myPos}</h2>
    <div style="color:var(--mute)">${multi?'Etapp '+(TOUR.stage+1)+': ':''}${ROUTES.find(r=>r.id===R.id).name} · din tid ${fmt(me.time)}</div>

@@ -89,6 +89,18 @@ function hrPower(hr,cad){
   for(let i=1;i<hrToFtp.length;i++){const[a,fa]=hrToFtp[i-1],[b,fb]=hrToFtp[i];if(p>=a)f=p>=b?fb:fa+(fb-fa)*(p-a)/(b-a)}
   return S.pftp*f;
 }
+/* Pulsläge: uppskattad watt från puls (pulsreserv) med kompensation för att pulsen ligger efter.
+   hrSS = pulsen den är på väg mot (puls + tau * lutning), så en attack syns efter några sekunder i stället för en halv minut. */
+function hrEst(dt){
+  const m=R.hrm||(R.hrm={hs:R.hr,sl:0,P:null});const h=R.hr;
+  const prev=m.hs;m.hs+=(h-m.hs)*Math.min(1,dt/2.5);
+  const sl=(m.hs-prev)/Math.max(dt,1e-3);m.sl+=(sl-m.sl)*Math.min(1,dt/5);
+  const drift=Math.min(8,Math.max(0,(R.t-600)/3600*6)); // pulsen kryper uppåt under långa pass
+  const ss=Math.max(S.prest,Math.min(S.pmax*1.03,m.hs+Math.max(-1.5,Math.min(2.5,m.sl))*28-drift));
+  const hrr=(ss-S.prest)/Math.max(20,S.pmax-S.prest);
+  let f=.2+.8*(hrr-.25)/.62;f=Math.max(.25,Math.min(1.35,f))*(1+R.effort*.5);
+  const P=S.pftp*f;m.P=m.P==null?P:m.P+(P-m.P)*Math.min(1,dt/2);return m.P}
+const hrMode=()=>S.src==='hr'||(S.src==='ble'&&fresh('hr')&&!fresh('power')&&!fresh('cad')&&!sensor.cadT);
 const RHO=1.05,G9=9.81;let CRR=.004;
 function steadySpeed(P,grade,m,cda=.32){
   const th=Math.atan(grade);let lo=0,hi=30;
@@ -195,11 +207,11 @@ function renderSetup(){
   $('planlbl').innerHTML=S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
     S.goal==='hills'?`<span>Zon 4 på partier över ca 7,5 %, zon 2 däremellan · RPE 7 i backarna</span><span>${Math.round(tot/60)} min</span>`:
     `<span>${work.length>1?work.length+' block':work[0].name} · ${work[0].z[0]}–${work[0].z[1]} % av maxpuls · RPE ${work[0].rpe}</span><span>${Math.round(tot/60)} min</span>`;
-  $('srcs').innerHTML=[['demo','Demo','Simulerad data. Styr ansträngningen med knappar eller piltangenter.'],['ble','Bluetooth','Technogym-cykel eller effektmätare (watt och kadens), pulsband eller Fenix 6 med "Sänd puls", kadenssensor.']]
+  $('srcs').innerHTML=[['demo','Demo','Simulerad data. Styr ansträngningen med knappar eller piltangenter.'],['hr','Bara puls','Ingen wattmätare behövs. Koppla pulsbandet eller Fenix 6 ("Sänd puls"), så räknas watten fram från pulsen.'],['ble','Bluetooth','Technogym-cykel eller effektmätare (watt och kadens), pulsband eller Fenix 6 med "Sänd puls", kadenssensor.']]
    .map(([k,n,d])=>`<button class="goal" data-s="${k}" aria-pressed="${S.src===k}"><b>${n}</b><span>${d}</span></button>`).join('');
-  $('bleBox').classList.toggle('hide',S.src!=='ble');
+  $('bleBox').classList.toggle('hide',S.src==='demo');
   $('devs').innerHTML=sensor.devs.map(n=>`<span>${esc(n)}</span>`).join('');
-  $('srcnote').textContent=S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
+  $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). Watten räknas fram från din vilopuls, maxpuls och FTP i profilen, så håll dem aktuella. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
@@ -268,7 +280,7 @@ const U16=h=>`0000${h}-0000-1000-8000-00805f9b34fb`;
 const diag={lines:[],ch:{}};
 const hex=v=>{let o=[];for(let i=0;i<Math.min(v.byteLength,20);i++)o.push(v.getUint8(i).toString(16).padStart(2,'0'));return o.join(' ')};
 function dlog(t){diag.lines.push(new Date().toLocaleTimeString('sv-SE')+' '+t);if(diag.lines.length>30)diag.lines.shift();renderDiag()}
-function renderDiag(){const el=$('diag');if(!el||S.src!=='ble')return;
+function renderDiag(){const el=$('diag');if(!el||S.src==='demo')return;
   const live=`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
   const chs=Object.entries(diag.ch).map(([k,c])=>`<div>${esc(k)}: <b>${c.n}</b> st${c.last?' · '+c.last:''}</div>`).join('');
   el.innerHTML=`<div>${live}</div>${chs?'<h4>Data från enheterna</h4>'+chs:''}${diag.lines.length?'<h4>Logg</h4>'+diag.lines.slice(-14).map(l=>`<div>${esc(l)}</div>`).join(''):''}`;
@@ -813,9 +825,14 @@ async function enterRide(id,kind){
 function adjust(dir){if(!R)return;
   if(useGear())R.gear=Math.max(1,Math.min(12,R.gear+dir));
   else R.effort=Math.max(-.5,Math.min(.8,R.effort+dir*.06))}
-const useGear=()=>S.src==='ble'&&!fresh('power');
+const useGear=()=>S.src==='ble'&&!fresh('power')&&!hrMode();
 function autoPause(rdt){
-  if(S.src!=='ble'||R.done||(!sensor.cadT&&!sensor.powerT))return;
+  if(S.src==='demo'||R.done)return;
+  if(hrMode()&&!fresh('cad')){if(!sensor.hrT)return;const on=fresh('hr');
+    if(R.auto){if(on){R.auto=false;R.paused=false;$('pause').textContent='II';toast('Pulsen är tillbaka, kör igen!')}return}
+    if(R.paused)return;
+    if(!on){R.stopT=(R.stopT||0)+rdt;if(R.stopT>2){R.auto=true;R.paused=true;R.stopT=0;$('pause').textContent='▶';$('tip').textContent='Pausat · appen tappade pulsen'}}else R.stopT=0;return}
+  if(!sensor.cadT&&!sensor.powerT)return;
   const cad=fresh('cad')?sensor.cad:0,pw=fresh('power')?sensor.power:0;
   if(R.auto){if(cad>20||pw>20){R.auto=false;R.paused=false;$('pause').textContent='II';toast('Kör igen!')}return}
   if(R.paused)return;
@@ -831,6 +848,10 @@ function playerInputs(dt,targetP,targetHr,targetCad){
     return{P:me.Ps,src:'demo'};
   }
   if(fresh('hr'))R.hr=sensor.hr;
+  if(hrMode()&&!fresh('power')){
+    // ingen kadens: anta att du trampar så länge pulsen kommer in
+    R.cad=fresh('cad')?sensor.cad:fresh('hr')?R.cad+(targetCad-R.cad)*Math.min(1,dt*.8):R.cad*.9;
+    const P=hrEst(dt);return{P:fresh('hr')||fresh('cad')?P:0,src:'från puls'}}
   R.cad=fresh('cad')?sensor.cad:R.cad*.9;
   if(fresh('power'))return{P:sensor.power,src:'live'};
   if(fresh('cad'))return{P:S.pftp*.7*Math.pow(R.cad/90,2)*(.55+R.gear*.075),src:'från kadens'};
@@ -905,11 +926,12 @@ function commonHud(P,src){
   const D=Math.min(R.me.dist,R.d.total);
   $('hr').innerHTML=`${Math.round(R.hr)}<small>bpm</small>`;$('hr').style.color=ZHEX[zoneOf(R.hr/S.pmax*100)];
   $('hrSrc').textContent=S.src==='demo'?'demo':(fresh('hr')?'live':'saknas');
-  $('cad').innerHTML=`${Math.round(R.cad)}<small>rpm</small>`;
-  $('cadSrc').textContent=S.src==='demo'?'demo':(fresh('cad')?'live':'saknas');
+  const noCad=S.src!=='demo'&&!fresh('cad')&&hrMode();
+  $('cad').innerHTML=noCad?'–<small>rpm</small>':`${Math.round(R.cad)}<small>rpm</small>`;
+  $('cadSrc').textContent=S.src==='demo'?'demo':(fresh('cad')?'live':noCad?'pulsläge':'saknas');
   $('sGrade').textContent=nf(gradeAt(R.d,D)*100)+' %';$('sSpd').textContent=nf(R.me.v*3.6)+' km/h';
   $('sEle').textContent=Math.round(lerpArr(R.d.ele,D))+' m';
-  $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':'Ansträngning');
+  $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':hrMode()&&!fresh('power')?`Pulskalib. ${R.effort>=0?'+':''}${Math.round(R.effort*50)} %`:'Ansträngning');
   const gr=gradeAt(R.d,D)*100,ah=(lerpArr(R.d.ele,Math.min(R.d.total,D+500))-lerpArr(R.d.ele,D))/Math.max(1,Math.min(500,R.d.total-D))*100;
   const gc=g=>g>10?'#ff3d5a':g>8?'#ff7a2b':g>6?'#ffb020':g>3?'#dbe36a':'#3ed48a';
   $('gradeB').innerHTML=`<b style="color:${gc(gr)}">${nf(gr)} %</b><span>Nästa 500 m: <em style="color:${gc(ah)}">${nf(ah)} %</em></span>`;
@@ -1008,10 +1030,10 @@ async function startTraining(id){
     else if(p>s.z[1]+2)tip='Släpp lite, du ligger över målzonen';else if(cad<s.cad[0]-3)tip='Snabbare tramptakt, sikta på '+s.cad[0]+'+ rpm';else if(cad>s.cad[1]+3)tip='Lugnare tramptakt, lägg på mer motstånd';else tip=s.kind==='easy'?'Bra, håll det lugnt':'Perfekt, håll det här';
     if(s.w){const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('hrT').textContent=`Mål ${s.w} W · zon ${z+1}`;
       tip=R.cad<30?'Trampa igång':p3<s.w*.95?`Öka till ${s.w} W (nu ${Math.round(p3)} W)`:p3>s.w*1.1?`Lite lägre, sikta på ${s.w} W`:`Bra! Håll ${s.w} W`;
-      if(S.src==='ble'&&!fresh('power'))tip='Testet behöver watt från cykeln. '+tip}
+      if(S.src!=='demo'&&!fresh('power'))tip='Testet behöver watt från cykeln. '+tip}
     else if(s.kind==='hills'&&!s.hot){const ns=nextSteep(me.dist);if(ns!=null&&R.cad>=30)tip=ns<250?`Brant parti om ${Math.round(ns)} m, gör dig redo!`:`Nästa branta parti om ${nf(ns/1000)} km`;if(ns!=null&&ns<250)sayOnce('st'+Math.round((me.dist+ns)/200),'Brant parti strax, gör dig redo')}
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
-    if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
+    if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
     {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').textContent=`${nf(p3/(S.pkg-8),1)} W/kg · FTP ${S.pftp} W`;$('pSrc').textContent=R.psrc||''}
     crowd(Math.max(0,1-(d.total-me.dist)/1500)**1.5*.22);
@@ -1175,7 +1197,8 @@ async function runStage(si,tt){
     $('posT').textContent=`${pos}/${order.length}`;
     let tip='Häng på hjulet framför',hot=false;
     const atk=R.ai.find(r=>r.state==='attack'&&r.dist>me.dist-30&&r.dist-me.dist<150);
-    if(R.cad<20&&S.src!=='demo')tip='Trampa igång';
+    if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';
+    else if(R.cad<20&&S.src!=='demo')tip='Trampa igång';
     else if(atk&&atk.dist>me.dist){tip=`Följ med ${sur(atk)}! Öka till ${Math.round(S.pftp*1.25)} W`;hot=true}
     else if(!ahead)tip='Du leder. Håll farten jämn';
     else if(gap>8&&gap<60){tip=`Stäng luckan på ${Math.round(gap)} m`;hot=gap>25}

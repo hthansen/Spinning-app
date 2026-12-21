@@ -66,7 +66,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .field div{display:flex;gap:10px;align-items:center;background:#141d19;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
 .field i{width:14px;height:28px;border-radius:4px;flex:none}
 .field b{flex:1;font-weight:600}
-.field span{color:var(--mute);font-size:14px}
+.field span{color:var(--mute);font-size:14px;white-space:nowrap}
+.field small{display:block;color:var(--mute);font-weight:400;font-size:13px;line-height:1.25}
+.fmt{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#ffd200;color:#111}.fmt.flat{background:#1fa34a;color:#fff}.fmt.hill{background:#3f6b35;color:#fff}.fmt.mtn{background:#fff;color:#c4162a}
+.stages .prw{border:0;border-radius:0;padding:6px 12px 0;background:none;min-width:0}
 .stages{display:flex;gap:10px;flex-wrap:wrap}
 .stages div{flex:1;min-width:220px;border-radius:14px;overflow:hidden;background:#141d19;border:1px solid var(--line)}
 .stages div p{margin:0;padding:8px 12px;font-size:14px;color:var(--mute)}
@@ -75,7 +78,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .devs span{background:#1a2420;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
 
 /* ride */
-#ride{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto;background:#000}
+#ride{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto auto;background:#000}
 #view{grid-column:1;grid-row:1;position:relative;overflow:hidden}
 #view canvas{display:block;width:100%;height:100%;position:relative;z-index:0}
 #side{grid-column:2;grid-row:1/3;background:#0d1411;border-left:1px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto}
@@ -142,7 +145,8 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .mini{position:absolute;right:12px;bottom:12px;width:min(28%,170px);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.6);background:center/cover;z-index:2}
 .mini svg{width:100%;height:100%;display:block}
 @media (max-width:820px),(orientation:portrait){
-  #ride{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto}
+  #ride{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto auto}
+
   #view{grid-row:1}
   #bottom{grid-row:2;grid-column:1}
   #side{grid-row:3;grid-column:1;border-left:0;display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;padding:8px}
@@ -157,7 +161,8 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
   #ride.compact #side{max-height:30vh}
   #ride.compact #profile{height:44px}
 }
-@media (max-width:600px){.top{flex-wrap:wrap}.iv{order:3;flex:1 1 100%;max-width:none}.clock{padding:6px 10px}.ctrl button{min-width:44px;min-height:44px}.alert{top:150px}}
+@media (max-width:600px){.top{flex-wrap:wrap;gap:6px;left:8px;right:8px;top:8px}.ctrl{order:1;flex:1 1 100%;gap:6px}.iv{order:2;flex:1 1 60%;max-width:none;padding:6px 12px}.clock{order:3;padding:6px 10px}.iv .sub,.clock .sub{font-size:13px;line-height:1.3}.iv .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#view.compact .top{flex-wrap:nowrap}#view.compact .ctrl{flex:1 1 auto}#view.compact .clock{order:0}.ctrl button{min-width:44px;min-height:44px}.alert{top:124px}
+  .grade{left:8px;bottom:58px;padding:4px 10px 5px}.grade b{font-size:28px}.grade svg{width:112px;height:27px;margin-top:1px}.grade span{font-size:11px}.tips{bottom:10px;padding:6px 16px;font-size:15px}}
 #summary{position:fixed;inset:0;background:rgba(5,8,7,.86);display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
 #summary .box{max-width:680px;width:100%;background:#121a17;border:1px solid var(--line);border-radius:20px;padding:22px}
 #summary h2{font-size:40px;margin:0 0 4px;line-height:1}
@@ -204,21 +209,59 @@ table.res.cmp td,table.res.cmp th{white-space:nowrap;text-align:right;font-varia
 .ftpres span{color:var(--mute)}.ftpres b{font-family:"Barlow Condensed";font-size:56px;line-height:1}.ftpres small{color:var(--mute)}.ftpres .go{margin-top:8px}
 .linkbox{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0d1411;color:var(--ink);font-size:13px}
 .ctrl button[aria-pressed=true]{background:var(--acc);color:#140a05}
-.tv{position:absolute;left:12px;top:96px;z-index:2;min-width:220px;max-width:300px;font-family:"Barlow Condensed",Arial,sans-serif;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.35)}
-.tv .tvh{display:flex;justify-content:space-between;background:#ffd200;color:#111;font-weight:700;font-size:16px;padding:3px 10px;letter-spacing:.02em;text-transform:uppercase}
-.tv .tvr{display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(12,18,16,.88);padding:4px 10px;border-top:1px solid rgba(255,255,255,.08)}
-.tv .tvr.me{background:rgba(70,32,14,.92);box-shadow:inset 4px 0 0 var(--acc)}
-.tv .tvn{font-size:18px;font-weight:700;line-height:1.05}.tv small{display:block;font-size:13px;font-weight:500;color:#c9d3ce;font-family:system-ui,sans-serif}
-.tv b{font-size:22px;color:#ffd200;font-variant-numeric:tabular-nums}
-#view.compact .tv{top:64px}
-@media (max-width:600px){.tv{top:auto;left:auto;bottom:58px;right:8px;min-width:200px;transform:scale(.8);transform-origin:right bottom}#view.compact .tv{top:auto}body>.bign{position:fixed;padding:14px 10px 34px;z-index:50;background:#070b0a}body>.bign:after{content:'Tryck för att stänga';position:absolute;bottom:10px;left:0;right:0;text-align:center;color:var(--mute);font-size:13px}}
+/* avståndslinjen, längst ner över hela skärmen */
+#gapline{grid-column:1/-1;grid-row:3;position:relative;height:58px;background:#0a100e;border-top:1px solid var(--line);font-family:"Barlow Condensed",Arial,sans-serif;cursor:pointer;overflow:hidden;box-sizing:content-box;padding-bottom:env(safe-area-inset-bottom)}
+#gapline .rail{position:absolute;left:4%;right:3%;top:33px;height:3px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.18),#ffd200)}
+#gapline .lb{position:absolute;left:10px;bottom:calc(3px + env(safe-area-inset-bottom));font-style:normal;font-size:12px;color:var(--mute)}
+#gapline .gn{position:absolute;top:6px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+#gapline .gn span{display:block;font-size:15px;font-weight:700;line-height:17px;max-width:92px;overflow:hidden;text-overflow:ellipsis}
+#gapline .gn small{color:var(--mute);font-weight:600}
+#gapline .gn.me span{color:var(--acc)}
+#gapline .gn div{display:flex;justify-content:center;margin-top:4px}
+#gapline .gn i{width:14px;height:14px;border-radius:50%;border:2px solid #0a100e;margin-left:-5px;box-shadow:0 0 0 1px rgba(255,255,255,.45)}#gapline .gn i:first-child{margin-left:0}
+#gapline .gn.me i{border-color:var(--acc)}
+#gapline b{position:absolute;top:38px;transform:translateX(-50%);font-size:15px;color:#ffd200;font-variant-numeric:tabular-nums;background:#0a100e;padding:0 4px;line-height:17px}
+.boardO{position:absolute;right:12px;bottom:12px;z-index:3;width:min(330px,calc(100% - 24px));max-height:calc(100% - 90px);overflow:auto;background:rgba(10,15,13,.92);border:1px solid var(--line);border-radius:14px;padding:8px}
+.jd{display:inline-block;width:11px;height:11px!important;border-radius:3px!important;margin-left:6px;vertical-align:0;background:#ffd200}.jd.g{background:#1fa34a}.jd.p{background:radial-gradient(circle at 50% 50%,#d8202f 35%,#fff 40%)}
+h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
+@media (max-width:820px),(orientation:portrait){
+  #gapline{grid-row:4}
+  #ride.race #side{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #ride.race .mini3{display:contents}
+  #ride.race .stats4,#ride.race .demo{grid-column:1/-1}
+  .stats4 b{white-space:nowrap}
+}
+@media (max-width:600px){
+  #ride.race .card{padding:6px 10px}#ride.race .card .big{font-size:36px}#ride.race .card .big small{font-size:15px;margin-left:2px}#ride.race .card .tgt{font-size:12px;margin-top:0;line-height:1.25}
+  .stats4 div{padding:4px 8px}.stats4 b{font-size:17px}.stats4 span{font-size:12px}
+}
+/* lä bakom hjulet framför */
+.draft{position:absolute;right:12px;bottom:64px;z-index:2;width:158px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px 12px 9px;pointer-events:none;transition:background .3s,border-color .3s}
+.draft span{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.draft b{display:block;font-family:"Barlow Condensed";font-size:28px;line-height:1.05;color:var(--mute)}
+.draft .db{height:7px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden;margin-top:3px}.draft .db div{height:100%;background:var(--z3);transition:width .3s}
+.draft.on{border-color:var(--z3)}.draft.on b,.draft.on span{color:#7df0b5}
+.draft.slip{border-color:var(--z4)}.draft.slip b,.draft.slip span{color:var(--z4)}.draft.slip .db div{background:var(--z4)}
+.draft.lost{background:rgba(120,18,38,.85);border-color:var(--z5)}.draft.lost span{color:#fff}
+#view.compact .draft{bottom:12px}
+@media (max-width:600px){.draft{right:8px;bottom:58px;width:134px;padding:4px 10px 8px}.draft b{font-size:24px}.draft span{font-size:12px}}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.grade svg{display:block;width:150px;height:36px;margin:3px 0 0}
+@media (max-width:600px){body>.bign{position:fixed;padding:14px 10px 34px;z-index:50;background:#070b0a}body>.bign:after{content:'Tryck för att stänga';position:absolute;bottom:10px;left:0;right:0;text-align:center;color:var(--mute);font-size:13px}}
 .bign{position:absolute;inset:0;z-index:1;background:rgba(6,10,9,.82);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px;padding:76px 10px 10px;cursor:pointer}
-.bigon .tv,.bigon .grade{display:none}
+.bigon .draft,.bigon .grade,.bigon .boardO{display:none}
+#ride.race~.bign{bottom:calc(59px + env(safe-area-inset-bottom))}
 .bign div{background:rgba(26,36,32,.9);border-radius:14px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0}
 .bign span{color:var(--mute);font-size:clamp(13px,2.2vw,20px)}
 .bign b{font-family:"Barlow Condensed";font-size:calc(clamp(44px,10vw,120px)*var(--k,1));line-height:1;font-variant-numeric:tabular-nums}
 .bign small{font-size:.35em;margin-left:4px;color:var(--mute)}
 @media (orientation:portrait){.bign{grid-template-columns:repeat(2,1fr)}.bign b{font-size:calc(clamp(44px,21vw,140px)*var(--k,1))}}
+@media (orientation:landscape) and (max-height:500px){
+  #ride{grid-template-columns:minmax(0,1fr) 230px}#side{padding:8px;gap:6px}#profile{height:40px}#gapline{height:52px}
+  .iv{display:none}.top{left:8px;right:8px;top:8px}.clock .big{font-size:20px}.card .big{font-size:32px!important}.stats4{gap:6px}.stats4 b{font-size:18px}
+  .grade{left:8px;bottom:8px;padding:4px 10px}.grade b{font-size:26px}.grade svg{width:112px;height:27px}.grade span{display:none}
+  .draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
+}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -244,12 +287,15 @@ table.res.cmp td,table.res.cmp th{white-space:nowrap;text-align:right;font-varia
     </div>
     <div id="raceUI">
       <div id="chal"></div>
+      <section><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
       <section id="rrouteS"><h2>Vilket berg?</h2><div class="row" id="rroutes"></div></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
-      <section><h2>Etapper</h2><div class="stages" id="stages"></div></section>
+      <section><h2>Etapper</h2><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div></section>
       <section><h2>Startfältet</h2><div class="field" id="field"></div>
+        <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
+        <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p>
         <div style="margin-top:14px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
     </div>
     <section><h2>Min utveckling</h2><div id="hist"></div></section>
@@ -304,7 +350,9 @@ table.res.cmp td,table.res.cmp th{white-space:nowrap;text-align:right;font-varia
         <button id="stop" aria-label="Avsluta">■</button>
       </div>
     </div>
-    <div class="tv hide" id="tv"></div>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="draft hide" id="draft"></div>
+    <div class="boardO hide" id="boardO"><div class="board" id="boardL"></div></div>
     <div class="bign hide" id="bign"></div>
     <div class="alert" id="alert"></div>
     <div class="grade" id="gradeB"></div>
@@ -315,11 +363,12 @@ table.res.cmp td,table.res.cmp th{white-space:nowrap;text-align:right;font-varia
     <div class="tl" id="tl"></div>
   </div>
   <div id="side"></div>
+  <div id="gapline" class="hide" role="button" aria-label="Avstånd i loppet. Tryck för hela ställningen."></div>
 </div>
 
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="app.js?v=20261221c"></script>
+<script src="app.js?v=20261221e"></script>
 </body>
 </html>

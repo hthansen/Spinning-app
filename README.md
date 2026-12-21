@@ -7,3 +7,5 @@ Cykelsimulator för inomhuscykel: träningspass och lopp mot datorstyrda ryttare
 Data: satellitbilder Copernicus Sentinel-2 (ESA), höjddata Mapzen Terrain Tiles (AWS Open Data).
 
 Historik: varje pass sparas i webbläsarens localStorage (`spin-log`, tempolopp i `spin-tt-*`, demotider i `spin-ttdemo-*`). Säkerhetskopia tas och läses in under Min utveckling. Demo och framspolade pass räknas inte in i utvecklingen.
+
+Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`, `runStage` i app.js). Banan kortas eller körs i flera varv efter vald tid (`courseFor`); resultat och rekord sparas per banlängd (`e.cut`, `spin-tt-adh@6500`).

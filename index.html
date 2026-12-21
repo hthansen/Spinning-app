@@ -47,7 +47,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .route .pic{height:170px;background:center/cover;position:relative}
 .route .fit{position:absolute;z-index:1;top:12px;left:12px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
 .route .fit.top{background:var(--acc);color:#140a05}
-.surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#8a6a3c;color:#fff}.surf.trail{background:#3f6b35}
+.surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#33475c;color:#fff}.surf.gravel{background:#8a5a2b}.surf.trail{background:#3f6b35}
+.route .pic .surf,.stages .surf{position:absolute;z-index:1;top:10px;right:10px;margin:0;padding:4px 10px;font-size:14px}.route .pic .surf{top:auto;right:auto;left:12px;bottom:12px}.route .fit{right:auto}
+.rgrp{margin-bottom:14px}.rgrp>.surf{margin:0 0 8px;font-size:14px;padding:4px 10px}#rfilt{margin-bottom:12px}
+.splat{position:absolute;z-index:1;pointer-events:none;background:radial-gradient(circle at 40% 35%,#5a3f26,#3a2614 70%);border-radius:58% 42% 63% 37%/45% 60% 40% 55%;animation:splat 3.5s ease-in forwards}@keyframes splat{0%{opacity:.85}60%{opacity:.7}100%{opacity:0;translate:0 26px}}
 .route .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
 .route h3{margin:0;font-size:26px;line-height:1.05}
 .route .where{color:var(--mute);font-size:14px}
@@ -287,13 +290,13 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <div class="goals" id="goals"></div>
         <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
       </section>
-      <section><h2>Föreslagna rutter</h2><div class="routes" id="routes"></div></section>
+      <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="routes" id="routes"></div></section>
     </div>
     <div id="raceUI">
       <div id="chal"></div>
       <section><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
-      <section id="rrouteS"><h2>Vilket berg?</h2><div class="row" id="rroutes"></div></section>
+      <section id="rrouteS"><h2>Vilken rutt?</h2><div id="rroutes"></div></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
       <section><h2>Etapper</h2><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div></section>
@@ -374,7 +377,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="city.js?v=20261222a"></script>
-<script src="app.js?v=20261222a"></script>
+<script src="city.js?v=20261222b"></script>
+<script src="app.js?v=20261222b"></script>
 </body>
 </html>

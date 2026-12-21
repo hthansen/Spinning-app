@@ -11,3 +11,5 @@ Historik: varje pass sparas i webbläsarens localStorage (`spin-log`, tempolopp 
 Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`, `runStage` i app.js). Banan kortas eller körs i flera varv efter vald tid (`courseFor`); resultat och rekord sparas per banlängd (`e.cut`, `spin-tt-adh@6500`).
 
 Stadsrutter (Stockholm, Köpenhamn): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
+
+Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.

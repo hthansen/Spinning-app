@@ -12,13 +12,18 @@ const ROUTES=[
  {id:'galibier',name:'Col du Galibier',where:'Col du Lautaret, Frankrike',tag:'Kort och högt, över 2 600 m',steep:6.9,pins:0,finish:'ARRIVÉE'},
  {id:'giau',name:'Passo Giau',where:'Selva di Cadore, Italien',tag:'29 hårnålar under Dolomiternas toppar',steep:9.3,pins:29,finish:'ARRIVO'},
  {id:'mortirolo',name:'Passo del Mortirolo',where:'Monno, Italien',tag:'Smal, brant och vild',steep:7.6,pins:0,finish:'ARRIVO'},
- {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på grus via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
- {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på stig genom skogen, rötter och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
+ {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på lerig grusväg via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
+ {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Langebro, Nyhavn, Amalienborg, Den lille havfrue, Søerne och Rundetårn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården runt, Karlaplan, Kungsgatan, Stadshuset och Gamla stan',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
-const SURF={road:{crr:.004,vmax:25,name:'Asfalt'},gravel:{crr:.009,vmax:14,name:'MTB · grus'},trail:{crr:.013,vmax:9,name:'Trail · stig'},city:{crr:.0045,vmax:13,name:'Stad'}};
+const SURF={road:{crr:.004,vmax:25,name:'Landsväg'},gravel:{crr:.009,vmax:14,name:'MTB'},trail:{crr:.013,vmax:9,name:'Trail'},city:{crr:.0045,vmax:13,name:'Landsväg'}};
+// de tre sorter man väljer mellan; stadsrutterna går på asfalt och räknas som landsväg
+const RTYPES=[['road','Landsväg'],['gravel','MTB'],['trail','Trail']];
+const typeOf=r=>r.surf==='gravel'||r.surf==='trail'?r.surf:'road';
+const typeTag=r=>`<span class="surf ${typeOf(r)}">${SURF[typeOf(r)].name}</span>`;
+const isDirt=()=>SURFK==='gravel'||SURFK==='trail';
 let SURFK='road';
 function setSurf(id){const r=ROUTES.find(x=>x.id===id);SURFK=(r&&r.surf)||'road';CRR=SURF[SURFK].crr}
 const GT_ORDER=['ventoux','tourmalet','galibier','adh','mortirolo','giau','stelvio'];
@@ -195,7 +200,7 @@ function routeFit0(r,goal,dur,d){
   else if(goal==='vo2'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
   else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
   else if(r.surf==='city')why+=' Platt stadsrunda, bra för jämn kadens och lugnare pass.';
-  else if(r.surf==='gravel')why+=' Grus ger tyngre rullmotstånd, varje meter kostar lite mer än på asfalt.';
+  else if(r.surf==='gravel')why+=' Lerig grusväg ger tyngre rullmotstånd, varje meter kostar lite mer än på asfalt.';
   else why+=longR?' Lång och jämn, passar långa block.':' Kortare och brantare, kräver att du håller igen.';
   return{score,why};
 }
@@ -438,12 +443,13 @@ function renderSetup(){
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   // routes
-  const list=ROUTES.map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
+  $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
+  const list=ROUTES.filter(r=>!S.rfilt||typeOf(r)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
   $('routes').innerHTML=list.map(({r,f},i)=>{const d=routeData[r.id];
     if(!d)return `<div class="route"><div class="body"><h3>${r.name}</h3><div class="where">${routeErr[r.id]?'Kunde inte laddas':'Laddar …'}</div></div></div>`;
     const st=rStats(d);
-    return `<div class="route"><div class="pic" style="background-image:url(data/${r.id}-thumb.jpg)">${routeOverlay(d)}<span class="fit ${i===0?'top':''}">${i===0?'Bäst för ditt pass · ':''}${f.score} % match</span></div>
-    <div class="body"><h3>${r.name}${r.surf?` <span class="surf ${r.surf}">${SURF[r.surf].name}</span>`:''}</h3><div class="where">${r.where} · ${r.tag}</div>
+    return `<div class="route"><div class="pic" style="background-image:url(data/${r.id}-thumb.jpg)">${routeOverlay(d)}<span class="fit ${i===0?'top':''}">${i===0?'Bäst för ditt pass · ':''}${f.score} % match</span>${typeTag(r)}</div>
+    <div class="body"><h3>${r.name}</h3><div class="where">${r.where} · ${r.tag}</div>
     <div class="stats"><span><b>${st.km} km</b>längd</span><span><b>${st.gain} m</b>stigning</span><span><b>${st.avg} %</b>snitt</span><span><b>${Math.round(st.hi)} m</b>topp</span></div>
     ${profileSVG(d,300,46,i===0?'#ff6a2b':'#5d6e66')}<div>${f.why}</div>${vidPicker(r.id)}
     <button class="go" data-r="${r.id}">Starta ${r.name}${VID[r.id]?' med film':''}</button></div></div>`}).join('');
@@ -454,8 +460,9 @@ function renderSetup(){
   $('rdurN').textContent=!S.rdur?'Du kör hela banan, hur lång tid det än tar.':S.rkind==='tour'||S.rkind==='gt'?`Varje etapp blir ungefär ${S.rdur} minuter${S.rkind==='tour'?', tempoloppet hälften så långt':''}.`:'Loppet kortas så att det tar ungefär så lång tid. På bergen kör du sista biten upp till toppen.';
   // rutter som räcker för den valda tiden först
   const rl=ROUTES.map(r=>{const ok=routeData[r.id],L=ok?lenFor(r.id,S.rdur):0;return{r,L,min:ok?estTime(r.id,L)/60:0}}).map(x=>({...x,short:S.rdur&&x.min<S.rdur*.85}));
-  $('rroutes').innerHTML=[...rl.filter(x=>!x.short),...rl.filter(x=>x.short)].map(({r,L,min,short})=>{const pb=S.rkind==='tt'?ttLoad(r.id+(L?'@'+L*10:'')).best:null;
+  const rChips=k=>[...rl.filter(x=>!x.short),...rl.filter(x=>x.short)].filter(x=>typeOf(x.r)===k).map(({r,L,min,short})=>{const pb=S.rkind==='tt'?ttLoad(r.id+(L?'@'+L*10:'')).best:null;
     return `<button class="chip" data-rr="${r.id}" aria-pressed="${S.rroute===r.id}">${r.name}${pb?' · PB '+fmt(pb.time):short||(!S.rdur&&min)?` · ca ${Math.round(min)} min`:''}</button>`}).join('');
+  $('rroutes').innerHTML=RTYPES.map(([k,n])=>`<div class="rgrp"><span class="surf ${k}">${n}</span><div class="row">${rChips(k)}</div></div>`).join('');
   $('chal').innerHTML=CHAL?`<div class="chal"><b>Utmaning från ${esc(CHAL.n||'en vän')}</b><span>${esc((ROUTES.find(r=>r.id===CHAL.r)||{}).name||CHAL.r)} ${CHAL.l?`(${nf(CHAL.l/1000)} km) `:''}på ${fmt(CHAL.t)}. Kör tempolopp mot vännens spökcyklist och slå tiden.</span><div class="row"><button class="go" id="chalGo">Anta utmaningen</button><button class="vbtn" id="chalX">Ta bort</button></div></div>`:'';
   const svT=savedTour(),sv=svT&&svT.sv;
   $('raceGo').textContent=sv?'Starta om från etapp 1':'Starta loppet';
@@ -464,7 +471,7 @@ function renderSetup(){
   const rt=svT?svT.rt:getRT(),multi=rt.stages.length>1;
   $('stages').innerHTML=rt.stages.map((id,i)=>{const r=ROUTES.find(x=>x.id===id);if(!routeData[id])return'';const L=lenFor(id,fmtMin(rt.dur,rt.fmt[i])),d=courseLen(id,L),lo=Math.min(...d.ele),done=sv&&i<sv.stage;
     let gain=0;for(let k=10;k<d.ele.length;k+=10)gain+=Math.max(0,d.ele[k]-d.ele[k-10]);
-    return `<div${done?' style="opacity:.5"':''}><div style="height:110px;background:url(data/${id}-thumb.jpg) center/cover;position:relative">${routeOverlay(d)}${FMT[rt.fmt[i]]?`<span class="fmt ${rt.fmt[i]}">${FMT[rt.fmt[i]]}</span>`:''}</div><div class="prw">${profileSVG(d,300,34,'#5d6e66')}</div><p><b>${multi?'Etapp '+(i+1)+': ':''}${r.name}</b>${nf(d.total/1000)} km · ${Math.round(gain)} hm · ca ${Math.round(estTime(id,L)/60)} min<br>${courseTxt(id,L)[0].toUpperCase()+courseTxt(id,L).slice(1)}${done?' · klar':''}</p></div>`}).join('');
+    return `<div${done?' style="opacity:.5"':''}><div style="height:110px;background:url(data/${id}-thumb.jpg) center/cover;position:relative">${routeOverlay(d)}${FMT[rt.fmt[i]]?`<span class="fmt ${rt.fmt[i]}">${FMT[rt.fmt[i]]}</span>`:''}${typeTag(r)}</div><div class="prw">${profileSVG(d,300,34,'#5d6e66')}</div><p><b>${multi?'Etapp '+(i+1)+': ':''}${r.name}</b>${nf(d.total/1000)} km · ${Math.round(gain)} hm · ca ${Math.round(estTime(id,L)/60)} min<br>${courseTxt(id,L)[0].toUpperCase()+courseTxt(id,L).slice(1)}${done?' · klar':''}</p></div>`}).join('');
   $('mixBox').innerHTML=S.rkind==='tour'&&!sv?'<button class="vbtn" id="mixGo">Byt etapper</button>':'';
   $('fieldNew').classList.toggle('hide',!!(rt.tt||sv));
   $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(sv?sv.field:getField(rt.gt)).slice().sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
@@ -483,6 +490,7 @@ document.addEventListener('click',e=>{
   else if(ds.rd!=null){S.rdur=+ds.rd;save();renderSetup()}
   else if(b.id==='mixGo'){S.tseed=(S.tseed||0)+1+Math.floor(Math.random()*12);save();renderSetup()}
   else if(b.id==='fieldNew'){getField(getRT().gt,true);renderSetup()}
+  else if(ds.rf!==undefined){S.rfilt=ds.rf;save();renderSetup()}
   else if(ds.rr){S.rroute=ds.rr;save();renderSetup()}
   else if(b.id==='chalGo'){S.rkind='tt';S.rroute=CHAL.r;save();startRace()}
   else if(b.id==='chalX'){CHAL=null;history.replaceState(null,'',location.pathname+location.search);renderSetup()}
@@ -691,10 +699,11 @@ function buildRoad(d,rh){
     :SURFK==='gravel'?[[-3.8,-.7,0],[-2.9,0,.05],[-2.1,0,.2],[2.1,0,.8],[2.9,0,.95],[3.8,-.7,1]]
     :[[-6.2,-1.4,0],[-4.6,0,.02],[-3.2,0,.2],[3.2,0,.8],[4.6,0,.98],[6.2,-1.4,1]]; // offset,dh,u
   const v=[],uv=[],idx=[],col=[];const C=across.length;
-  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/8)});
+  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/(isDirt()?16:8))});
     if(i<pts.length-1)for(let k=0;k<C-1;k++){const a=i*C+k,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}});
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const rt=SURFK==='gravel'||SURFK==='trail'?dirtTex(SURFK):SURFK==='city'?CITY.street(canvasTex):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
+  if(isDirt()){const road=new THREE.Mesh(g,mudMaterial(SURFK));road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
+  const rt=SURFK==='city'?CITY.street(canvasTex):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
     const x0=w*.2,x1=w*.8;c.fillStyle='#3a3c3f';c.fillRect(x0,0,x1-x0,h);
     for(let k=0;k<5000;k++){const g2=40+Math.random()*50;c.fillStyle=`rgba(${g2},${g2},${g2+3},.5)`;c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,2,2)}
     for(let k=0;k<1500;k++){c.fillStyle=`rgba(${80+Math.random()*60},${90+Math.random()*50},60,.5)`;c.fillRect(Math.random()<.5?Math.random()*x0:x1+Math.random()*(w-x1),Math.random()*h,3,3)}
@@ -704,30 +713,94 @@ function buildRoad(d,rh){
   const m=new THREE.MeshLambertMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const road=new THREE.Mesh(g,m);road.receiveShadow=true;scene.add(road);
 }
-function dirtTex(kind){ // grusväg eller stig, sedd uppifrån; u 0..1 tvärs, v längs
-  const trail=kind==='trail';
-  return canvasTex(256,512,(c,w,h)=>{const x0=w*.2,x1=w*.8;
-    c.fillStyle=trail?'#4f5a35':'#6f7350';c.fillRect(0,0,w,h);
-    c.fillStyle=trail?'#6a5136':'#a8987a';c.fillRect(x0,0,x1-x0,h);
-    // mjuk kant mot gräs/mossa
-    for(const [a,b] of[[x0-14,x0+14],[x1-14,x1+14]]){const gr=c.createLinearGradient(a,0,b,0);const e=trail?'rgba(79,90,53,':'rgba(111,115,80,';
-      if(a<w/2){gr.addColorStop(0,e+'1)');gr.addColorStop(1,e+'0)')}else{gr.addColorStop(0,e+'0)');gr.addColorStop(1,e+'1)')}c.fillStyle=gr;c.fillRect(a,0,b-a,h)}
-    // grus/jord-korn
-    for(let k=0;k<9000;k++){const v=trail?50+Math.random()*60:120+Math.random()*90;c.fillStyle=trail?`rgba(${v+20},${v},${v*.6},.55)`:`rgba(${v},${v*.95},${v*.82},.5)`;
-      c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,1+Math.random()*2.5,1+Math.random()*2.5)}
-    // hjulspår
-    c.fillStyle=trail?'rgba(40,28,18,.35)':'rgba(90,80,62,.35)';
-    if(trail)c.fillRect(w/2-10,0,20,h);else{c.fillRect(w*.33,0,16,h);c.fillRect(w*.63,0,16,h)}
-    // stenar
-    for(let k=0;k<(trail?140:220);k++){const x=x0+Math.random()*(x1-x0),y=Math.random()*h,r=trail?2+Math.random()*7:1.5+Math.random()*4;const g=110+Math.random()*80;
-      c.fillStyle=`rgb(${g},${g},${g-6})`;c.beginPath();c.ellipse(x,y,r,r*.75,Math.random()*3,0,7);c.fill();c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.ellipse(x+1.5,y+1.5,r,r*.6,0,0,7);c.fill()}
-    // rötter tvärs över stigen
-    if(trail)for(let k=0;k<7;k++){const y=Math.random()*h;c.strokeStyle='#3e2a1a';c.lineWidth=3+Math.random()*4;c.beginPath();c.moveTo(x0-20,y);
-      c.bezierCurveTo(w*.4,y+(Math.random()-.5)*60,w*.6,y+(Math.random()-.5)*60,x1+20,y+(Math.random()-.5)*40);c.stroke()}
-    // gräs och mossa på kanterna
-    for(let k=0;k<2200;k++){c.fillStyle=`rgba(${60+Math.random()*50},${90+Math.random()*60},${40+Math.random()*30},.6)`;
-      c.fillRect(Math.random()<.5?Math.random()*x0:x1+Math.random()*(w-x1),Math.random()*h,2,3)}
-  });
+// Lerig grusväg eller stig sedd uppifrån; u 0..1 tvärs, v längs (16 m). Tre bilder ritas samtidigt:
+// färg, blöthet (hur mycket himlen speglas) och höjd (spår och stenar)
+function mudMaterial(kind){
+  const trail=kind==='trail',w=512,h=1024,x0=w*.2,x1=w*.8,rnd=Math.random;
+  const [C,S2,B]=[0,1,2].map(()=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')});
+  // allt som når över kanten ritas även på andra sidan, så att skarven inte syns
+  const wrap=(c,y,r,f)=>{for(const o of[0,-h,h])if(y+o>-r&&y+o<h+r){c.save();c.translate(0,o);f(c);c.restore()}};
+  const blob=(c,x,y,rx,ry,col,rot=0)=>wrap(c,y,Math.max(rx,ry),c=>{c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,rot,0,7);c.fill()});
+  const soft=(c,x,y,rx,ry,rgb,a)=>wrap(c,y,ry,c=>{c.translate(x,y);c.scale(rx/ry,1);const g=c.createRadialGradient(0,0,0,0,0,ry);g.addColorStop(0,`rgba(${rgb},${a})`);g.addColorStop(1,`rgba(${rgb},0)`);c.fillStyle=g;c.beginPath();c.arc(0,0,ry,0,7);c.fill()});
+  const inX=()=>x0+rnd()*(x1-x0);
+  C.fillStyle=trail?'#434c2b':'#5c6040';C.fillRect(0,0,w,h);C.fillStyle=trail?'#4a2f1a':'#5e4127';C.fillRect(x0,0,x1-x0,h);
+  S2.fillStyle='#080808';S2.fillRect(0,0,w,h);S2.fillStyle='#0c0c0c';S2.fillRect(x0,0,x1-x0,h);
+  B.fillStyle='#808080';B.fillRect(0,0,w,h);
+  // leran flyter ut ojämnt över gräskanten
+  for(let k=0;k<260;k++){const l=rnd()<.5,x=(l?x0:x1)+(l?-1:1)*(rnd()*(trail?95:80)-22),y=rnd()*h;soft(C,x,y,14+rnd()*26,20+rnd()*44,rnd()<.8?(trail?'66,42,23':'84,58,34'):(trail?'67,76,43':'92,96,64'),.9)}
+  // ljusare torra och mörkare blöta fält
+  for(let k=0;k<70;k++){const wet=rnd()<.6,x=inX(),y=rnd()*h,rx=24+rnd()*60,ry=30+rnd()*90;soft(C,x,y,rx,ry,wet?'34,22,13':trail?'100,68,40':'122,92,60',wet?.6:.3);if(wet)soft(S2,x,y,rx,ry,'110,110,110',.4)}
+  for(let k=0;k<16000;k++){const v=(trail?32:42)+rnd()*50,x=inX(),y=rnd()*h,z=1+rnd()*2.6;C.fillStyle=`rgba(${v+20},${v+2},${v*.55},.45)`;C.fillRect(x,y,z,z);if(k%2){const q=rnd()<.5?90:170;B.fillStyle=`rgba(${q},${q},${q},.5)`;B.fillRect(x,y,z+1,z+1)}}
+  // hjulspår: blöt fåra med uppkörd vall på sidorna och avtryck från grova däck
+  const tracks=trail?[[.47,15],[.55,11]]:[[.33,24],[.4,13],[.64,24],[.58,12]];
+  for(const[u,tw]of tracks){const ph=rnd()*6,at=y=>w*u+Math.sin(y/h*6.283+ph)*(trail?17:9)+Math.sin(y/h*18.85+ph*2)*4;
+    const line=(c,off,lw,col)=>{c.strokeStyle=col;c.lineWidth=lw;c.lineJoin='round';c.beginPath();for(let y=-8;y<=h+8;y+=8)c.lineTo(at(y)+off,y);c.stroke()};
+    for(const sd of[-1,1]){line(C,sd*(tw*.72),7,trail?'rgba(104,76,48,.7)':'rgba(134,108,76,.65)');line(B,sd*(tw*.72),9,'rgba(225,225,225,.8)')}
+    line(C,0,tw,trail?'rgba(38,25,15,.8)':'rgba(54,39,25,.8)');line(S2,0,tw*.9,'rgba(95,95,95,.75)');line(B,0,tw,'rgba(48,48,48,.85)');
+    for(let y=0;y<h;y+=8)for(const sd of[-1,1]){const x=at(y);C.strokeStyle='rgba(116,88,58,.6)';C.lineWidth=2.4;C.beginPath();C.moveTo(x+sd*tw*.1,y);C.lineTo(x+sd*tw*.4,y+5);C.stroke();B.strokeStyle='rgba(170,170,170,.8)';B.lineWidth=2.4;B.beginPath();B.moveTo(x+sd*tw*.1,y);B.lineTo(x+sd*tw*.4,y+5);B.stroke()}
+    // vatten som blivit stående i spåren
+    for(let k=0;k<(trail?5:4);k++){const y=rnd()*h,ry=16+rnd()*42;blob(C,at(y),y,tw*.42,ry,'rgba(28,20,14,.8)');blob(S2,at(y),y,tw*.4,ry,'#e8e8e8');blob(B,at(y),y,tw*.42,ry,'#404040')}}
+  // stenar, delvis nedsjunkna i leran
+  for(let k=0;k<(trail?90:260);k++){const x=inX(),y=rnd()*h,r=(trail?2:1.6)+rnd()**2*(trail?9:6),g=84+rnd()*74,a=rnd()*3;
+    blob(C,x+1.5,y+2,r*1.15,r*.95,'rgba(20,13,8,.6)',a);blob(C,x,y,r,r*.75,`rgb(${g+6},${g},${g-10})`,a);blob(C,x+r*.2,y+r*.25,r*.75,r*.45,'rgba(84,60,38,.55)',a);blob(B,x,y,r,r*.75,'#eeeeee',a)}
+  // rötter tvärs över stigen
+  if(trail)for(let k=0;k<9;k++){const y=rnd()*h,q=[0,0,0].map(()=>(rnd()-.5)*70),lw=5+rnd()*6;for(const[c,col,o,l]of[[C,'rgba(18,11,6,.6)',3,lw+3],[C,'#5b4129',0,lw],[C,'rgba(140,108,76,.5)',-1.5,lw*.3],[B,'#ffffff',0,lw]])
+    wrap(c,y,90,c=>{c.strokeStyle=col;c.lineWidth=l;c.lineCap='round';c.beginPath();c.moveTo(x0-24,y+o);c.bezierCurveTo(w*.4,y+q[0]+o,w*.6,y+q[1]+o,x1+24,y+q[2]+o);c.stroke()})}
+  // löv i leran, gräs och mossa på kanterna
+  if(trail)for(let k=0;k<110;k++)blob(C,inX(),rnd()*h,3+rnd()*3,1.6+rnd()*1.5,['#8a5a24','#6f4a1e','#a37a34','#5d5a26'][k%4],rnd()*3);
+  for(let k=0;k<2600;k++){C.fillStyle=`rgba(${54+rnd()*50},${78+rnd()*56},${34+rnd()*28},.6)`;C.fillRect(rnd()<.5?rnd()**1.6*(x0-30):w-rnd()**1.6*(x0-30),rnd()*h,2,4)}
+  const T=(c,srgb)=>{const t=new THREE.CanvasTexture(c.canvas);if(srgb)t.encoding=THREE.sRGBEncoding;t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t};
+  return new THREE.MeshPhongMaterial({map:T(C,true),specularMap:T(S2),bumpMap:T(B),bumpScale:.035,specular:0x55504a,shininess:38,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.42,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+}
+// enkel himmel med trädlinje som speglas i pölar och blöt lera
+let SKYENV=null;
+function skyEnv(){if(SKYENV)return SKYENV;
+  SKYENV=canvasTex(512,256,(c,w,h)=>{const g=c.createLinearGradient(0,0,0,h/2);g.addColorStop(0,'#4a78ab');g.addColorStop(.7,'#86a5bb');g.addColorStop(1,'#a9bac4');c.fillStyle=g;c.fillRect(0,0,w,h/2);c.fillStyle='#3a2b1c';c.fillRect(0,h/2,w,h/2);
+    for(let k=0;k<16;k++){const x=Math.random()*w,y=20+Math.random()*70,r=16+Math.random()*26;const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(225,232,238,.6)');q.addColorStop(1,'rgba(225,232,238,0)');c.fillStyle=q;c.fillRect(0,0,w,h/2)}
+    c.fillStyle='#2b3a22';for(let x=0;x<w;x+=5){const t=5+Math.random()*17;c.beginPath();c.moveTo(x-5,h/2);c.lineTo(x,h/2-t);c.lineTo(x+5,h/2);c.fill()}});
+  SKYENV.mapping=THREE.EquirectangularReflectionMapping;return SKYENV}
+// lerstänk på tröja, ben och ram i terrängen
+function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,w,h);for(let i=0;i<90*k;i++){g.fillStyle=`rgba(${58+Math.random()*30},${38+Math.random()*20},${20+Math.random()*14},.85)`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.8+Math.random()**3*6,0,7);g.fill()}})}
+// Vattenpölar med lerig kant, var och en med egen form. W.puddles används för stänk när någon cyklar igenom
+function buildPuddles(d){
+  const trail=SURFK==='trail',v=[],nr=[],col=[],idx=[],list=[],n=16,rnd=Math.random;
+  for(let s=14;s<d.total-14;s+=(trail?4:3)+rnd()*(trail?12:11)){
+    if(Math.abs(gradeAt(d,s))>.09&&rnd()<.4)continue; // vattnet rinner undan där det är brant
+    const half=trail?.5:1.75,b=(trail?.22:.3)+rnd()*(trail?.34:.75),a=b*(1.3+rnd()*2),off=(rnd()*2-1)*(half-b*.5),p1=rnd()*6,p2=rnd()*6,o=v.length/3;
+    const put=(ds,dx,c)=>{const f=routeFrame(d,s+ds),q=off+dx;v.push(f.x-f.ty*q,f.h+.075,-(f.y+f.tx*q));nr.push(0,1,0);col.push(...c)};
+    put(0,0,[.15,.11,.075,.95]);
+    for(const[k,c]of[[.8,[.17,.125,.085,.93]],[1,[.13,.09,.055,.7]],[1.09,[.13,.09,.055,0]]])for(let i=0;i<n;i++){const t=i/n*6.283,w=k*(1+.2*Math.sin(2*t+p1)+.13*Math.sin(3*t+p2));put(Math.sin(t)*a*w,Math.cos(t)*b*w,c)}
+    for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(o,o+1+i,o+1+j);for(let q=0;q<2;q++){const e=o+1+q*n;idx.push(e+i,e+n+i,e+j,e+j,e+n+i,e+n+j)}}
+    list.push({s,off,a,b})}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));g.setIndex(idx);
+  const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,specular:0xffffff,shininess:160,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  m.receiveShadow=true;scene.add(m);W.puddles=list;
+}
+// Lera som sprutar från hjulen, mest genom pölarna, och stänk på "linsen" när du själv kör igenom en
+const MUD={n:320,k:0};
+function mudSpray(dt){
+  if(!isDirt()||!R.all)return;
+  if(MUD.scene!==scene){MUD.scene=scene;MUD.p=[];MUD.pos=new Float32Array(MUD.n*3).fill(-9999);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(MUD.pos,3));
+    MUD.m=new THREE.Points(g,new THREE.PointsMaterial({color:new THREE.Color(0x3d2917).convertSRGBToLinear(),size:.05,map:canvasTex(32,32,c=>{c.fillStyle='#fff';c.beginPath();c.arc(16,16,14,0,7);c.fill()}),alphaTest:.5}));MUD.m.frustumCulled=false;scene.add(MUD.m)}
+  if(CALM||R.paused||S.cam===2)dt=0;
+  const P=W.puddles||[],L=R.d;
+  if(dt)for(const r of R.all){if(!r.v3d||r.ghost||r.v<1.5||r.off>R.t||!r.v3d.g.visible&&!r.me)continue;const at=r.v3d.g.position;if(at.distanceTo(camera.position)>45)continue;
+    const D=wrapDist(L,Math.min(r.dist,L.total));let lo=0,hi=P.length;while(lo<hi){const m=lo+hi>>1;P[m].s<D-2?lo=m+1:hi=m}
+    let hit=null;for(let i=lo;i<P.length&&P[i].s<D+2;i++)if(Math.abs(P[i].s-D)<P[i].a+.5&&Math.abs(P[i].off-(r.laneS||0))<P[i].b+.12){hit=P[i];break}
+    if(hit&&r.me&&r.pud!==hit&&r.v>2.5)lensSplat(r.v);r.pud=hit;
+    r.mudN=(r.mudN||0)+dt*(hit?90:9)*clamp(r.v/6,.3,1.4);
+    const y=r.v3d.g.rotation.y,fx=Math.sin(y),fz=Math.cos(y);
+    for(;r.mudN>=1;r.mudN--){const back=Math.random()<.7,b=back?-.62:.42,q=(Math.random()-.5)*.1,side=(Math.random()-.5)*(hit?2.6:.7),up=(hit?1.4:.8)+Math.random()*(hit?1.9:1.3),sp=r.v*(back?.35:.8);
+      MUD.p[MUD.k++%MUD.n]={x:at.x+fx*b+fz*q,y:at.y+.1+Math.random()*.25,z:at.z+fz*b-fx*q,vx:fx*sp+fz*side,vy:up,vz:fz*sp-fx*side,g:at.y,t:0}}}
+  MUD.p.forEach((p,i)=>{if(!p)return;p.t+=dt;p.vy-=9.8*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.y<p.g-.1||p.t>1.5){MUD.p[i]=null;p.y=-9999}MUD.pos[i*3]=p.x;MUD.pos[i*3+1]=p.y;MUD.pos[i*3+2]=p.z});
+  MUD.m.geometry.attributes.position.needsUpdate=true;
+}
+// banan kan vara en del av rutten eller flera varv; pölarna ligger längs hela rutten
+const wrapDist=(d,s)=>{if(!d.idx)return s;const i=Math.min(d.idx.length-2,Math.floor(s/10)),st=d.idx[i+1]-d.idx[i];return d.idx[i]*10+(Math.abs(st)>1?0:st*(s-i*10))};
+function lensSplat(v){
+  if(S.cam!==0&&S.cam!==3||R.speed>5||R.video&&R.video.show)return;const box=$('view');if(box.querySelectorAll('.splat').length>7)return;
+  for(let k=0;k<2+Math.random()*2;k++){const e=document.createElement('i');e.className='splat';const z=8+Math.random()*(10+v*2),l=Math.random()<.5;
+    e.style.cssText=`left:${l?Math.random()*22:78+Math.random()*20}%;top:${35+Math.random()*50}%;width:${z}px;height:${z*(.8+Math.random()*.5)}px;transform:rotate(${Math.random()*360}deg)`;e.onanimationend=()=>e.remove();box.appendChild(e)}
 }
 function buildTrees(d,img){
   const c=document.createElement('canvas');c.width=512;c.height=512;const g=c.getContext('2d');g.drawImage(img,0,0,512,512);const px=g.getImageData(0,0,512,512).data;
@@ -790,7 +863,7 @@ function buildProps(id,d,rh){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.4,6),poleM);pole.position.y=1.2;g.add(pole);
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
     place(g,p.s,p.cross>0?-1:1,7.5)});
-  if(SURFK==='gravel'||SURFK==='trail')buildWoods(d);
+  if(isDirt())buildWoods(d);
   if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex});
   roadPaint(d,/Italien/.test(R0.where));buildVerge(d);
 }
@@ -879,8 +952,8 @@ function buildWoods(d){
 function polkaTex(){return canvasTex(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#d8202f';for(let y=0;y<4;y++)for(let x=0;x<4;x++){c.beginPath();c.arc(x*32+(y%2?24:8),y*32+16,9,0,7);c.fill()}})}
 function makeRider(c1,c2,name,polka){
   const g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
-  const M=c=>new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta
-  const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1),shorts=M(0x151515),skin=M(0xd9a07a),frame=M(c2),black=M(0x111111),helm=M(c2);
+  const M=(c,mud=0)=>mud&&isDirt()?new THREE.MeshLambertMaterial({map:muddyTex(c,mud)}):new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta
+  const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1,.5),shorts=M(0x151515,.8),skin=M(0xd9a07a),shin=M(0xd9a07a,1.5),frame=M(c2,1.2),black=M(isDirt()?0x2e2014:0x111111),helm=M(c2);
   const seg=(mat,r)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.9,1,7),mat);m.castShadow=true;bodyG.add(m);return m};
   const place=(m,a,b)=>{const dir=new THREE.Vector3().subVectors(b,a);const L=dir.length();m.position.copy(a).addScaledVector(dir,.5);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize())};
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -898,7 +971,7 @@ function makeRider(c1,c2,name,polka){
   const upper=(st,dr)=>{const H=V(0,hip.y+.13*st,hip.z+.2*st),Sh=V(0,sh.y+.07*st-.1*dr,sh.z+.1*st+.05*dr);place(torso,H,Sh);
     hd.position.set(0,Sh.y+.14,Sh.z+.13);hm.position.set(0,Sh.y+.16,Sh.z+.11);
     arms.forEach(({s,a,b})=>{const sp=V(.17*s,Sh.y-.03,Sh.z-.02),hand=V(.2*s,1.01-.05*dr,.5),el=V(.22*s,(sp.y+hand.y)/2-.05*(1-st),(sp.z+hand.z)/2+.02);place(a,sp,el);place(b,el,hand)});R.hipNow=H};
-  const legs=[-1,1].map(s=>({s,th:seg(shorts,.07),sh:seg(skin,.05)}));
+  const legs=[-1,1].map(s=>({s,th:seg(shorts,.07),sh:seg(shin,.05)}));
   let label=null;
   if(name){const t=labelTex(name,'rgba(0,0,0,.55)','#ffffff',256,48,30);label=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,transparent:true}));label.scale.set(1.6,.3,1);label.position.y=2.05;g.add(label)}
   const R={g,bodyG,legs,crank,hip,phase:Math.random()*6,label,st:0,dr:0};
@@ -1188,7 +1261,7 @@ function loop(now){
   if(!R)return;
   const dt=Math.min(.5,Math.max(rdt,simDt*.5));
   updateRiders3d(now,rdt);
-  placeCamera(dt);drawFx(rdt);
+  placeCamera(dt);drawFx(rdt);mudSpray(rdt);
   if(W.city){CITY.tick(camera.position);sights()}
   if(R.video)syncVideo(now);
   if(!R.video||!R.video.show)renderer.render(scene,camera);

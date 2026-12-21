@@ -263,6 +263,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   .draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
 }
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
+.lv{background:#141d19;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:grid;gap:10px;margin:6px 0}
+.lv.on{border-color:var(--z3)}.lv>b{font-size:20px}.lv .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.lv .go{margin:0;padding:0 18px}.lv .note{margin:0}
+.lv input{min-height:46px;width:150px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0d1411;color:var(--ink);font-size:17px}.lv input.code{text-transform:uppercase;letter-spacing:.12em}
+.lvcode{font-family:"Barlow Condensed";font-weight:700;font-size:40px;letter-spacing:.14em;line-height:1}
+.lvp{display:grid;gap:6px}.lvp div{display:flex;gap:10px;align-items:center;min-height:40px;padding:6px 12px;border-radius:10px;background:#0d1411}.lvp i{width:12px;height:12px;border-radius:50%;flex:none}.lvp span{margin-left:auto;color:var(--mute);font-size:14px}.lvp .off{opacity:.45}
+.board div.hum{outline:1px solid var(--z3)}table.res tr.hum td{color:var(--z3)}
 </style>
 </head>
 <body>
@@ -286,6 +292,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <section><h2>Föreslagna rutter</h2><div class="routes" id="routes"></div></section>
     </div>
     <div id="raceUI">
+      <div id="live"></div>
       <div id="chal"></div>
       <section><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
@@ -296,7 +303,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <section><h2>Startfältet</h2><div class="field" id="field"></div>
         <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
         <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p>
-        <div style="margin-top:14px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
+        <div style="margin-top:14px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button><div id="liveBox"></div></div></section>
     </div>
     <section><h2>Min utveckling</h2><div id="hist"></div></section>
     <section>
@@ -369,6 +376,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="app.js?v=20261221e"></script>
+<script src="live.js?v=20261221f"></script>
+<script src="app.js?v=20261221f"></script>
 </body>
 </html>

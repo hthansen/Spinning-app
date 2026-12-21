@@ -1,0 +1,280 @@
+{
+"stockholm": [
+[
+"Kungliga slottet",
+59.3268,
+18.0717,
+200,
+"Ett av Europas största slott, över 600 rum"
+],
+[
+"Grand Hôtel",
+59.3297,
+18.0757,
+220,
+"Nobelpristagarna bor här i december"
+],
+[
+"Dramaten",
+59.3324,
+18.0762,
+220,
+"Vit marmor och guld i jugend från 1908"
+],
+[
+"Strandvägen",
+59.3322,
+18.084,
+120,
+"Paradgatan som blev klar till utställningen 1897"
+],
+[
+"Djurgårdsbron",
+59.3318,
+18.0938,
+90,
+"Heimdall, Frigg, Freja och Tor vaktar bron"
+],
+[
+"Nordiska museet",
+59.3289,
+18.0935,
+160,
+"Ser ut som ett renässansslott, öppnade 1907"
+],
+[
+"Vasamuseet",
+59.328,
+18.0914,
+290,
+"Skeppet sjönk 1628 och bärgades 1961"
+],
+[
+"Gröna Lund",
+59.3233,
+18.0965,
+260,
+"Tivoli vid vattnet sedan 1883"
+],
+[
+"Skansen",
+59.3262,
+18.103,
+330,
+"Världens äldsta friluftsmuseum, 1891"
+],
+[
+"Blockhusudden",
+59.3205,
+18.15,
+250,
+"Djurgårdens yttersta spets, inloppet till Stockholm"
+],
+[
+"Kaknästornet",
+59.3351,
+18.1268,
+520,
+"155 meter högt, från 1967"
+],
+[
+"Karlaplan",
+59.3388,
+18.0908,
+130,
+"Fontänen mitt på Östermalm"
+],
+[
+"Kungstornen",
+59.3352,
+18.0655,
+150,
+"Två torn från 1920-talet, Nordens första skyskrapor"
+],
+[
+"Stadshuset",
+59.3275,
+18.0544,
+190,
+"Tornet är 106 meter, med tre kronor i toppen"
+],
+[
+"Riddarholmskyrkan",
+59.3248,
+18.0644,
+260,
+"Sveriges kungar ligger begravda här"
+],
+[
+"Stora Nygatan",
+59.324,
+18.0688,
+60,
+"Rakt genom Gamla stan"
+],
+[
+"Slussen",
+59.3206,
+18.0725,
+190,
+"Mälaren möter Saltsjön"
+]
+],
+"kobenhavn": [
+[
+"Tivoli, huvudentrén",
+55.6747,
+12.5661,
+75,
+"Porten på Vesterbrogade är från 1890"
+],
+[
+"Frihedsstøtten",
+55.6742,
+12.5633,
+75,
+"Obelisken utanför Hovedbanegården, från 1797"
+],
+[
+"Sankt Jørgens Sø",
+55.679,
+12.5575,
+175,
+"Den första av sjöarna, Planetariet ligger vid kanten"
+],
+[
+"Peblinge Sø",
+55.6835,
+12.5612,
+150,
+"Svanbåtarna ligger vid Dronning Louises Bro"
+],
+[
+"Dronning Louises Bro",
+55.6867,
+12.5645,
+90,
+"En av världens mest cyklade gator"
+],
+[
+"Sortedams Sø",
+55.691,
+12.57,
+150,
+"Den längsta sjön, stadens löparslinga"
+],
+[
+"Kastellet",
+55.6913,
+12.5945,
+330,
+"Stjärnformad fästning från 1660-talet"
+],
+[
+"Den lille havfrue",
+55.69286,
+12.59928,
+90,
+"Har suttit på sin sten sedan 1913"
+],
+[
+"Gefionspringvandet",
+55.68926,
+12.59757,
+90,
+"Gudinnan Gefion plöjer med sina fyra oxar"
+],
+[
+"Amalienborg",
+55.6841,
+12.593,
+120,
+"Kungafamiljens fyra palats, Marmorkirken bakom"
+],
+[
+"Nyhavn",
+55.6794,
+12.5922,
+70,
+"Solsidan med de färgglada husen från 1600- och 1700-talet"
+],
+[
+"Nyhavn 67",
+55.67988,
+12.5899,
+75,
+"Här bodde H.C. Andersen i nästan 20 år"
+],
+[
+"Kongens Nytorv",
+55.68052,
+12.58595,
+95,
+"Christian V till häst mitt på torget",
+7600
+],
+[
+"Hotel d’Angleterre",
+55.6806,
+12.5846,
+45,
+"Det vita hotellet mot torget"
+],
+[
+"Magasin du Nord",
+55.6794,
+12.5845,
+75,
+"Varuhuset från 1893, Det Kongelige Teater mittemot"
+],
+[
+"Børsen",
+55.6757,
+12.584,
+150,
+"Drakspiran rasade i branden 2024, här tornar den upp sig igen"
+],
+[
+"Christiansborg",
+55.6763,
+12.5803,
+300,
+"Folketinget, Köpenhamns högsta torn"
+],
+[
+"Vor Frelsers Kirke",
+55.6728,
+12.5943,
+300,
+"400 trappsteg, de sista på utsidan av spiran"
+],
+[
+"Christianshavns Vold",
+55.669,
+12.5925,
+250,
+"Vallarna från 1600-talet"
+],
+[
+"Langebro",
+55.6693,
+12.5786,
+120,
+"Över hamninloppet"
+],
+[
+"Tivoli",
+55.6737,
+12.5695,
+190,
+"Öppnade 1843, åkturerna syns över trädtopparna"
+],
+[
+"Rådhuset",
+55.6753,
+12.5697,
+90,
+"Tornet är 105,6 meter högt"
+]
+]
+}

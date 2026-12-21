@@ -1,0 +1,75 @@
+import pyarrow.parquet as pq,shapely,math,json,heapq,collections,sys
+from shapely.geometry import LineString
+WP={
+'stockholm':[('Slottet',59.32560,18.07450,'Skeppsbron'),('Strömbron',59.32850,18.07420,'Strömbron'),('Strandvägen v',59.33260,18.07900,'Strandvägen'),('Strandvägen ö',59.33170,18.08800,'Strandvägen'),('Djurgårdsbron',59.33100,18.09330,'Djurgårdsbron'),('Djurgårdsvägen',59.32700,18.09600,'Djurgårdsvägen'),('Djurgårdsvägen2',59.32330,18.10500,'Djurgårdsvägen'),('Blockhusudden',59.32050,18.14800,'Blockhusringen'),('Norra',59.32600,18.13500,'Manillavägen|Djurgårdsbrunn'),('Djurgårdsbrunnsvägen',59.33250,18.11400,'Djurgårdsbrunnsvägen'),('Karlaplan',59.33870,18.09000,'Karlaplan'),('Karlavägen',59.33990,18.08000,'Karlavägen'),('Kungsgatan',59.33500,18.06500,'Kungsgatan'),('Kungsbron',59.33350,18.05350,'Kungsbron'),('Scheelegatan',59.33080,18.04600,'Scheelegatan'),('Stadshuset',59.32850,18.05350,'Hantverkargatan'),('Vasabron',59.32700,18.06520,'Vasabron'),('Stora Nygatan',59.32380,18.06880,'Stora Nygatan'),('Slussen',59.32200,18.07350,'Skeppsbron')],
+'kobenhavn':[('Rådhuspladsen',55.67530,12.57040,'Andersens'),('Langebro',55.66950,12.57760,'Langebro'),('Christianshavn',55.67120,12.59150,'Torvegade'),('Knippelsbro',55.67480,12.58700,'Knippelsbro'),('Holmens Kanal',55.67750,12.58400,'Holmens Kanal'),('Kongens Nytorv',55.68060,12.58680,'Kongens Nytorv'),('Nyhavn',55.68000,12.59050,'Nyhavn'),('Amalienborg',55.68480,12.59370,'Amaliegade'),('Esplanaden',55.68780,12.59750,'Esplanaden'),('Havfruen',55.69270,12.59900,'.*'),('Østerport',55.69300,12.58800,'.*'),('Søerne',55.69150,12.57300,'Øster Søgade'),('Søtorvet',55.68750,12.56650,'Øster Søgade|Søtorvet'),('Rosenborg',55.68560,12.57450,'Gothersgade'),('Rundetårn',55.68150,12.57570,'Købmagergade|Landemærket'),('Vor Frue',55.67970,12.57250,'Nørregade')]}
+COST={'primary':1,'secondary':1,'tertiary':1,'residential':1.1,'unclassified':1.05,'living_street':1.15,'trunk':1.3,'pedestrian':1.3,'cycleway':1.7,'service':2.3,'track':1.8,'path':2.6,'unknown':3,'bridleway':3,'footway':4}
+def graph(n):
+    G=collections.defaultdict(list);P={};nm={}
+    for r in pq.read_table(f'{n}-segment.parquet',columns=['subtype','class','geometry','connectors','names','level_rules','road_flags']).to_pylist():
+        if r['subtype']!='road' or r['class'] not in COST:continue
+        if any('is_tunnel' in (f['values'] or []) for f in r['road_flags'] or []):continue
+        br=any('is_bridge' in (f['values'] or []) for f in r['road_flags'] or [])
+        g=shapely.from_wkb(r['geometry']);la=g.coords[0][1];k=math.cos(math.radians(la))
+        c=sorted(r['connectors'],key=lambda q:q['at'])
+        # längd längs linjen i skalat system
+        m=LineString([(x*111320*k,y*111320) for x,y in g.coords])
+        for a,b in zip(c,c[1:]):
+            if b['at']<=a['at']:continue
+            s=shapely.ops.substring(m,a['at'],b['at'],normalized=True)
+            pts=[(x/111320/k,y/111320) for x,y in s.coords]
+            nme=(r['names'] or {}).get('primary') if r['names'] else None
+            A,Bn=a['connector_id'],b['connector_id'];P[A],P[Bn]=pts[0],pts[-1]
+            e=(s.length,s.length*COST[r['class']],pts,nme,r['class'],br)
+            G[A].append((Bn,e));G[Bn].append((A,(e[0],e[1],pts[::-1],nme,r['class'],br)))
+    return G,P
+import shapely.ops
+def near(P,G,la,lo,st):
+    import re
+    ok={p for p in P if any(re.search(st,e[3] or '') for _,e in G[p])}
+    P={p:P[p] for p in ok}
+    k=math.cos(math.radians(la));D={p:math.hypot((P[p][0]-lo)*k,P[p][1]-la)*111320 for p in P};m=min(D.values())
+    return {p for p in D if D[p]<max(m+1,55)}
+def ang(a,b,k):
+    v=lambda p:((p[-1][0]-p[-2][0])*k,p[-1][1]-p[-2][1]);w=lambda p:((p[1][0]-p[0][0])*k,p[1][1]-p[0][1])
+    v,w=v(a),w(b);return (v[0]*w[0]+v[1]*w[1])/(math.hypot(*v)*math.hypot(*w)+1e-15)
+def path(G,P,s,t,used,last):
+    # tillstånd = (nod, inkommande kant) så att U-svängar kan förbjudas
+    k=math.cos(math.radians(P[s][1]));Q=[(0,0,s,last,None)];seen={};c=0
+    while Q:
+        co,_,u,le,pr=heapq.heappop(Q);key=(u,le and (le[2][-2],le[2][-1]))
+        if key in seen:continue
+        seen[key]=pr
+        if u in t:
+            out=[];cur=(key,le,pr)
+            while cur[2]:out.append(cur[1]);cur=cur[2]
+            return out[::-1],u
+        me=(key,le,pr)
+        for v,e in G[u]:
+            if le:
+                a=ang(le[2],e[2],k)
+                if a<-.6:continue
+                tp=0 if a>.8 else 12 if a>-.2 else 60
+            else:tp=0
+            x=e[1]+tp
+            fk=frozenset((e[2][0],e[2][-1]))
+            if fk in used:x+=e[0]*20
+            c+=1;heapq.heappush(Q,(co+x,c,v,e,me))
+if __name__=='__main__':
+  import re
+  for n in WP:
+    G,P=graph(n);W=WP[n];cur=None;N=[near(P,G,a,b,st) for _,a,b,st in W];used=set();last=None;E=[]
+    for i in range(len(N)):
+        cur=cur or min(N[0],key=lambda p:math.hypot(P[p][0]-W[0][2],P[p][1]-W[0][1]));st0=st0 if i else cur
+        r=path(G,P,cur,N[i+1] if i+1<len(N) else {st0},used,last)
+        if not r:print('ingen väg',W[i][0]);continue
+        es,cur=r;last=es[-1] if es else last
+        for e in es:used.add(frozenset((e[2][0],e[2][-1])))
+        E+=es;print(W[i][0],round(sum(e[0] for e in es)),'m',[k for k in dict.fromkeys((e[3] or e[4]) for e in es)][:12])
+    print(n,round(sum(e[0] for e in E)))
+    c=collections.Counter(frozenset((e[2][0],e[2][-1])) for e in E);print('dubbel m',round(sum(e[0] for e in E if c[frozenset((e[2][0],e[2][-1]))]>1)))
+    for e in E:
+        if c[frozenset((e[2][0],e[2][-1]))]>1:print('  dubbel',e[3],round(e[0]))
+    pts=[]
+    for e in E:pts+=[(x,y,e[3],e[5]) for x,y in e[2][(1 if pts else 0):]]
+    json.dump(pts,open(f'{n}-line.json','w'))

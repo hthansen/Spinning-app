@@ -98,6 +98,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .tips.hot{background:#c81e3a;border-color:#ff5a74;color:#fff}
 .alert{position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:3;background:#c81e3a;color:#fff;font-family:"Barlow Condensed";font-size:30px;padding:6px 22px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);white-space:nowrap;opacity:0;transition:opacity .3s}
 .alert.on{opacity:1}
+#sightW{position:absolute;left:12px;bottom:64px;z-index:3;max-width:min(60%,340px);pointer-events:none;font-family:"Barlow Condensed",Arial,sans-serif;color:#fff}
+#sight{opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;background:rgba(10,16,14,.82);border-left:4px solid var(--acc);border-radius:8px;padding:7px 13px;}#sight.on{opacity:1;transform:none}
+#view.sighting .grade{visibility:hidden}.grade .st{display:inline-block;background:#14407c;color:#fff;border:1px solid #fff;border-radius:3px;padding:0 6px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sight b{display:block;font-size:23px;line-height:26px}#sight span{font-size:15px;line-height:18px;display:block}
 .card{background:#141d19;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .card h4{margin:0;font-size:14px;color:var(--mute);font-weight:500;display:flex;justify-content:space-between}
 .card .big{font-size:56px;line-height:1}
@@ -139,7 +143,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .grade{position:absolute;left:12px;bottom:64px;z-index:2;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px 14px;pointer-events:none}
 .grade b{display:block;font-family:"Barlow Condensed";font-size:40px;line-height:1}
 .grade span{font-size:13px;color:var(--mute)}.grade em{font-style:normal;font-weight:700}
-#view.compact .grade{bottom:12px}
+#view.compact .grade,#view.compact #sightW{bottom:12px}
 .loading{position:absolute;inset:0;display:grid;place-items:center;background:#0d1411;font-family:"Barlow Condensed";font-size:26px;z-index:4;text-align:center}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:1}
 .mini{position:absolute;right:12px;bottom:12px;width:min(28%,170px);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.6);background:center/cover;z-index:2}
@@ -260,7 +264,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   #ride{grid-template-columns:minmax(0,1fr) 230px}#side{padding:8px;gap:6px}#profile{height:40px}#gapline{height:52px}
   .iv{display:none}.top{left:8px;right:8px;top:8px}.clock .big{font-size:20px}.card .big{font-size:32px!important}.stats4{gap:6px}.stats4 b{font-size:18px}
   .grade{left:8px;bottom:8px;padding:4px 10px}.grade b{font-size:26px}.grade svg{width:112px;height:27px}.grade span{display:none}
-  .draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
+  #sightW{bottom:12px}.draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
 }
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
@@ -323,7 +327,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       </div>
       <p class="note" id="srcnote"></p>
     </section>
-    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
+    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
   </main>
 </div>
 
@@ -355,6 +359,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div class="boardO hide" id="boardO"><div class="board" id="boardL"></div></div>
     <div class="bign hide" id="bign"></div>
     <div class="alert" id="alert"></div>
+    <div id="sightW" class="hide"><div id="sight"><b id="sightN"></b><span id="sightT"></span></div></div>
     <div class="grade" id="gradeB"></div>
     <div class="tips" id="tip">Trampa igång</div>
   </div>
@@ -369,6 +374,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="app.js?v=20261221e"></script>
+<script src="city.js?v=20261222a"></script>
+<script src="app.js?v=20261222a"></script>
 </body>
 </html>

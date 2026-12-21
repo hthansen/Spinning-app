@@ -73,7 +73,7 @@ const TYPES={
  all:{n:'Kapten',d:'Stark överallt, slår till sent',kg:[62,70],up:1.015,flat:1.01,sprint:1.5,att:.7,steep:1.5,pull:.8,tt:1.02}};
 const TY=r=>TYPES[r.type]||TYPES.all;
 
-let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,rfilt:'',tseed:0,sound:true,bign:false,name:'',voice:'ds'};
+let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,sound:true,bign:false,name:'',voice:'ds'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('spin-settings')||'{}'))}catch(e){}
 if(S.rtype&&!S.rkind0){const t=S.rtype;S.rkind=t==='tour'?'tour':t.startsWith('tt-')?'tt':'one';S.rroute=t.split('-')[1]||'adh';S.rkind0=1}
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -441,7 +441,7 @@ function renderSetup(){
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   // routes
-  $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${S.rfilt===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
+  $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
   const list=ROUTES.filter(r=>!S.rfilt||typeOf(r)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
   $('routes').innerHTML=list.map(({r,f},i)=>{const d=routeData[r.id];
     if(!d)return `<div class="route"><div class="body"><h3>${r.name}</h3><div class="where">${routeErr[r.id]?'Kunde inte laddas':'Laddar …'}</div></div></div>`;
@@ -753,6 +753,8 @@ function skyEnv(){if(SKYENV)return SKYENV;
     for(let k=0;k<16;k++){const x=Math.random()*w,y=20+Math.random()*70,r=16+Math.random()*26;const q=c.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(225,232,238,.6)');q.addColorStop(1,'rgba(225,232,238,0)');c.fillStyle=q;c.fillRect(0,0,w,h/2)}
     c.fillStyle='#2b3a22';for(let x=0;x<w;x+=5){const t=5+Math.random()*17;c.beginPath();c.moveTo(x-5,h/2);c.lineTo(x,h/2-t);c.lineTo(x+5,h/2);c.fill()}});
   SKYENV.mapping=THREE.EquirectangularReflectionMapping;return SKYENV}
+// lerstänk på tröja, ben och ram i terrängen
+function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,w,h);for(let i=0;i<90*k;i++){g.fillStyle=`rgba(${58+Math.random()*30},${38+Math.random()*20},${20+Math.random()*14},.85)`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.8+Math.random()**3*6,0,7);g.fill()}})}
 // Vattenpölar med lerig kant, var och en med egen form. W.puddles används för stänk när någon cyklar igenom
 function buildPuddles(d){
   const trail=SURFK==='trail',v=[],nr=[],col=[],idx=[],list=[],n=16,rnd=Math.random;
@@ -963,8 +965,6 @@ function buildWoods(d){
 
 /* ---------- 3D cyclists ---------- */
 function polkaTex(){return canvasTex(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#d8202f';for(let y=0;y<4;y++)for(let x=0;x<4;x++){c.beginPath();c.arc(x*32+(y%2?24:8),y*32+16,9,0,7);c.fill()}})}
-// lerstänk på tröja, ben och ram i terrängen
-function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,w,h);for(let i=0;i<90*k;i++){g.fillStyle=`rgba(${58+Math.random()*30},${38+Math.random()*20},${20+Math.random()*14},.85)`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.8+Math.random()**3*6,0,7);g.fill()}})}
 function makeRider(c1,c2,name,polka){
   const g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const M=(c,mud=0)=>mud&&isDirt()?new THREE.MeshLambertMaterial({map:muddyTex(c,mud)}):new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta

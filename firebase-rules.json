@@ -1,0 +1,36 @@
+{
+  "rules": {
+    "live": {
+      "$kod": {
+        ".read": "$kod.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+        ".write": "!newData.exists() && data.child('cfg/ts').val() < now - 86400000",
+        "cfg": {
+          ".write": "!data.exists() && newData.exists() && $kod.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+          "ts": { ".validate": "newData.val() === now" },
+          "j": { ".validate": "newData.isString() && newData.val().length < 6000" },
+          "$annat": { ".validate": false }
+        },
+        "host": {
+          ".write": "data.parent().child('cfg/ts').val() > now - 86400000",
+          ".validate": "newData.isString() && newData.val().length < 20"
+        },
+        "st": {
+          ".write": "data.parent().child('cfg/ts').val() > now - 86400000",
+          ".validate": "newData.isNumber()"
+        },
+        "ai": {
+          ".write": "data.parent().child('cfg/ts').val() > now - 86400000",
+          ".validate": "newData.isString() && newData.val().length < 3000"
+        },
+        "p": {
+          "$id": {
+            ".write": "$id.length < 20 && data.parent().parent().child('cfg/ts').val() > now - 86400000",
+            "n": { ".validate": "newData.isString() && newData.val().length <= 24" },
+            "s": { ".validate": "newData.isString() && newData.val().length < 200" },
+            "$falt": { ".validate": "newData.isNumber() || newData.isBoolean()" }
+          }
+        }
+      }
+    }
+  }
+}

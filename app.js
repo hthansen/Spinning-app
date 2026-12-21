@@ -14,7 +14,7 @@ const ROUTES=[
  {id:'mortirolo',name:'Passo del Mortirolo',where:'Monno, Italien',tag:'Smal, brant och vild',steep:7.6,pins:0,finish:'ARRIVO'},
  {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på lerig grusväg via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
  {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
- {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Langebro, Nyhavn, Amalienborg, Den lille havfrue, Søerne och Rundetårn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården runt, Karlaplan, Kungsgatan, Stadshuset och Gamla stan',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
@@ -1249,7 +1249,7 @@ function sights(){
   const i=Math.round(Math.min(R.me.dist,d.total)/10),m=(d.idx?d.idx[Math.min(i,d.idx.length-1)]:i)*10;
   if(R.sAt===m)return;const p=R.sAt;R.sAt=m;
   let st='';for(const[a,n]of c.sn)if(a<=m)st=n;R.sSt=st;
-  if(p!=null&&m>p&&m-p<200&&R.speed<=10){const l=c.lm.filter(x=>x[0]>p&&x[0]<=m).pop();if(l){$('sightN').textContent=l[1];$('sightT').textContent=l[2];el.classList.add('on');$('view').classList.add('sighting');R.sOff=performance.now()+7000}}
+  if(p!=null&&m>p&&m-p<200&&R.speed<=10){const l=c.lm.filter(x=>x[0]>p&&x[0]<=m).pop();if(l){$('sightN').textContent=l[1];$('sightT').textContent=l[2];el.classList.add('on');$('view').classList.add('sighting');R.sOff=performance.now()+7000;if(l.length>5)R.gl={x:l[4],y:l[5],t:0}}}
   if(R.sOff&&performance.now()>R.sOff){R.sOff=0;el.classList.remove('on');$('view').classList.remove('sighting')}
 }
 function startLoop(){last=performance.now();requestAnimationFrame(loop)}
@@ -1309,6 +1309,14 @@ function placeCamera(dt){
     tgt=new THREE.Vector3(b.x,cy,-b.y);look=new THREE.Vector3((px+a2.x)/2,h+1.0+clamp(gc,-.1,.14)*4,-((py+a2.y)/2))}
   else if(S.cam===1){tgt=new THREE.Vector3(px+hx*6-hy*7,h+3.2,-(py+hy*6+hx*7));look=new THREE.Vector3(px,h+1,-py)}
   else{tgt=new THREE.Vector3(px-hx*260,h+170,-(py-hy*260));look=new THREE.Vector3(px+hx*140,h-10,-(py+hy*140))}
+  // kasta en blick mot det kända huset när skylten kommer upp (bara i städerna, inte på upploppet)
+  if(R.gl){const G=R.gl;G.t+=R.paused?0:dt;if(G.t>6.5||d.total-D<400)R.gl=null;
+    else if(!CALM&&(S.cam===0||S.cam===3)){
+      let a=Math.atan2(G.y-py,G.x-px)-Math.atan2(hy,hx);a=Math.atan2(Math.sin(a),Math.cos(a));
+      const lim=S.cam===3?.72:.6,near=clamp((2.3-Math.abs(a))/.6,0,1); // släpp blicken när huset är bakom dig
+      G.a=(G.a||0)+(clamp(a,-lim,lim)*near-(G.a||0))*Math.min(1,dt*1.8);const th=G.a*Math.sin(Math.PI*Math.min(1,G.t/6.5))**.6,cs=Math.cos(th),sn=Math.sin(th);
+      const rot=(v,ox,oy)=>{const X=v.x-ox,Y=-v.z-oy;v.x=ox+X*cs-Y*sn;v.z=-(oy+X*sn+Y*cs)};
+      if(S.cam===0){rot(tgt,px,py);rot(look,px,py);look.y+=Math.abs(th)*1.1}else{rot(look,tgt.x,-tgt.z);look.y+=Math.abs(th)*2}}}
   if(!camPos||camPos.distanceTo(tgt)>(S.cam===2?600:90)){camPos=tgt.clone();camLook=look.clone()}
   if(S.cam===3){camPos.copy(tgt);camLook.lerp(look,1-Math.exp(-dt*9))}else{camPos.lerp(tgt,1-Math.exp(-dt*(S.cam===2?1.6:4)));camLook.lerp(look,1-Math.exp(-dt*5))}
   const gh=terrainH(camPos.x,-camPos.z);if(S.cam!==3&&camPos.y<gh+1.4)camPos.y=gh+1.4;

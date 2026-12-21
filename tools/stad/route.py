@@ -2,7 +2,7 @@ import pyarrow.parquet as pq,shapely,math,json,heapq,collections,sys
 from shapely.geometry import LineString
 WP={
 'stockholm':[('Slottet',59.32560,18.07450,'Skeppsbron'),('Strömbron',59.32850,18.07420,'Strömbron'),('Strandvägen v',59.33260,18.07900,'Strandvägen'),('Strandvägen ö',59.33170,18.08800,'Strandvägen'),('Djurgårdsbron',59.33100,18.09330,'Djurgårdsbron'),('Djurgårdsvägen',59.32700,18.09600,'Djurgårdsvägen'),('Djurgårdsvägen2',59.32330,18.10500,'Djurgårdsvägen'),('Blockhusudden',59.32050,18.14800,'Blockhusringen'),('Norra',59.32600,18.13500,'Manillavägen|Djurgårdsbrunn'),('Djurgårdsbrunnsvägen',59.33250,18.11400,'Djurgårdsbrunnsvägen'),('Karlaplan',59.33870,18.09000,'Karlaplan'),('Karlavägen',59.33990,18.08000,'Karlavägen'),('Kungsgatan',59.33500,18.06500,'Kungsgatan'),('Kungsbron',59.33350,18.05350,'Kungsbron'),('Scheelegatan',59.33080,18.04600,'Scheelegatan'),('Stadshuset',59.32850,18.05350,'Hantverkargatan'),('Vasabron',59.32700,18.06520,'Vasabron'),('Stora Nygatan',59.32380,18.06880,'Stora Nygatan'),('Slussen',59.32200,18.07350,'Skeppsbron')],
-'kobenhavn':[('Rådhuspladsen',55.67530,12.57040,'Andersens'),('Langebro',55.66950,12.57760,'Langebro'),('Christianshavn',55.67120,12.59150,'Torvegade'),('Knippelsbro',55.67480,12.58700,'Knippelsbro'),('Holmens Kanal',55.67750,12.58400,'Holmens Kanal'),('Kongens Nytorv',55.68060,12.58680,'Kongens Nytorv'),('Nyhavn',55.68000,12.59050,'Nyhavn'),('Amalienborg',55.68480,12.59370,'Amaliegade'),('Esplanaden',55.68780,12.59750,'Esplanaden'),('Havfruen',55.69270,12.59900,'.*'),('Østerport',55.69300,12.58800,'.*'),('Søerne',55.69150,12.57300,'Øster Søgade'),('Søtorvet',55.68750,12.56650,'Øster Søgade|Søtorvet'),('Rosenborg',55.68560,12.57450,'Gothersgade'),('Rundetårn',55.68150,12.57570,'Købmagergade|Landemærket'),('Vor Frue',55.67970,12.57250,'Nørregade')]}
+'kobenhavn':[('Rådhuspladsen',55.67570,12.56920,'Andersens'),('Tivoli',55.67470,12.56500,'Vesterbrogade'),('Hovedbanegården',55.67380,12.56200,'Vesterbrogade'),('Planetariet',55.67480,12.55860,'Vester Søgade|Gammel Kongevej'),('Skt Jørgens Sø',55.67800,12.55800,'Vester Søgade'),('Peblinge Sø',55.68350,12.56300,'Nørre Søgade'),('Sortedams Sø',55.69000,12.57050,'Øster Søgade'),('Østerbro',55.69450,12.57820,'Øster Søgade'),('Østerport',55.69330,12.58690,'Dag Hammar|Oslo Plads|Folke'),('Havfruen',55.69270,12.59900,'.*'),('Esplanaden',55.68780,12.59750,'Esplanaden'),('Amalienborg',55.68500,12.59380,'Amaliegade'),('Slotspladsen',55.68400,12.59300,'Amalienborg Slotsplads'),('Skt Annæ',55.68180,12.59230,'Sankt Annæ Plads|Amaliegade'),('Kvæsthus',55.68030,12.59420,'Kvæsthus'),('Nyhavn ö',55.67945,12.59290,'Nyhavn'),('Nyhavn syd!',55.67990,12.58940,'Nyhavn'),('Angleterre',55.68080,12.58480,'Kongens Nytorv'),('Magasin',55.67960,12.58480,'Kongens Nytorv'),('Holmens Kanal',55.67750,12.58400,'Holmens Kanal'),('Knippelsbro',55.67480,12.58700,'Knippelsbro'),('Christianshavn',55.67120,12.59150,'Torvegade'),('Langebro',55.66950,12.57760,'Langebro'),('Tivoli H',55.67330,12.57250,'Andersens')]}
 COST={'primary':1,'secondary':1,'tertiary':1,'residential':1.1,'unclassified':1.05,'living_street':1.15,'trunk':1.3,'pedestrian':1.3,'cycleway':1.7,'service':2.3,'track':1.8,'path':2.6,'unknown':3,'bridleway':3,'footway':4}
 def graph(n):
     G=collections.defaultdict(list);P={};nm={}
@@ -24,12 +24,12 @@ def graph(n):
             G[A].append((Bn,e));G[Bn].append((A,(e[0],e[1],pts[::-1],nme,r['class'],br)))
     return G,P
 import shapely.ops
-def near(P,G,la,lo,st):
+def near(P,G,la,lo,st,rad=55):
     import re
     ok={p for p in P if any(re.search(st,e[3] or '') for _,e in G[p])}
     P={p:P[p] for p in ok}
     k=math.cos(math.radians(la));D={p:math.hypot((P[p][0]-lo)*k,P[p][1]-la)*111320 for p in P};m=min(D.values())
-    return {p for p in D if D[p]<max(m+1,55)}
+    return {p for p in D if D[p]<max(m+1,rad)}
 def ang(a,b,k):
     v=lambda p:((p[-1][0]-p[-2][0])*k,p[-1][1]-p[-2][1]);w=lambda p:((p[1][0]-p[0][0])*k,p[1][1]-p[0][1])
     v,w=v(a),w(b);return (v[0]*w[0]+v[1]*w[1])/(math.hypot(*v)*math.hypot(*w)+1e-15)
@@ -57,8 +57,8 @@ def path(G,P,s,t,used,last):
             c+=1;heapq.heappush(Q,(co+x,c,v,e,me))
 if __name__=='__main__':
   import re
-  for n in WP:
-    G,P=graph(n);W=WP[n];cur=None;N=[near(P,G,a,b,st) for _,a,b,st in W];used=set();last=None;E=[]
+  for n in sys.argv[1:] or WP:
+    G,P=graph(n);W=WP[n];cur=None;N=[near(P,G,a,b,st,12 if nm.endswith('!') else 55) for nm,a,b,st in W];used=set();last=None;E=[]
     for i in range(len(N)):
         cur=cur or min(N[0],key=lambda p:math.hypot(P[p][0]-W[0][2],P[p][1]-W[0][1]));st0=st0 if i else cur
         r=path(G,P,cur,N[i+1] if i+1<len(N) else {st0},used,last)

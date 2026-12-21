@@ -347,11 +347,12 @@ for i in range(NR):
     if nmn and (not sn or sn[-1][1]!=nmn):sn.append([i*10,nmn])
 sn=[a for a,b in zip(sn,sn[1:]+[[NR*10,'']]) if b[0]-a[0]>=60];sn=[a for i,a in enumerate(sn) if not i or sn[i-1][1]!=a[1]]
 lm=[]
-for name,la1,lo1,rad,txt in json.load(open(f'{HERE}/lm.json'))[n]:
+for name,la1,lo1,rad,txt,*at in json.load(open(f'{HERE}/lm.json'))[n]:
     p=tox([lo1,la1]);dd=np.hypot(*(R-p).T);k=int(dd.argmin())
     if dd[k]>rad:print('  för långt bort:',name,round(dd[k]));continue
     s=k
     while s>0 and k-s<14 and dd[s-1]<rad:s-=1
+    if at:s=at[0]//10 # bestämd plats längs rundan, när närmaste punkten ger sämst vy
     lm.append([int(s*10),name,txt,round(float(dd[k])),*[round(float(v)) for v in p]])
 lm.sort();print([(a[0],a[1],a[3]) for a in lm]);print(sn)
 json.dump(dict(pal=pal,b=base64.b64encode(buf).decode(),nb=len(sel),t=base64.b64encode(np.round(tp*5).astype('<i2').tobytes()).decode(),tops=tops,fr=FR,br=br,sn=sn,lm=lm),open(f'{OUT}/{n}-city.json','w'),separators=(',',':'),ensure_ascii=False)

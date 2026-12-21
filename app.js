@@ -292,13 +292,6 @@ async function connectBLE(all){
     const OPT=['180a','180f','180d','1818','1826','1816','fe59','2645','1814','181c'].map(U16);
     const dev=await navigator.bluetooth.requestDevice(all?{acceptAllDevices:true,optionalServices:OPT}:{filters:[...['180d','1818','1826','1816'].map(h=>({services:[U16(h)]})),{namePrefix:'Group Cycle'},{namePrefix:'Technogym'},{namePrefix:'TG'},{namePrefix:'GCX'}],optionalServices:OPT});
     const name=dev.name||'Enhet';dlog('Valde '+name+', ansluter …');
-    dev.addEventListener('gattserverdisconnected',()=>{dlog(name+' kopplades från');toast(name+' kopplades från')});
-    const srv=await dev.gatt.connect();dlog('Ansluten till '+name);
-    let svList=[];try{svList=await srv.getPrimaryServices();dlog('Alla tjänster: '+svList.map(x=>x.uuid).join(', '))}catch(e){dlog('Kunde inte lista alla tjänster: '+emsg(e))}
-    for(const u of OPT){if(!svList.some(x=>x.uuid===u)){try{svList.push(await srv.getPrimaryService(u))}catch(e){}}}
-    const services=[];for(const sv of svList){const u=sv.uuid;try{const cs=await sv.getCharacteristics();
-      services.push({u,sv,cs});dlog(`Tjänst ${u.startsWith('0000')&&u.endsWith('00805f9b34fb')?u.slice(4,8):u}: `+cs.map(c=>{const p=c.properties;return (c.uuid.startsWith('0000')&&c.uuid.endsWith('00805f9b34fb')?c.uuid.slice(4,8):c.uuid)+'('+(p.notify?'n':'')+(p.indicate?'i':'')+(p.read?'r':'')+(p.write||p.writeWithoutResponse?'w':'')+')'}).join(' '))}catch(e){}}
-    if(!services.length)dlog('Inga standardtjänster för watt, kadens eller puls hittades.');
     const parsers={
       '2a37':v=>{const f=v.getUint8(0);sensor.hr=f&1?v.getUint16(1,true):v.getUint8(1);sensor.hrT=performance.now()},
       '2a63':v=>{const f=v.getUint16(0,true);sensor.power=v.getInt16(2,true);sensor.powerT=performance.now();let o=4;if(f&1)o+=1;if(f&4)o+=2;if(f&16)o+=6;
@@ -308,17 +301,34 @@ async function connectBLE(all){
         if(f&64){sensor.power=v.getInt16(o,true);sensor.powerT=performance.now();o+=2}if(f&128)o+=2;if(f&256)o+=5;if(f&512){const h=v.getUint8(o);if(h>0){sensor.hr=h;sensor.hrT=performance.now()}}},
       '2a5b':v=>{const f=v.getUint8(0);let o=1;if(f&1)o+=6;
         if(f&2){const rev=v.getUint16(o,true),t=v.getUint16(o+2,true),L=sensor.lastCrank;if(L){const dr=(rev-L.rev+65536)%65536,dt=((t-L.t+65536)%65536)/1024;if(dt>0){sensor.cad=Math.round(dr/dt*60);sensor.cadT=performance.now()}}sensor.lastCrank={rev,t}}}};
-    const got=new Set();const lbl={'2a37':'puls','2a63':'watt','2ad2':'watt/kadens','2a5b':'kadens'};let cp=null;
-    for(const {cs} of services)for(const c of cs){const id=c.uuid.startsWith('0000')&&c.uuid.endsWith('00805f9b34fb')?c.uuid.slice(4,8):c.uuid,p=c.properties;
-      if(id==='2ad9')cp=c;
-      if(!(p.notify||p.indicate))continue;
-      const key=name.slice(0,14)+' '+id;diag.ch[key]={n:0,last:''};
-      c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;const d=diag.ch[key];d.n++;d.last=hex(v);try{parsers[id]&&parsers[id](v)}catch(err){d.last+=' (fel: '+err.message+')'}});
-      try{await c.startNotifications();if(lbl[id])got.add(lbl[id]);dlog('Lyssnar på '+id)}catch(e){dlog('Kunde inte lyssna på '+id+': '+emsg(e))}}
+    const got=new Set();const lbl={'2a37':'puls','2a63':'watt','2ad2':'watt/kadens','2a5b':'kadens'};
+    const sid=u=>u.startsWith('0000')&&u.endsWith('00805f9b34fb')?u.slice(4,8):u;
+    // Standardtjänster först, direkt och var för sig. Tillverkarens egna tjänster (t.ex. Garmins 6A4E…) rörs inte:
+    // att lista eller lyssna på dem kan få bandet att koppla ner innan pulsen hunnit komma.
+    const STD=[['180d','2a37'],['1818','2a63'],['1826','2ad2'],['1816','2a5b']];
+    let srv,cp=null,tries=0;
+    async function subscribe(){
+      srv=await dev.gatt.connect();dlog('Ansluten till '+name);
+      for(const [svc,ch] of STD){let c;
+        try{c=await (await srv.getPrimaryService(U16(svc))).getCharacteristic(U16(ch))}catch(e){continue}
+        const key=name.slice(0,14)+' '+ch;if(!diag.ch[key])diag.ch[key]={n:0,last:''};
+        if(!c._spin){c._spin=1;c.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;const d=diag.ch[key];d.n++;d.last=hex(v);try{parsers[ch](v)}catch(err){d.last+=' (fel: '+err.message+')'}})}
+        try{await c.startNotifications();got.add(lbl[ch]);dlog('Lyssnar på '+ch+' ('+lbl[ch]+')')}catch(e){dlog('Kunde inte lyssna på '+ch+': '+emsg(e))}
+        if(svc==='1826'){try{cp=await (await srv.getPrimaryService(U16('1826'))).getCharacteristic(U16('2ad9'))}catch(e){}}}
+    }
+    dev.addEventListener('gattserverdisconnected',async()=>{dlog(name+' kopplades från');
+      if(got.size&&tries<3){tries++;dlog('Försöker ansluta igen …');try{await subscribe();toast(name+' ansluten igen');return}catch(e){dlog('Återanslutning misslyckades: '+emsg(e))}}
+      toast(name+' kopplades från')});
+    await subscribe();
+    if(!got.size||all){ // diagnos: lista allt, men lyssna inte på okända tjänster
+      try{const svList=await srv.getPrimaryServices();dlog('Alla tjänster: '+svList.map(x=>sid(x.uuid)).join(', '));
+        for(const sv of svList){try{const cs=await sv.getCharacteristics();dlog(`Tjänst ${sid(sv.uuid)}: `+cs.map(c=>{const p=c.properties;return sid(c.uuid)+'('+(p.notify?'n':'')+(p.indicate?'i':'')+(p.read?'r':'')+(p.write||p.writeWithoutResponse?'w':'')+')'}).join(' '))}catch(e){}}}
+      catch(e){dlog('Kunde inte lista tjänster: '+emsg(e))}}
+    if(!got.size)dlog('Inga standardtjänster för watt, kadens eller puls hittades.');
     if(cp){try{await cp.writeValue(new Uint8Array([0x00]));dlog('FTMS: begärde kontroll');await new Promise(r=>setTimeout(r,300));await cp.writeValue(new Uint8Array([0x07]));dlog('FTMS: start skickad')}catch(e){dlog('FTMS-kontroll: '+emsg(e))}}
     sensor.devs.push(`${name}: ${[...got].join(', ')||'ingen data'}`);
-    toast(got.size?'Ansluten: '+name+'. Trampa så syns watt och kadens under Live.':'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
-    setTimeout(()=>{const tot=Object.entries(diag.ch).filter(([k])=>k.startsWith(name.slice(0,14))).reduce((a,[,c])=>a+c.n,0);dlog(tot?`${tot} paket mottagna från ${name}`:`Inga paket från ${name} på 8 s. Trampa och kontrollera att konsolen är i Bluetooth-läge.`)},8000);
+    toast(got.size?'Ansluten: '+name+(got.has('puls')&&got.size===1?'. Pulsen syns under Live.':'. Trampa så syns watt och kadens under Live.'):'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
+    setTimeout(()=>{const tot=Object.entries(diag.ch).filter(([k])=>k.startsWith(name.slice(0,14))).reduce((a,[,c])=>a+c.n,0);dlog(tot?`${tot} paket mottagna från ${name}`:`Inga paket från ${name} på 8 s. `+(got.has('puls')?'Fukta bandets elektroder och sätt det på bröstet.':'Trampa och kontrollera att konsolen är i Bluetooth-läge.'))},8000);
   }catch(e){toast('Ingen enhet ansluten: '+emsg(e));dlog('Fel: '+emsg(e))}
 }
 $('addDev').onclick=()=>connectBLE(false);$('addAll').onclick=()=>connectBLE(true);

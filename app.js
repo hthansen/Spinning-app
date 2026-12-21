@@ -173,26 +173,190 @@ function makeField(withMate){
 }
 
 /* ---------- history ---------- */
-function logSession(e){const L=LS.get('spin-log',[]);L.push({date:new Date().toISOString(),...e});if(L.length>400)L.shift();LS.set('spin-log',L)}
+const SRCN={demo:'Demo',hr:'Puls',power:'Wattmätare',cad:'Kadens'};
+const PSRC={demo:'demo','live':'power','från kadens':'cad','från puls':'hr'};
+const KN={train:'Träning',race:'Lopp',tt:'Tempolopp',ftp:'FTP-test'};
+const H={grp:'',met:'',all:false};
+const getLog=()=>LS.get('spin-log',[]);
+const rName=id=>(ROUTES.find(r=>r.id===id)||{}).name||id||'';
+const gName=id=>(GOALS.find(g=>g.id===id)||{}).name||id||'';
+const isTest=e=>e.test!=null?!!e.test:e.src==='demo'||!!e.fast;
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const sDate=e=>new Date(e.date).toLocaleDateString('sv-SE',{day:'numeric',month:'short'});
+// Två pass samma dag skiljs åt med klockslag
+const sDates=(a,b)=>b&&sDate(a)===sDate(b)?[a,b].map(e=>new Date(e.date).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})):[sDate(a),b?sDate(b):''];
+const sTitle=e=>e.kind==='train'?(e.goal?gName(e.goal):e.note||'Träning'):KN[e.kind]||e.kind;
+// Pass i samma grupp går att jämföra med varandra: samma träningsmål, eller samma rutt i samma sorts lopp
+const grpOf=e=>e.kind==='train'?(e.goal?'train:'+e.goal:''):e.kind==='ftp'?'ftp':e.kind+':'+e.route;
+const grpName=k=>{const[a,b]=k.split(':');return a==='train'?gName(b):a==='ftp'?'FTP-test':`${KN[a]} ${rName(b)}`};
+const counted=e=>!isTest(e)&&!e.ab;
+
+function saveLog(L){
+  while(L.length>1000)L.shift();
+  L=L.map((e,i)=>e.c&&i<L.length-400?{...e,c:undefined}:e); // kurvorna tar mest plats, behåll de 400 senaste
+  for(let k=0;k<6;k++){
+    try{localStorage.setItem('spin-log',JSON.stringify(L));return true}catch(e){let n=Math.ceil(L.filter(x=>x.c).length/2);if(!n)break;L=L.map(x=>x.c&&n-->0?{...x,c:undefined}:x)}}
+  toast('Passet kunde inte sparas, lagringen i webbläsaren är full eller avstängd.');return false}
+
+function recSrc(){const k=PSRC[R.psrc]||'hr';R.srcN=R.srcN||{};R.srcN[k]=(R.srcN[k]||0)+1;if(R.speed>1)R.fast=true}
+// Hur många slag pulsen faller första minuten efter varje hårt block (snitt). Kräver riktig puls utan avbrott.
+function hrRecovery(){
+  if(!R.plan||R.goal==='ftp'||R.fast)return null;
+  const at=new Map(R.rec.map(r=>[r[0],r[1]])),near=t=>{for(const d of[0,-1,1,-2,2]){const v=at.get(t+d);if(v>0)return v}return 0};
+  const drops=[];let t=0;
+  R.plan.forEach((s,i)=>{t+=s.sec;const n=R.plan[i+1];if(s.kind!=='work'||!n||n.kind!=='easy'||n.sec<60)return;
+    const a=near(t),b=near(t+60);if(a>=S.pmax*.7&&b)drops.push(a-b)});
+  return drops.length?Math.round(mean(drops)):null}
+function curve(rec){const n=Math.max(1,Math.ceil(rec.length/180)),h=[],p=[];
+  for(let i=0;i<rec.length;i+=n){const a=rec.slice(i,i+n),hr=a.map(r=>r[1]).filter(x=>x>0);h.push(Math.round(mean(hr)));p.push(Math.round(mean(a.map(r=>r[3]))))}
+  return{s:n,h,p}}
+function sessionEntry(ab){
+  const T=rideStats(R.kind==='train'?gName(R.goal):R.tt?'Tempolopp':TOUR.rt.name);
+  const src=S.src==='demo'?'demo':Object.entries(R.srcN||{hr:1}).sort((a,b)=>b[1]-a[1])[0][0];
+  const e={date:new Date().toISOString(),kind:R.goal==='ftp'?'ftp':R.tt?'tt':R.kind,route:R.id,dur:Math.round(R.me.done?R.me.time:T.dur),dist:Math.round(T.dist),avgP:T.avgP,avgHr:T.avgHr,maxHr:T.maxHr,gain:Math.round(T.gain),src,ftp:S.pftp,c:curve(T.rec)};
+  if(T.avgCad&&(src==='demo'||src==='cad'||fresh('cad')))e.avgCad=T.avgCad;
+  if(R.kind==='train'){e.goal=R.goal;const h=hrRecovery();if(h!=null)e.hrr=h}
+  if(R.ftpRes)e.note='FTP '+R.ftpRes+' W';
+  if(R.kind==='race'&&!R.tt&&TOUR.rt.stages.length>1)e.note=`${TOUR.rt.name}, etapp ${TOUR.stage+1}`;
+  if(R.fast)e.fast=1;if(ab)e.ab=1;
+  return e}
+// Sparar passet som just kördes. Anropas innan R nollas. Ger tillbaka det sparade passet, eller null.
+function logSession(ab){
+  LS.set('spin-draft',null);if(R.t<=60||!R.rec.length)return null;
+  const e=sessionEntry(ab);const L=getLog();L.push(e);
+  try{navigator.storage?.persist?.().catch(()=>{})}catch(x){}
+  return saveLog(L)?e:null}
+function migrateHistory(){
+  // Ett pass som aldrig avslutades (sidan stängdes eller laddades om) sparas som avbrutet
+  const dr=LS.get('spin-draft',null);if(dr&&dr.date){const L=getLog();L.push(dr);saveLog(L);LS.set('spin-draft',null)}
+  if(LS.get('spin-hv',0)>=2)return;
+  // Före pulsläget (21 dec 2026) gav ingen enhet riktiga data, så de passen är demo
+  saveLog(getLog().map(e=>e.src?e:{...e,...(e.date<'2026-12-21T19:00'?{src:'demo'}:{}),...(e.kind==='train'&&!e.goal?{goal:(GOALS.find(g=>g.name===e.note)||{}).id}:{})}));
+  for(const r of ROUTES){const o=LS.get(ttKey(r.id),null);if(!o||!Array.isArray(o.hist))continue;
+    const demo=o.hist.filter(h=>h.src==='demo');if(!demo.length&&(o.best||{}).src!=='demo')continue;
+    const real=o.hist.filter(h=>h.src!=='demo'),fast=a=>a.reduce((m,h)=>!m||h.time<m.time?h:m,null),bd=(o.best||{}).src==='demo';
+    ttSave(r.id,{best:bd?o.best:fast(demo),hist:demo},true);ttSave(r.id,{best:bd?fast(real):o.best,hist:real},false)}
+  LS.set('spin-hv',2)}
+
+/* --- diagram --- */
+const C1='#3987e5',C2='#d95926';
+const METS={
+  time:{n:'Tid',get:e=>e.dur,f:fmt,d:'Tid till toppen. Lägre är snabbare.'},
+  hrr:{n:'Återhämtning',get:e=>e.hrr,f:v=>Math.round(v)+' slag',d:'Så många slag faller pulsen första minuten efter ett hårt block. Stiger siffran över tid är det ett tecken på bättre kondition.'},
+  hr:{n:'Snittpuls',get:e=>e.avgHr,f:v=>Math.round(v)+' slag/min',d:'Snittpuls för hela passet.'},
+  watt:{n:'Snittwatt',get:e=>e.src==='power'?e.avgP:0,f:v=>Math.round(v)+' W',d:'Bara pass med riktig wattmätare.'}};
+const metsFor=(k,L)=>(k.startsWith('train')?['hrr','watt','hr']:['time','watt','hr']).filter(m=>L.some(e=>METS[m].get(e)>0));
+function ticks(lo,hi,time){const steps=time?[5,10,15,30,60,120,300,600,1200]:[1,2,5,10,20,50,100,200];
+  const st=steps.find(s=>(hi-lo)/s<=4)||steps[steps.length-1];const a=[];for(let v=Math.floor(lo/st)*st;v<hi+st;v+=st)a.push(v);return a}
+function trendSVG(E,m){const v=E.map(m.get),tk=ticks(Math.min(...v),Math.max(...v)+.01,m===METS.time),lo=tk[0],hi=tk[tk.length-1];
+  const X=i=>E.length===1?190:52+i/(E.length-1)*276,Y=x=>124-(x-lo)/(hi-lo)*98,tl=x=>m===METS.time?fmt(x):x,n=E.length-1;
+  return `<svg viewBox="0 0 360 150" class="hsvg" role="img" aria-label="${m.n}, ${E.length} pass, från ${m.f(v[0])} till ${m.f(v[n])}">${tk.map(t=>`<line x1="44" x2="348" y1="${Y(t)}" y2="${Y(t)}" stroke="#2c3833"/><text x="38" y="${Y(t)+4}" text-anchor="end">${tl(t)}</text>`).join('')}
+  <polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}" fill="none" stroke="${C1}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+  ${v.map((x,i)=>`<g class="dot" data-dot="${esc(E[i].date)}"><title>${sDate(E[i])}: ${m.f(x)}</title><circle cx="${X(i)}" cy="${Y(x)}" r="14" fill="transparent"/><circle cx="${X(i)}" cy="${Y(x)}" r="4.5" fill="${C1}" stroke="#1a2420" stroke-width="2"/></g>`).join('')}
+  <text class="v" x="${X(n)}" y="${Y(v[n])+(n&&v[n-1]>v[n]?21:-11)}" text-anchor="${n?'end':'middle'}">${m.f(v[n])}</text>
+  <text x="${X(0)}" y="145" text-anchor="${n?'start':'middle'}">${sDate(E[0])}</text>${n?`<text x="${X(n)}" y="145" text-anchor="end">${sDate(E[n])}</text>`:''}</svg>`}
+function trendHTML(L){
+  const by={};L.filter(counted).forEach(e=>{const k=grpOf(e);if(k&&k!=='ftp')(by[k]=by[k]||[]).push(e)});
+  const ks=Object.keys(by).filter(k=>metsFor(k,by[k]).length).sort((a,b)=>by[b].length-by[a].length);if(!ks.length)return'';
+  const k=ks.includes(H.grp)?H.grp:ks[0],ms=metsFor(k,by[k]),mk=ms.includes(H.met)?H.met:ms[0],m=METS[mk],E=by[k].filter(e=>m.get(e)>0).slice(-20);
+  const a=m.get(E[0]),b=m.get(E[E.length-1]),df=b-a,sg=df>0?'+':df<0?'−':'±';
+  return `<h4>Utveckling per passtyp</h4><div class="hbox"><div class="row">${ks.map(x=>`<button class="chip" data-hg="${x}" aria-pressed="${x===k}">${grpName(x)} (${by[x].length})</button>`).join('')}</div>
+   ${ms.length>1?`<div class="row">${ms.map(x=>`<button class="chip" data-hm="${x}" aria-pressed="${x===mk}">${METS[x].n}</button>`).join('')}</div>`:''}
+   ${trendSVG(E,m)}<p class="hsum">${E.length>1?`${m.n}: ${m.f(a)} första gången, ${m.f(b)} senast (${sg}${mk==='time'?fmt(Math.abs(df)):Math.round(Math.abs(df))}).`:'Kör samma pass en gång till, så ser du skillnaden här.'}</p>
+   <p class="note">${m.d}${mk==='time'&&E.some(e=>e.src==='hr')?' I pulsläget räknas farten fram från pulsen, så tiden visar hur hårt du tog i snarare än hur stark du är.':''} Tryck på en punkt för att öppna passet.</p></div>`}
+
+/* --- ett pass, och pass mot pass --- */
+function hrChart(a,b){
+  const dn=sDates(a,b),S2=[[a,C1],[b,C2]].filter(([e])=>e&&e.c&&e.c.h&&e.c.h.some(x=>x>0));if(!S2.length)return'';
+  const all=S2.flatMap(([e])=>e.c.h.filter(x=>x>0)),tk=ticks(Math.min(...all),Math.max(...all)+.01),lo=tk[0],hi=tk[tk.length-1],T=Math.max(60,...S2.map(([e])=>e.c.h.length*e.c.s));
+  const X=t=>36+t/T*314,Y=v=>142-(v-lo)/(hi-lo)*128;const mst=[1,2,5,10,15,20,30].find(x=>T/60/x<=6)||60;const mt=[];for(let i=0;i*60<=T;i+=mst)mt.push(i);
+  const path=e=>{let o='',pen=0;e.c.h.forEach((v,i)=>{if(!(v>0)){pen=0;return}o+=`${pen?'L':'M'}${X((i+.5)*e.c.s).toFixed(1)},${Y(v).toFixed(1)}`;pen=1});return o};
+  return `<div class="hbox"><div class="leg"><b style="color:var(--ink)">Puls under passet</b>${S2.map(([e,c])=>`<span><i style="background:${c}"></i>${dn[e===a?0:1]}${b&&e===a?' (det här)':''}</span>`).join('')}</div>
+  <svg viewBox="0 0 360 164" class="hsvg" id="hrc" style="touch-action:pan-y" role="img" aria-label="Pulskurva">${tk.map(t=>`<line x1="36" x2="350" y1="${Y(t)}" y2="${Y(t)}" stroke="#2c3833"/><text x="30" y="${Y(t)+4}" text-anchor="end">${t}</text>`).join('')}${mt.map(t=>`<text x="${X(t*60)}" y="159" text-anchor="middle">${t}</text>`).join('')}
+  ${S2.slice().reverse().map(([e,c])=>`<path d="${path(e)}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`).join('')}<line id="hrx" y1="14" y2="142" stroke="#a7b3ad" class="hide"/></svg><div class="rd" id="hrr">Minuter. Dra över kurvan för att läsa av.</div></div>`}
+function bindHrChart(a,b){const el=$('hrc');if(!el)return;
+  el.onpointerdown=el.onpointermove=ev=>{const dn=sDates(a,b),S2=[a,b].filter(e=>e&&e.c&&e.c.h&&e.c.h.some(x=>x>0)),T=Math.max(60,...S2.map(e=>e.c.h.length*e.c.s)),bb=el.getBoundingClientRect();
+    const x=Math.max(36,Math.min(350,(ev.clientX-bb.left)/bb.width*360)),t=(x-36)/314*T,l=$('hrx');l.classList.remove('hide');l.setAttribute('x1',x);l.setAttribute('x2',x);
+    $('hrr').textContent=`${fmt(t)} · `+S2.map(e=>`${dn[e===a?0:1]}: ${e.c.h[Math.floor(t/e.c.s)]||'–'}`).join(' · ')+' slag/min'}}
+function cmpTable(a,b){
+  const est=e=>e.avgP?`${e.avgP} W${e.src==='power'?'':'*'}`:'–';
+  const rows=[['Tid',e=>e.dur,fmt],['Distans',e=>e.dist/1000,v=>nf(v)+' km'],['Höjdmeter',e=>Math.round(e.gain),v=>v+' m'],['Snittpuls',e=>e.avgHr,v=>v],['Maxpuls',e=>e.maxHr,v=>v],['Återhämtning',e=>e.hrr,v=>v+' slag'],['Snittwatt',e=>e.avgP,null],['Kadens',e=>e.avgCad,v=>v]];
+  const val=(r,e)=>r[2]?(r[1](e)>0?r[2](r[1](e)):'–'):est(e);
+  const diff=r=>{const x=r[1](a),y=r[1](b);if(!(x>0&&y>0)||(!r[2]&&a.src!==b.src))return'';const d=x-y;if(Math.abs(d)<.05)return'=';return(d>0?'+':'−')+(r[2]?r[2](Math.abs(d)):Math.abs(d)+' W')};
+  const show=rows.filter(r=>r[1](a)>0||(b&&r[1](b)>0));
+  return `<table class="res cmp"><tr><th></th><th>${b?sDates(a,b)[0]:'Passet'}</th>${b?`<th>${sDates(a,b)[1]}</th><th>Skillnad</th>`:''}</tr>${show.map(r=>`<tr><td>${r[0]}</td><td>${val(r,a)}</td>${b?`<td>${val(r,b)}</td><td>${diff(r)}</td>`:''}</tr>`).join('')}</table>${[a,b].some(e=>e&&e.avgP&&e.src!=='power')?`<p class="note">* Watten är uppskattad${a.src==='hr'?' från pulsen':''}, inte uppmätt.</p>`:''}`}
+const prevOf=(e,L)=>L.filter(x=>x.date<e.date&&grpOf(x)&&grpOf(x)===grpOf(e)&&!x.ab&&isTest(x)===isTest(e)).pop()||null;
+function afterRide(e){ // rutan i sammanfattningen direkt efter passet
+  if(!e)return'';
+  if(isTest(e))return`<p class="note">Passet är sparat som ${e.src==='demo'?'demo':'framspolat'} och räknas inte in i din utveckling.</p>`;
+  if(e.ab)return'<p class="note">Passet avslutades i förtid. Det är sparat, men räknas inte med i utvecklingskurvorna.</p>';
+  const p=prevOf(e,getLog());setTimeout(()=>bindHrChart(e,p),0);
+  return p?`<h3 style="margin:16px 0 0;font-size:22px">Jämfört med förra gången</h3>${cmpTable(e,p)}${hrChart(e,p)}`:`<p class="note">Passet är sparat. Nästa gång du kör ${esc(e.kind==='train'?sTitle(e):grpName(grpOf(e)))} jämförs det med det här.</p>`}
+function openSession(id,other){
+  const L=getLog(),e=L.find(x=>x.date===id);if(!e){closeSession();return}
+  const opts=L.filter(x=>x!==e).reverse(),same=opts.filter(x=>grpOf(x)&&grpOf(x)===grpOf(e)),rest=opts.filter(x=>!same.includes(x));
+  const b=other==null?prevOf(e,L):other?L.find(x=>x.date===other)||null:null;
+  const op=x=>`<option value="${esc(x.date)}"${x===b?' selected':''}>${sDate(x)} · ${esc(sTitle(x))} · ${esc(rName(x.route))} · ${fmt(x.dur||0)}</option>`;
+  $('sumbox').innerHTML=`<h2>${esc(sTitle(e))}</h2><div style="color:var(--mute)">${new Date(e.date).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${esc(rName(e.route))}${e.src?' · '+SRCN[e.src]:''}${e.ab?' · avbrutet':''}${e.fast?' · framspolat':''}</div>
+   ${opts.length?`<label class="csel">Jämför med<select data-hc="${esc(e.date)}"><option value="">Inget</option>${same.length?`<optgroup label="Samma sorts pass">${same.map(op).join('')}</optgroup>`:''}${rest.length?`<optgroup label="Andra pass">${rest.map(op).join('')}</optgroup>`:''}</select></label>`:''}
+   ${cmpTable(e,b)}${hrChart(e,b)}
+   ${isTest(e)?'<p class="note">Det här passet räknas inte in i din utveckling.</p>':''}
+   <div class="btns"><button data-ht="${esc(e.date)}">${isTest(e)?'Räkna med passet':'Räkna inte med'}</button><button data-hx="${esc(e.date)}">Radera passet</button><button id="sesX" class="pri">Stäng</button></div>`;
+  $('summary').classList.remove('hide');if(other==null)$('summary').scrollTop=0;bindHrChart(e,b)}
+function closeSession(){$('summary').classList.add('hide');renderHist()}
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('[data-dot]');if(g)openSession(g.dataset.dot)});
+
+/* --- säkerhetskopia --- */
+const bakKeys=()=>['spin-log','spin-ftp',...ROUTES.flatMap(r=>[ttKey(r.id),ttKey(r.id,true)])];
+async function exportBackup(){
+  const data={};bakKeys().forEach(k=>{const v=LS.get(k,null);if(v)data[k]=v});
+  const prof={};['pmax','prest','pkg','pftp','name'].forEach(k=>prof[k]=S[k]);
+  const day=new Date().toLocaleDateString('sv-SE');
+  const ok=await shareFile(new Blob([JSON.stringify({app:'spinning',v:1,date:new Date().toISOString(),prof,data})],{type:'application/json'}),`spinning-historik-${day}.json`,'Säkerhetskopian sparas bland dina hämtade filer.');
+  if(ok){LS.set('spin-bak',day);renderHist()}}
+// Filen kommer utifrån: ta bara med kända fält, med rätt typ
+const num=x=>Number.isFinite(+x)?+x:0,str=(x,n=60)=>String(x??'').slice(0,n),isDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d[\dT:.Z-]*$/.test(x)&&!isNaN(Date.parse(x));
+function cleanEntry(e){if(!e||!isDate(e.date)||!KN[e.kind]||!ROUTES.some(r=>r.id===e.route))return null;
+  const o={date:e.date,kind:e.kind,route:e.route};['dur','dist','avgP','avgHr','maxHr','gain','ftp','avgCad','hrr','fast','ab','test'].forEach(k=>{if(e[k]!=null)o[k]=num(e[k])});
+  if(SRCN[e.src])o.src=e.src;if(GOALS.some(g=>g.id===e.goal))o.goal=e.goal;if(e.note)o.note=str(e.note);
+  if(e.c&&Array.isArray(e.c.h))o.c={s:Math.max(1,num(e.c.s)),h:e.c.h.slice(0,400).map(num),p:(Array.isArray(e.c.p)?e.c.p:[]).slice(0,400).map(num)};return o}
+function cleanTT(h){if(!h||!(num(h.time)>0)||!isDate(h.date))return null;const o={time:num(h.time),date:h.date,avgP:num(h.avgP),avgHr:num(h.avgHr),src:str(h.src,8)};if(Array.isArray(h.trace))o.trace=h.trace.slice(0,20000).map(num);return o}
+async function importBackup(file){
+  try{const o=JSON.parse(await file.text());if(!o||o.app!=='spinning'||!o.data)throw 0;const D=o.data,arr=x=>Array.isArray(x)?x:[];
+    const L=getLog(),empty=!L.length,have=new Set(L.map(e=>e.date)),add=arr(D['spin-log']).map(cleanEntry).filter(e=>e&&!have.has(e.date));
+    if(!saveLog([...L,...add].sort((a,b)=>a.date<b.date?-1:1)))return;
+    const F=LS.get('spin-ftp',[]),fk=new Set(F.map(f=>f.date+f.ftp));arr(D['spin-ftp']).forEach(f=>{if(f&&isDate(f.date)&&num(f.ftp)>0&&!fk.has(f.date+f.ftp))F.push({date:f.date,ftp:num(f.ftp)})});LS.set('spin-ftp',F.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0));
+    for(const r of ROUTES)for(const test of[false,true]){const n=D[ttKey(r.id,test)];if(!n)continue;const c=ttLoad(r.id,test),hk=new Set(c.hist.map(h=>h.date+h.time));
+      const nb=cleanTT(n.best),hist=[...c.hist,...arr(n.hist).map(cleanTT).filter(h=>h&&!hk.has(h.date+h.time))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).slice(-30);
+      ttSave(r.id,{best:nb&&(!c.best||nb.time<c.best.time)?nb:c.best,hist},test)}
+    if(empty&&o.prof){['pmax','prest','pkg','pftp'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(o.prof.name)S.name=str(o.prof.name,24);save()}
+    renderSetup();toast(add.length?`${add.length} pass inlästa.`:'Alla pass i filen fanns redan här.');
+  }catch(e){toast('Filen gick inte att läsa. Välj en säkerhetskopia från den här appen.')}}
+
+function renderHist(){$('hist').innerHTML=histHTML()}
 function histHTML(){
-  const L=LS.get('spin-log',[]),F=LS.get('spin-ftp',[]),now=Date.now();
-  const sum=days=>{const a=L.filter(e=>now-Date.parse(e.date)<days*864e5);return{n:a.length,t:a.reduce((x,e)=>x+(e.dur||0),0),km:a.reduce((x,e)=>x+(e.dist||0),0)/1000,hm:a.reduce((x,e)=>x+(e.gain||0),0)}};
+  const L=getLog(),G=L.filter(e=>!isTest(e)),F=LS.get('spin-ftp',[]),now=Date.now();
+  const sum=days=>{const a=G.filter(e=>now-Date.parse(e.date)<days*864e5);return{n:a.length,t:a.reduce((x,e)=>x+(e.dur||0),0),km:a.reduce((x,e)=>x+(e.dist||0),0)/1000,hm:a.reduce((x,e)=>x+(e.gain||0),0)}};
   const w=sum(7),m=sum(28);
   let h=`<div class="sgrid hist"><div><span>Senaste 7 dagarna</span><b>${w.n} pass</b><small>${fmt(w.t)} · ${nf(w.km,0)} km · ${Math.round(w.hm)} hm</small></div><div><span>Senaste 28 dagarna</span><b>${m.n} pass</b><small>${fmt(m.t)} · ${nf(m.km,0)} km · ${Math.round(m.hm)} hm</small></div><div><span>FTP nu</span><b>${S.pftp} W</b><small>${nf(S.pftp/(S.pkg-8),2)} W/kg</small></div></div>`;
+  h+=trendHTML(L);
   // weekly bars, 8 weeks
-  const wk=[];for(let i=7;i>=0;i--){const a=L.filter(e=>{const d=(now-Date.parse(e.date))/864e5;return d>=i*7&&d<(i+1)*7});wk.push(a.reduce((x,e)=>x+(e.dur||0),0)/60)}
+  const wk=[];for(let i=7;i>=0;i--){const a=G.filter(e=>{const d=(now-Date.parse(e.date))/864e5;return d>=i*7&&d<(i+1)*7});wk.push(a.reduce((x,e)=>x+(e.dur||0),0)/60)}
   const mx=Math.max(30,...wk);
-  h+=`<div class="hcharts"><div><h4>Träningstid per vecka (min)</h4><svg viewBox="0 0 320 110" class="hsvg">${wk.map((v,i)=>`<rect x="${8+i*39}" y="${92-v/mx*80}" width="28" height="${Math.max(1,v/mx*80)}" rx="3" fill="${i===7?'#ff6a2b':'#3fb4ff'}"/><text x="${22+i*39}" y="106" font-size="10" fill="#a7b3ad" text-anchor="middle">${i===7?'nu':'-'+(7-i)}</text>${v?`<text x="${22+i*39}" y="${88-v/mx*80}" font-size="10" fill="#f2f5f1" text-anchor="middle">${Math.round(v)}</text>`:''}`).join('')}</svg></div>`;
+  h+=`<div class="hcharts"><div><h4>Träningstid per vecka (min)</h4><svg viewBox="0 0 320 110" class="hsvg">${wk.map((v,i)=>`<rect x="${10+i*39}" y="${92-v/mx*78}" width="24" height="${Math.max(1,v/mx*78)}" rx="3" fill="${i===7?C2:C1}"/><text x="${22+i*39}" y="106" text-anchor="middle">${i===7?'nu':'-'+(7-i)}</text>${v?`<text class="v" x="${22+i*39}" y="${88-v/mx*78}" text-anchor="middle">${Math.round(v)}</text>`:''}`).join('')}</svg></div>`;
   if(F.length>1){const lo=Math.min(...F.map(x=>x.ftp))-10,hi=Math.max(...F.map(x=>x.ftp))+10;const X=i=>10+i/(F.length-1)*300,Y=v=>95-(v-lo)/(hi-lo)*80;
-    h+=`<div><h4>FTP över tid</h4><svg viewBox="0 0 320 110" class="hsvg"><polyline points="${F.map((f,i)=>X(i)+','+Y(f.ftp)).join(' ')}" fill="none" stroke="#ff6a2b" stroke-width="2.5"/>${F.map((f,i)=>`<circle cx="${X(i)}" cy="${Y(f.ftp)}" r="3.5" fill="#ff6a2b"/>`).join('')}<text x="${X(0)}" y="108" font-size="10" fill="#a7b3ad">${F[0].date}</text><text x="${X(F.length-1)}" y="108" font-size="10" fill="#a7b3ad" text-anchor="end">${F[F.length-1].date} · ${F[F.length-1].ftp} W</text></svg></div>`}
+    h+=`<div><h4>FTP över tid</h4><svg viewBox="0 0 320 110" class="hsvg"><polyline points="${F.map((f,i)=>X(i)+','+Y(f.ftp)).join(' ')}" fill="none" stroke="${C1}" stroke-width="2"/>${F.map((f,i)=>`<circle cx="${X(i)}" cy="${Y(f.ftp)}" r="4" fill="${C1}"><title>${f.date}: ${f.ftp} W</title></circle>`).join('')}<text x="${X(0)}" y="108">${F[0].date} · ${F[0].ftp} W</text><text x="${X(F.length-1)}" y="108" text-anchor="end">${F[F.length-1].date} · ${F[F.length-1].ftp} W</text></svg></div>`}
   else if(F.length===1)h+=`<div><h4>FTP över tid</h4><p class="note">Första mätningen: <b>${F[0].ftp} W</b> (${F[0].date}). Kurvan ritas när du har testat igen.</p></div>`;
   else h+=`<div><h4>FTP över tid</h4><p class="note">Gör ett FTP-test (under Träna) eller ändra FTP i profilen, så ritas kurvan här.</p></div>`;
   h+='</div>';
-  const pbs=ROUTES.map(r=>({r,b:LS.get('spin-tt-'+r.id,{}).best})).filter(x=>x.b);
+  const pbs=ROUTES.map(r=>({r,b:ttLoad(r.id,false).best})).filter(x=>x.b);
   if(pbs.length)h+=`<h4>Personbästa, tempolopp</h4><div class="pbs">${pbs.map(x=>`<span><b>${fmt(x.b.time)}</b>${x.r.name} · ${esc(x.b.date)}</span>`).join('')}</div>`;
-  const KN={train:'Träning',race:'Lopp',tt:'Tempolopp',ftp:'FTP-test'};
-  if(L.length)h+=`<h4>Senaste passen</h4><table class="res">${L.slice(-8).reverse().map(e=>`<tr><td>${e.date.slice(0,10)}</td><td>${KN[e.kind]||e.kind}: ${esc((ROUTES.find(r=>r.id===e.route)||{}).name||'')}${e.note?' · '+esc(e.note):''}</td><td>${fmt(e.dur||0)}</td><td>${e.avgP?e.avgP+' W':''}</td></tr>`).join('')}</table><div class="row" style="margin-top:8px"><button class="vbtn" id="histClr">Rensa historiken</button></div>`;
-  else h+='<p class="note">Inga pass sparade än. Varje pass du avslutar sparas här, på den här enheten.</p>';
+  if(L.length){const rows=L.slice().reverse();
+    h+=`<h4>Dina pass (tryck för att öppna och jämföra)</h4><div class="hlist">${(H.all?rows:rows.slice(0,8)).map(e=>`<button class="hrow${isTest(e)?' t':''}" data-hs="${esc(e.date)}"><span>${sDate(e)}</span><div><b>${esc(sTitle(e))}</b><small>${esc(rName(e.route))}${e.kind!=='train'&&e.note?' · '+esc(e.note):''}${isTest(e)?` · ${e.src==='demo'?'demo':'räknas inte'}`:''}${e.ab?' · avbrutet':''}</small></div><em>${fmt(e.dur||0)}<small>${e.avgHr?'puls '+e.avgHr:''}</small></em></button>`).join('')}</div>`}
+  else h+='<p class="note">Inga pass sparade än. Varje pass längre än en minut sparas här automatiskt, även om du avbryter.</p>';
+  const bk=LS.get('spin-bak',null);
+  h+=`<div class="row" style="margin-top:10px">${L.length>8?`<button class="vbtn" id="histAll">${H.all?'Visa färre':`Visa alla ${L.length}`}</button>`:''}${L.length?'<button class="vbtn" id="bakB">Säkerhetskopiera</button>':''}<label class="vbtn bak">Läs in kopia<input type="file" id="bakF" accept=".json,application/json"></label>${L.length?'<button class="vbtn" id="histClr">Rensa historiken</button>':''}</div>
+  <p class="note">Passen ligger bara i den här webbläsaren på den här enheten och kan försvinna om appen eller webbdata raderas. ${L.length?`Senaste säkerhetskopia: ${bk?esc(bk):'ingen än'}.`:''} Demo och framspolade pass räknas inte in.</p>`;
   return h;
 }
 function renderSetup(){
@@ -228,7 +392,7 @@ function renderSetup(){
   // race
   $('rtypes').innerHTML=RKINDS.map(t=>`<button class="goal" data-rk="${t.id}" aria-pressed="${S.rkind===t.id}"><b>${t.name}</b><span>${t.d}</span></button>`).join('');
   const oneR=S.rkind==='one'||S.rkind==='tt';$('rrouteS').classList.toggle('hide',!oneR);
-  $('rroutes').innerHTML=ROUTES.map(r=>{const pb=LS.get('spin-tt-'+r.id,{}).best;return `<button class="chip" data-rr="${r.id}" aria-pressed="${S.rroute===r.id}">${r.name}${S.rkind==='tt'&&pb?' · PB '+fmt(pb.time):''}</button>`}).join('');
+  $('rroutes').innerHTML=ROUTES.map(r=>{const pb=ttLoad(r.id).best;return `<button class="chip" data-rr="${r.id}" aria-pressed="${S.rroute===r.id}">${r.name}${S.rkind==='tt'&&pb?' · PB '+fmt(pb.time):''}</button>`}).join('');
   $('chal').innerHTML=CHAL?`<div class="chal"><b>Utmaning från ${esc(CHAL.n||'en vän')}</b><span>${esc((ROUTES.find(r=>r.id===CHAL.r)||{}).name||CHAL.r)} på ${fmt(CHAL.t)}. Kör tempolopp mot vännens spökcyklist och slå tiden.</span><div class="row"><button class="go" id="chalGo">Anta utmaningen</button><button class="vbtn" id="chalX">Ta bort</button></div></div>`:'';
   const sv=LS.get('spin-tour',null),rtNow=getRT();
   $('raceGo').textContent=sv&&sv.rtId===rtNow.id?'Starta om från etapp 1':'Starta loppet';
@@ -257,12 +421,22 @@ document.addEventListener('click',e=>{
   else if(b.id==='ftpSave'){S.pftp=+b.dataset.v;save();const h=LS.get('spin-ftp',[]);h.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',h);b.textContent='Sparat: FTP '+S.pftp+' W';b.disabled=true}
   else if(b.id==='fitB')downloadFIT();
   else if(b.id==='chalB')shareChallenge();
-  else if(b.id==='histClr'){if(b.dataset.sure){LS.set('spin-log',[]);renderSetup()}else{b.dataset.sure=1;b.textContent='Tryck igen för att radera'}}
+  else if(b.id==='histClr'){if(b.dataset.sure){saveLog([]);renderHist()}else{b.dataset.sure=1;b.textContent='Tryck igen för att radera'}}
+  else if(b.id==='histAll'){H.all=!H.all;renderHist()}
+  else if(b.id==='bakB')exportBackup();
+  else if(ds.hg){H.grp=ds.hg;H.met='';renderHist()}
+  else if(ds.hm){H.met=ds.hm;renderHist()}
+  else if(ds.hs)openSession(ds.hs);
+  else if(ds.hx){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tryck igen för att radera'}else{saveLog(getLog().filter(e=>e.date!==ds.hx));closeSession()}}
+  else if(ds.ht){saveLog(getLog().map(e=>e.date===ds.ht?{...e,test:isTest(e)?0:1}:e));openSession(ds.ht)}
+  else if(b.id==='sesX')closeSession();
   else if(ds.df){S.diff=ds.df;save();renderSetup()}
   else if(ds.vx){URL.revokeObjectURL(VID[ds.vx].url);delete VID[ds.vx];renderSetup()}
   else if(ds.r)startTraining(ds.r);
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.hc)openSession(t.dataset.hc,t.value);
+  if(t.id==='bakF'&&t.files[0]){importBackup(t.files[0]);t.value=''}
   if(t.dataset.v&&t.files[0])addVideo(t.dataset.v,t.files[0]);
   if(t.dataset.vs){const v=VID[t.dataset.vs];v.start=Math.max(0,Math.min(+t.value,v.dur-1))}
   if(t.dataset.ve){const v=VID[t.dataset.ve];v.end=Math.max(v.start+1,Math.min(+t.value,v.dur))}
@@ -760,13 +934,13 @@ function cheer(){if(!crowdG||!S.sound)return;crowdG.gain.cancelScheduledValues(A
 /* ---------- recording + FIT export ---------- */
 let LAST=null;
 function recTick(dt,dist){if(R.me.done)return;R.recAcc=(R.recAcc||0)+dt;
-  while(R.recAcc>=1){R.recAcc-=1;R.rec.push([Math.round(R.t),Math.round(R.hr),Math.round(R.cad),Math.max(0,Math.round(R.P||0)),dist,lerpArr(R.d.ele,Math.min(R.me.dist,R.d.total)),R.me.v])}}
-function stash(note){const rec=R.rec||[];const P=rec.map(r=>r[3]);const hr=rec.map(r=>r[1]).filter(x=>x>0);
+  while(R.recAcc>=1){R.recAcc-=1;recSrc();R.rec.push([Math.round(R.t),S.src==='demo'||fresh('hr')?Math.round(R.hr):0,Math.round(R.cad),Math.max(0,Math.round(R.P||0)),dist,lerpArr(R.d.ele,Math.min(R.me.dist,R.d.total)),R.me.v]);if(R.rec.length%20===0&&R.rec.length>60)LS.set('spin-draft',sessionEntry(1))}}
+const stash=note=>LAST=rideStats(note);
+function rideStats(note){const rec=R.rec||[];const P=rec.map(r=>r[3]);const hr=rec.map(r=>r[1]).filter(x=>x>0);
   let gain=0;for(let i=1;i<rec.length;i++){const d=rec[i][5]-rec[i-1][5];if(d>0)gain+=d}
-  LAST={rec,start:R.start,route:R.id,name:ROUTES.find(r=>r.id===R.id).name,note,
+  return{rec,start:R.start,route:R.id,name:ROUTES.find(r=>r.id===R.id).name,note,
     avgP:P.length?Math.round(P.reduce((a,b)=>a+b,0)/P.length):0,avgHr:hr.length?Math.round(hr.reduce((a,b)=>a+b,0)/hr.length):0,
-    maxHr:hr.length?Math.max(...hr):0,avgCad:rec.length?Math.round(rec.reduce((a,r)=>a+r[2],0)/rec.length):0,gain,dist:rec.length?rec[rec.length-1][4]:0,dur:rec.length};
-  return LAST}
+    maxHr:hr.length?Math.max(...hr):0,avgCad:rec.length?Math.round(rec.reduce((a,r)=>a+r[2],0)/rec.length):0,gain,dist:rec.length?rec[rec.length-1][4]:0,dur:rec.length}}
 const fitBtn=()=>`<button id="fitB">Spara .fit (Garmin/Strava)</button>`;
 function fitBytes(L){
   const out=[];const u8=v=>out.push(v&255),u16=v=>{u8(v);u8(v>>8)},u32=v=>{v=v>>>0;u16(v&65535);u16(v>>>16)};
@@ -795,9 +969,13 @@ async function downloadFIT(){
   if(!LAST||!LAST.rec.length){toast('Det finns ingen data att spara från passet.');return}
   const fn=`spinning-${LAST.route}-${new Date(LAST.start).toISOString().slice(0,16).replace(/[:T]/g,'-')}.fit`;
   const blob=new Blob([fitBytes(LAST)],{type:'application/octet-stream'});
-  try{const f=new File([blob],fn,{type:'application/octet-stream'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return}}catch(e){if(e.name==='AbortError')return}
+  await shareFile(blob,fn,'Filen sparas. Ladda upp den på connect.garmin.com (Importera data) eller strava.com/upload.');
+}
+// true = delad eller nedladdad, false = avbruten av användaren
+async function shareFile(blob,fn,msg){
+  try{const f=new File([blob],fn,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:fn});return true}}catch(e){if(e.name==='AbortError')return false}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
-  toast('Filen sparas. Ladda upp den på connect.garmin.com (Importera data) eller strava.com/upload.');
+  toast(msg);return true;
 }
 
 /* ---------- challenge links ---------- */
@@ -952,7 +1130,7 @@ let alertT=0;function bigAlert(t){speak(t);const a=$('alert');a.textContent=t;a.
 /* ---------- controls ---------- */
 const SPEEDS=[1,2,5,10,30,60];
 $('spd').onclick=()=>{if(!R)return;R.speed=SPEEDS[(SPEEDS.indexOf(R.speed)+1)%SPEEDS.length];$('spd').textContent=R.speed+'×';$('spd').style.background=R.speed>1?'var(--acc)':'';$('spd').style.color=R.speed>1?'#140a05':''};
-$('skip').onclick=()=>{if(R&&R.skip)R.skip()};
+$('skip').onclick=()=>{if(R&&R.skip){R.fast=true;R.skip()}};
 $('pause').onclick=()=>{if(!R)return;R.auto=false;R.paused=!R.paused;$('pause').textContent=R.paused?'▶':'II';if(R.paused)$('tip').textContent='Pausat'};
 $('stop').onclick=()=>{if(R){R.done=true;R.aborted=true;if(R.paused){R.paused=false}}};
 const applyCompact=()=>{$('view').classList.toggle('compact',!!S.compact);$('ride').classList.toggle('compact',!!S.compact);if(R&&R.px)drawProfile()};
@@ -1058,15 +1236,15 @@ async function startTraining(id){
 }
 function trainSummary(){
   const ST=stash(R.ftpRes?'FTP '+R.ftpRes+' W':GOALS.find(g=>g.id===R.goal).name);
-  if(R.t>60)logSession({kind:R.goal==='ftp'?'ftp':'train',route:R.id,dur:Math.round(R.t),dist:ST.dist,avgP:ST.avgP,avgHr:ST.avgHr,gain:ST.gain,note:ST.note});
+  const E=logSession(R.aborted&&!R.ftpRes&&R.t<R.total-R.plan[R.plan.length-1].sec) /* att hoppa över nedvarvningen är inte att avbryta */;
   const ftpBox=R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'';
   speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:dsName("Session done{H}. One more in the bank. Great work today."));
-  const L=R.log,hrs=L.hr,avg=hrs.length?Math.round(hrs.reduce((a,b)=>a+b,0)/hrs.length):0,secs=Math.max(1,hrs.length);
+  const L=R.log,hrs=L.hr,secs=Math.max(1,hrs.length);
   $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${GOALS.find(g=>g.id===R.goal).name}</div>
   <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf((R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
-  <div><span>Snittpuls</span><b>${avg}</b></div><div><span>Maxpuls</span><b>${Math.round(L.maxHr)}</b></div><div><span>I målzon</span><b>${Math.round(L.inZone/secs*100)} %</b></div></div>
+  <div><span>Snittpuls</span><b>${ST.avgHr||'–'}</b></div><div><span>Maxpuls</span><b>${ST.maxHr||'–'}</b></div><div><span>I målzon</span><b>${Math.round(L.inZone/secs*100)} %</b></div></div>
   ${L.zone.map((s,k)=>`<div class="zrow"><span>Zon ${k+1}</span><div style="width:${Math.max(1,s/secs*100)}%;background:${ZHEX[k]}"></div><span>${fmt(s)}</span></div>`).join('')}
-  ${ftpBox}
+  ${ftpBox}${afterRide(E)}
   <div class="btns">${fitBtn()}<button id="again" class="pri">Till start</button></div>`;
   endRide();
 }
@@ -1076,9 +1254,10 @@ function endRide(){try{$('vid').pause()}catch(e){}R=null;$('summary').classList.
 
 /* ---------- race mode ---------- */
 let TOUR=null;
-const ttKey=id=>'spin-tt-'+id;
-function ttLoad(id){try{return JSON.parse(localStorage.getItem(ttKey(id))||'null')||{best:null,hist:[]}}catch(e){return{best:null,hist:[]}}}
-function ttSave(id,o){try{localStorage.setItem(ttKey(id),JSON.stringify(o))}catch(e){}}
+// Demotider sparas för sig, så att de aldrig blir personbästa för riktiga pass
+const ttKey=(id,test)=>(test?'spin-ttdemo-':'spin-tt-')+id;
+function ttLoad(id,test=S.src==='demo'){const o=LS.get(ttKey(id,test),null);return o&&Array.isArray(o.hist)?o:{best:null,hist:[]}}
+function ttSave(id,o,test){LS.set(ttKey(id,test),o)}
 function startRace(){
   const rt=getRT();if(rt.tt){TOUR={rt,field:[],stage:0,gc:{},tt:true};runStage(0,true);return}
   TOUR={rt,field:makeField(rt.gt),stage:0,gc:{},kom:{},results:[]};
@@ -1096,7 +1275,7 @@ async function runStage(si,tt){
   const ai=(tt?[]:TOUR.field).map((f,i)=>({...f,dist:-(Math.floor((i+1)/4))*2.2,v:0,wbal:f.wp,lane:((i+1)%4-1.5)*1.1,state:'pace',until:0,cad:90,done:false,time:0}));
   me.lane=tt?0:-1.65;
   let ghost=null;const TT=tt?ttLoad(id):null;const chal=tt&&CHAL&&CHAL.r===id?CHAL:null;
-  const gsrc=chal?{name:chal.n,trace:chal.tr,step:chal.s||10,time:chal.t}:(tt&&TT.best?{name:'Personbästa',trace:TT.best.trace,step:5,time:TT.best.time}:null);
+  const gsrc=chal?{name:chal.n,trace:chal.tr,step:chal.s||10,time:chal.t}:(tt&&TT.best&&TT.best.trace?{name:'Personbästa',trace:TT.best.trace,step:5,time:TT.best.time}:null);
   if(gsrc){ghost={name:gsrc.name,team:['#9be7ff','#fff'],dist:0,v:0,lane:1.6,ghost:true,trace:gsrc.trace,step:gsrc.step,time:gsrc.time,chal:!!chal};
     ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
   ai.forEach(r=>{r.v3d=makeRider(new THREE.Color(r.team[0]).getHex(),new THREE.Color(r.team[1]).getHex(),sur(r));scene.add(r.v3d.g)});
@@ -1109,7 +1288,7 @@ async function runStage(si,tt){
     const inp=playerInputs(dt,S.pftp*groupPace,S.pmax*.86,90);R.P=Math.max(0,inp.P);R.psrc=inp.src;me.cad=R.cad;
     if(R.ghost){const tr=R.ghost.trace,k=R.t/R.ghost.step,i=Math.floor(k);const a=tr[Math.min(i,tr.length-1)],b=tr[Math.min(i+1,tr.length-1)];const nd=a+(b-a)*(k-i);R.ghost.v=Math.max(0,(nd-R.ghost.dist)/Math.max(dt,1e-3));R.ghost.dist=nd}
     if(R.tt&&R.t>=R.trace.length*5)R.trace.push(Math.round(me.dist*10)/10);
-    R.Psum=(R.Psum||0)+R.P*dt;R.Pn=(R.Pn||0)+dt;R.Hsum=(R.Hsum||0)+R.hr*dt;recTick(dt,me.dist);
+    R.Psum=(R.Psum||0)+R.P*dt;R.Pn=(R.Pn||0)+dt;recTick(dt,me.dist);
     const order=R.all.filter(r=>!r.done&&!r.ghost).sort((a,b)=>b.dist-a.dist);
     const cdaFor=r=>{let c=.32;for(const o of order){const gap=o.dist-r.dist;if(o!==r&&gap>.4&&gap<5){c*=1-.3*(1-gap/5)*Math.min(1,r.v/8);break}}return c};
     me.wp=me.wp||20000;me.wbal=me.wbal??me.wp;if(R.P>S.pftp)me.wbal=Math.max(0,me.wbal-(R.P-S.pftp)*dt);else me.wbal=Math.min(me.wp,me.wbal+(S.pftp-R.P)*dt*.6);
@@ -1226,27 +1405,28 @@ async function runStage(si,tt){
 }
 function finishStage(){
   const d=R.d,me=R.me;
-  if(R.aborted&&!me.done){R=null;$('summary').classList.remove('hide');$('sumbox').innerHTML=`<h2>Loppet avbrutet</h2><div class="btns"><button id="again" class="pri">Till start</button></div>`;endRide();return}
-  if(R.tt){const TT=R.TT;const rec={time:me.time,date:new Date().toLocaleDateString('sv-SE'),avgP:Math.round(R.Psum/Math.max(1,R.Pn)),avgHr:Math.round(R.Hsum/Math.max(1,R.Pn)),src:S.src};
-    const ST=stash('Tempolopp');ST.time=me.time;ST.trace=[...R.trace,d.total];
-    logSession({kind:'tt',route:R.id,dur:Math.round(me.time),dist:d.total,avgP:rec.avgP,avgHr:rec.avgHr,gain:ST.gain});
+  if(R.aborted&&!me.done){stash(R.tt?'Tempolopp':TOUR.rt.name);const E=logSession(true);R=null;$('summary').classList.remove('hide');$('sumbox').innerHTML=`<h2>Loppet avbrutet</h2>${E?`<p class="note">Det du hann cykla är sparat under Min utveckling.</p>`:''}<div class="btns">${E?fitBtn():''}<button id="again" class="pri">Till start</button></div>`;endRide();return}
+  if(R.tt){const test=S.src==='demo'||!!R.fast,TT=R.fast?ttLoad(R.id,test):R.TT;const rec={time:me.time,date:new Date().toLocaleDateString('sv-SE'),avgP:Math.round(R.Psum/Math.max(1,R.Pn)),src:S.src};
+    const ST=stash('Tempolopp');rec.avgHr=ST.avgHr;ST.time=me.time;ST.trace=[...R.trace,d.total];
+    const E=logSession();
     const ch=R.ghost&&R.ghost.chal?R.ghost:null;
-    const pb=!TT.best||me.time<TT.best.time;const prev=TT.best;TT.hist.push(rec);if(TT.hist.length>30)TT.hist.shift();if(pb){R.trace.push(d.total);TT.best={...rec,trace:R.trace}}ttSave(R.id,TT);
+    const pb=!TT.best||me.time<TT.best.time;const prev=TT.best;TT.hist.push(rec);if(TT.hist.length>30)TT.hist.shift();if(pb){R.trace.push(d.total);TT.best={...rec,trace:R.trace}}ttSave(R.id,TT,test);
     const bars=TT.hist.slice(-10);const mx=Math.max(...bars.map(h=>h.time)),mn=Math.min(...bars.map(h=>h.time));
     const head=ch?(me.time<ch.time?`Du slog ${ch.name}!`:`${ch.name} vann den här gången`):pb?(prev?'Nytt personbästa!':'Första tiden satt!'):'Bra kört!';speak(head);
     if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(ch?(me.time<ch.time?`Yes! You beat ${ch.name}! Brilliant ride!`:`${ch.name} takes this one. We'll get them next time.`):pb&&prev?"New personal best! Outstanding ride!":"Good work. That's your benchmark.")}cheer();
     if(ch){CHAL=null;history.replaceState(null,'',location.pathname+location.search)}
     $('sumbox').innerHTML=`<h2>${esc(head)}</h2><div style="color:var(--mute)">Tempolopp ${ROUTES.find(r=>r.id===R.id).name}${ch?` · ${esc(ch.name)}: ${fmt(ch.time)} · skillnad ${me.time<ch.time?'−':'+'}${fmt(Math.abs(me.time-ch.time))}`:''}</div>
      <div class="sgrid"><div><span>Din tid</span><b>${fmt(me.time)}</b></div><div><span>${prev?'Mot förra rekordet':'Personbästa'}</span><b style="color:${prev?(me.time<=prev.time?'var(--z3)':'var(--z5)'):''}">${prev?(me.time<=prev.time?'−':'+')+fmt(Math.abs(me.time-prev.time)):fmt(TT.best.time)}</b></div><div><span>Snittwatt</span><b>${rec.avgP} W</b></div>
-     <div><span>W/kg</span><b>${nf(rec.avgP/(S.pkg-8),2)}</b></div><div><span>Snittpuls</span><b>${rec.avgHr}</b></div><div><span>Datakälla</span><b style="font-size:20px">${S.src==='demo'?'Demo':'Bluetooth'}</b></div></div>
+     <div><span>W/kg</span><b>${nf(rec.avgP/(S.pkg-8),2)}</b></div><div><span>Snittpuls</span><b>${rec.avgHr||'–'}</b></div><div><span>Datakälla</span><b style="font-size:20px">${E?SRCN[E.src]:S.src==='demo'?'Demo':'Bluetooth'}</b></div></div>
      <h3 style="margin:10px 0 6px;font-size:22px">Dina försök</h3>
      ${bars.map(h=>`<div class="zrow" style="grid-template-columns:90px 1fr 70px"><span>${esc(h.date)}</span><div style="width:${30+70*(mx===mn?1:(mx-h.time)/(mx-mn))}%;background:${h.time===TT.best.time?'var(--acc)':'#5d6e66'}"></div><span>${fmt(h.time)}</span></div>`).join('')}
+     ${afterRide(E)}
      <p class="note">Tiderna sparas i den här webbläsaren på den här enheten. Utmana en vän: hen får en länk och kör mot din spökcyklist.</p>
      <input id="chalLink" class="hide linkbox" readonly>
      <div class="btns"><button id="chalB">Utmana en vän</button>${fitBtn()}<button id="again" class="pri">Till start</button></div>`;
     endRide();return}
   const ST=stash(TOUR.rt.name);
-  logSession({kind:'race',route:R.id,dur:Math.round(me.time),dist:d.total,avgP:ST.avgP,avgHr:ST.avgHr,gain:ST.gain,note:TOUR.rt.stages.length>1?`${TOUR.rt.name}, etapp ${TOUR.stage+1}`:''});
+  const E=logSession();
   // let the rest of the field finish
   let guard=0;while(R.ai.some(r=>!r.done)&&guard<40000){R.step(.5);guard++}
   const res=R.all.map(r=>({name:r.name,team:r.team,time:r.done?r.time:R.t+600,me:!!r.me})).sort((a,b)=>a.time-b.time);
@@ -1271,10 +1451,12 @@ function finishStage(){
    ${multi?`<h3 style="margin:16px 0 0;font-size:22px">Sammanställning${last?' (slutlig)':''}</h3><table class="res"><tr><th>#</th><th>Ryttare</th><th>Tid</th></tr>${gc.map(([n,t],i)=>`<tr class="${n==='Du'?'me':''}"><td>${i+1}</td><td>${n==='Du'?'<b>Du</b>':esc(n)}${i===0?' 🟡':''}</td><td>${i?'+'+fmt(t-g0):fmt(t)}</td></tr>`).join('')}</table>
    <h3 style="margin:16px 0 0;font-size:22px">Bergspriset 🔴</h3><table class="res"><tr><th>#</th><th>Ryttare</th><th>Poäng</th></tr>${kom.map(([n,p],i)=>`<tr class="${n==='Du'?'me':''}"><td>${i+1}</td><td>${n==='Du'?'<b>Du</b>':esc(n)}${i===0?' 🔴':''}</td><td>${p}</td></tr>`).join('')}</table>
    ${!last?`<p class="note">Loppet sparas. Du kan köra nästa etapp nu eller en annan dag via Tävla.</p>`:''}`:''}
+   ${afterRide(E)}
    <div class="btns">${multi&&!last?'<button id="nextStage" class="pri">Nästa etapp</button>':''}${fitBtn()}<button id="again" class="${multi&&!last?'':'pri'}">Till start</button></div>`;
   endRide();
 }
 
+migrateHistory();
 renderSetup();
 Promise.all(ROUTES.map(async r=>{try{routeData[r.id]=await (await fetch(`data/${r.id}-route.json`)).json()}catch(e){routeErr[r.id]=1}})).then(renderSetup);
 }

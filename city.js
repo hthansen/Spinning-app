@@ -39,10 +39,14 @@ function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att hus
   const t=X.canvasTex(S,S,(c)=>{
     c.fillStyle='#fff';c.fillRect(0,0,S,S);
     for(let k=0;k<2600;k++){c.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,255,255'},${rnd()*.05})`;c.fillRect(rnd()*S,rnd()*S,2+rnd()*9,2+rnd()*9)}
-    const glass=(x,y,w,h)=>{const g=c.createLinearGradient(x,y,x+w*.6,y+h);const lit=rnd()<.1;g.addColorStop(0,lit?'#d9b878':'#6f8799');g.addColorStop(.5,lit?'#b98f50':'#33434f');g.addColorStop(1,'#1f2a33');c.fillStyle=g;c.fillRect(x,y,w,h)};
+    const glass=(x,y,w,h)=>{const g=c.createLinearGradient(x,y,x+w*.6,y+h);const lit=rnd()<.1;const m=kind===4;g.addColorStop(0,lit?'#d9b878':m?'#a9c6d6':'#6f8799');g.addColorStop(.5,lit?'#b98f50':m?'#6f91a5':'#33434f');g.addColorStop(1,m?'#4b6779':'#1f2a33');c.fillStyle=g;c.fillRect(x,y,w,h)};
     if(kind===2){ // tegel
       for(let y=0;y<S;y+=8){c.fillStyle='rgba(60,30,20,.16)';c.fillRect(0,y,S,1.4);for(let x=(y/8%2)*9;x<S;x+=18){c.fillRect(x,y,1.2,8);if(rnd()<.25){c.fillStyle=`rgba(40,10,0,${rnd()*.14})`;c.fillRect(x,y,18,8);c.fillStyle='rgba(60,30,20,.16)'}}}}
     if(kind===1)for(let y=0;y<S;y+=16){c.fillStyle='rgba(50,40,25,.10)';c.fillRect(0,y,S,1.6)} // rusticerad sten
+    if(kind===6){ // Munch: vågig, hålslagen aluminium med smala fönsterband
+      for(let y=0;y<S;y+=8)for(let x=0;x<S;x+=8){const v=.5+.5*Math.sin(x*.05+Math.sin(y*.012)*2);c.fillStyle=`rgba(70,82,90,${.10+v*.30})`;c.fillRect(x+1,y,5,7)}
+      for(let f=0;f<4;f++){c.fillStyle='rgba(40,52,60,.35)';c.fillRect(0,f*q+q-5,S,5);if(f%2)glass(S*.1,f*q+30,S*.55,34)}
+      return}
     if(kind===4){ // glas och band
       for(let f=0;f<4;f++){const y=f*q;c.fillStyle='#cfd3d6';c.fillRect(0,y,S,q);
         for(let k=0;k<8;k++)glass(k*q/2+3,y+26,q/2-6,q-34)}
@@ -110,7 +114,7 @@ function buildings(C){
     for(let k=0;k<n;k++){const a=P[k],b=P[(k+1)%n],z=a[0]*b[1]-b[0]*a[1];ar+=z;cx+=(a[0]+b[0])*z;cy+=(a[1]+b[1])*z}cx/=3*ar;cy/=3*ar;ar/=2;
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];
     // väggar
-    const shop=lod===0&&!mh&&h>9&&sty!==3&&ar>70,g0=shop?base+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:base+mh))/fl)),v0=shop?0:(y0-(base+mh))/fl/4,off=Math.floor(rnd()*4)/4;
+    const shop=lod===0&&!mh&&h>9&&sty!==3&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,g0=shop?base+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:base+mh))/fl)),v0=shop?0:(y0-(base+mh))/fl/4,off=Math.floor(rnd()*4)/4;
     const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
     for(let k=0;k<n;k++){if(H[k])continue;const a=P[k],b=P[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.25)continue;
       const nb=blind||L<1.8?0:Math.max(1,Math.round(L/bay)),u0=nb?off:.02,u1=nb?off+nb/4:.02;
@@ -154,7 +158,7 @@ function trees(C){
 
 /* ---------- broar ---------- */
 function bridges(C){
-  const d=X.d,rail=lam(X.id==='stockholm'?0x3f6f8c:0x2f4f45),stone=lam(0x9d978a);
+  const d=X.d,rail=lam(X.id==='stockholm'?0x3f6f8c:X.id==='oslo'?0x6d7478:0x2f4f45),stone=lam(0x9d978a);
   for(const[a,b]of C.br){const v=[],r=[],step=5;
     for(const side of[-1,1]){let p=null;
       for(let s=Math.max(0,a*10-30);s<=Math.min(d.total,b*10+30);s+=step){const f=X.routeFrame(d,s),o=5.3*side,q=[f.x-f.ty*o,f.h-.1,-(f.y+f.tx*o)];
@@ -194,7 +198,14 @@ function sailboat(L,hull,masts,o={}){const g=new T3.Group(),B=L*.24,H=L*.09+.6,m
 function ferry(L,stack=0xe9b833){const g=new T3.Group(),w=lam(0xf6f5f0),win=lam(0x2f3f49);add(g,hullGeo(L,L*.22,2.6),w,0,-.5);add(g,hullGeo(L*1.003,L*.222,.4),lam(0x1d3557),0,.1);
   add(g,box(L*.7,2.3,L*.17),w,-L*.06,3.2);add(g,box(L*.68,.9,L*.172),win,-L*.06,3.4);add(g,box(L*.5,2.1,L*.15),w,-L*.04,5.4);add(g,box(L*.48,.8,L*.152),win,-L*.04,5.6);add(g,box(L*.1,1.9,L*.12),w,L*.14,7.4);
   add(g,cyl(.9,1.1,3.6,12),lam(stack),-L*.08,8.1);add(g,cyl(.92,.95,.8,12),lam(0x222222),-L*.08,9.7);beam(g,lam(0x8a6a44),[L*.2,6.4,0],[L*.2,12,0],.1);return g}
-function flag(kind,h=9){const g=new T3.Group();beam(g,lam(0xf2f2f2),[0,0,0],[0,h,0],.06);const t=X.canvasTex(64,40,(c,W,H)=>{const se=kind==='se';c.fillStyle=se?'#1a5ca8':'#c8102e';c.fillRect(0,0,W,H);c.fillStyle=se?'#fecc02':'#fff';c.fillRect(20,0,8,H);c.fillRect(0,16,W,8)});
+// spårvagn på gatan
+function tram(col,col2=0xf2efe6,L=22){const g=new T3.Group(),b=lam(col),w=lam(col2),k=lam(0x26313a);for(const s of[-1,1]){const x=s*L*.255;add(g,box(L*.49,1.5,2.4),b,x,1.35);add(g,box(L*.49,1.1,2.36),k,x,2.6);add(g,box(L*.49,.55,2.4),w,x,3.4);for(let i=-2;i<=2;i++)add(g,box(.16,1.1,2.42),b,x+i*L*.095,2.6);add(g,box(L*.3,.35,1.6),lam(0x8a8f92),x,3.85);for(const q of[-1,1])add(g,box(1.8,.6,2),lam(0x2b2b2b),x+q*L*.14,.45)}
+  add(g,box(.6,2.6,2),lam(0x333333),0,2);beam(g,lam(0x333333),[L*.1,4,0],[L*.2,5.6,0],.05);beam(g,lam(0x333333),[L*.2,5.6,-.8],[L*.2,5.6,.8],.05);return g}
+function along(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h-.2,-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.ty,f.tx);X.scene.add(g)}
+function columns(g,L,n,h,col,z=2.6,y0=1){const c=lam(col);add(g,box(L+2,y0,z+2.4),lam(0xb7afa0),0,y0/2,z/2);for(let k=0;k<n;k++)add(g,cyl(.5,.6,h,12),c,(k/(n-1)-.5)*L,y0+h/2,z);add(g,box(L+1.6,1.3,z+1.6),c,0,y0+h+.65,z/2)}
+function gable(g,L,y,h,col,z=.6){const s=new T3.Shape();s.moveTo(-L/2,0);s.lineTo(L/2,0);s.lineTo(0,h);s.closePath();return add(g,new T3.ExtrudeGeometry(s,{depth:1.2,bevelEnabled:false}),lam(col),0,y,z)}
+function clock(g,r,x,y,z){const c=add(g,cyl(r,r,.16,24),lam(0xf4f1e6),x,y,z);c.rotation.x=Math.PI/2;const d=lam(0x1d1d1d);beam(g,d,[x,y,z+.14],[x,y+r*.72,z+.14],r*.05);beam(g,d,[x,y,z+.14],[x+r*.5,y+r*.2,z+.14],r*.07)}
+function flag(kind,h=9){const g=new T3.Group();beam(g,lam(0xf2f2f2),[0,0,0],[0,h,0],.06);const t=X.canvasTex(64,40,(c,W,H)=>{const se=kind==='se',no=kind==='no';c.fillStyle=se?'#1a5ca8':no?'#ba0c2f':'#c8102e';c.fillRect(0,0,W,H);c.fillStyle=se?'#fecc02':'#fff';const e=no?3:0;c.fillRect(20-e,0,8+2*e,H);c.fillRect(0,16-e,W,8+2*e);if(no){c.fillStyle='#00205b';c.fillRect(20,0,8,H);c.fillRect(0,16,W,8)}});
   const pg=new T3.PlaneGeometry(2.6,1.6,8,1);pg.translate(1.35,0,0);const p=pg.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*2.3)*.18);pg.computeVertexNormals();add(g,pg,new T3.MeshLambertMaterial({map:t,side:T3.DoubleSide}),0,h-.9);return g}
 function sign(text,w,h,bg,fg){return new T3.Mesh(new T3.PlaneGeometry(w,h),new T3.MeshBasicMaterial({map:X.labelTex(text,bg,fg,512,Math.round(512*h/w),Math.round(400*h/w)),side:T3.DoubleSide}))}
 function statue(h,mat){const g=new T3.Group();add(g,cyl(.25*h,.32*h,.5*h,8),mat,0,.25*h);add(g,cyl(.13*h,.2*h,.34*h,8),mat,0,.62*h);add(g,ball(.1*h,8),mat,0,.88*h);return g}
@@ -235,8 +246,97 @@ stockholm(){
   for(const[a,b,r,L]of[[59.32915,18.07690,.62,34],[59.32890,18.07790,.62,38],[59.33190,18.07830,-1.0,30],[59.32440,18.07690,1.35,36],[59.32300,18.07660,1.2,30],[59.32385,18.09480,.4,30],[59.32760,18.05820,.2,32]])boat(ferry(L),a,b,r);
   for(let k=0;k<11;k++)boat(sailboat(17+rnd()*11,[0x5b3a22,0x1f2c33,0xf2eee2,0x7a2e22,0x33483d][k%5],1+k%2),59.33155-.00007*k*.2,18.0800+k*.00112,-1.45+rnd()*.12);
   for(const[a,b]of[[59.32930,18.07560],[59.32960,18.07620],[59.32560,18.07560],[59.32600,18.07540],[59.33190,18.09300],[59.33200,18.09450],[59.32735,18.05600]])pole('se',a,b);
+  const FR=X.C.fr||{},white=lam(0xf2efe6),glow=new T3.MeshBasicMaterial({color:0xffe9a0}),stone=lam(0xb3aca0),bronze=lam(0x4d6a5e);
+  // Dramaten: vit marmor, förgyllda lyktor och statyer
+  wall('Dramaten',(g,L,h)=>{columns(g,Math.min(L,22),6,9,0xf3f0e8,2.4);gable(g,12,h-6,5,0xf3f0e8,.2);const d=add(g,ball(6,20),lam(0x74b39c),0,h-2,-9);d.scale.y=.8;for(const x of[-11,-4,4,11]){const s=statue(3,gold);s.position.set(x,11.4,2.2);g.add(s)}const t=sign('DRAMATEN',9,1.3,'#f3f0e8','#8a6a1e');t.position.set(0,10.7,4.2);g.add(t);for(const x of[-9,9]){add(g,cyl(.12,.2,4,8),gold,x,2,6);add(g,ball(.5,10),glow,x,4.3,6)}});
+  // ABBA The Museum
+  wall('Abbamuseet',(g,L,h)=>{const t=sign('ABBA',Math.min(L*.6,14),3.6,'#111111','#f4e9c8');t.position.set(0,h-2.6,.4);g.add(t);const u=sign('THE MUSEUM',Math.min(L*.5,10),1.1,'#f0ece1','#222');u.position.set(0,h-5.4,.4);g.add(u)});
+  // Svampen på Stureplan
+  {const g=new T3.Group(),c=lam(0xcfcabd);add(g,cyl(.55,.9,4.2,16),c,0,2.1);add(g,cyl(3.4,1.2,.9,24),c,0,4.2);add(g,cyl(3.4,3.4,.3,24),c,0,4.8);const b=near(59.33590,18.07330);toRoad(g,b,Math.max(b.d,11))}
+  // Kungstornen med gångbro över Kungsgatan
+  {const b=near(59.33587,18.06570),f=X.routeFrame(X.d,b.s),g=new T3.Group(),c=lam(0xd2b48a);const sh=new T3.Shape();sh.moveTo(-15,0);sh.lineTo(-15,11);sh.lineTo(15,11);sh.lineTo(15,0);sh.lineTo(9.4,0);sh.lineTo(9.4,3.5);sh.absellipse(0,3.5,9.4,4.6,0,Math.PI,false);sh.lineTo(-9.4,0);sh.closePath();const a=new T3.ExtrudeGeometry(sh,{depth:9,bevelEnabled:false,curveSegments:16});a.translate(0,0,-4.5);add(g,a,c);for(const z of[-4.7,4.7]){add(g,box(30,.5,.5),white,0,11.2,z);for(let k=0;k<16;k++)add(g,box(.18,1,.18),lam(0x33403c),-14+k*1.87,11.9,z);add(g,box(30,.14,.2),lam(0x33403c),0,12.4,z)}
+    const t=sign('KUNGSGATAN',7,1,'#1f4e8c','#fff');t.position.set(0,9.4,-4.7);g.add(t);g.position.set(f.x,f.h-.3,-f.y);g.rotation.y=Math.atan2(f.tx,-f.ty);bake(g);X.scene.add(g)}
+  // Konserthuset: tio smäckra pelare mot Hötorget, Orfeusgruppen framför
+  wall('Konserthuset',(g,L,h)=>{const c=lam(0x9dbdd6);add(g,box(L*.9,1.4,8),stone,0,.7,4);for(let k=0;k<10;k++)add(g,cyl(.55,.62,19,10),c,(k/9-.5)*L*.8,10.9,6);add(g,box(L*.86,1.6,7),lam(0x7fa8cc),0,21,3.4);for(let k=0;k<5;k++)add(g,box(2.2,4.6,.3),lam(0x7a5a2e),(k-2)*L*.17,3.7,.3)});
+  {const g=new T3.Group();add(g,cyl(6,6.3,.8,24),stone,0,.4);add(g,cyl(5.6,5.6,.1,24),lam(0x6f9db3),0,.85);for(let k=0;k<8;k++){const a=k*.785,s=statue(3,bronze);s.position.set(Math.cos(a)*3.2,1,Math.sin(a)*3.2);g.add(s)}const o=statue(6.5,bronze);o.position.y=1.4;g.add(o);beam(g,bronze,[1,6,0],[2.4,8.6,0],.2);put(g,59.33490,18.06265)}
+  // Sergels torg: glasobelisken i fontänen och plattans svartvita trianglar
+  {const g=new T3.Group(),gl=lam(0xa9cfd6),m=lam(0xdfeef0);add(g,cyl(19,19.5,1,40),stone,0,.5);add(g,cyl(18.3,18.3,.1,40),lam(0x5f8fa8),0,1.02);for(let k=0;k<18;k++){const w=2.7-k*.03;const b=add(g,box(w,1.9,w),k%2?gl:m,0,2+k*1.98);b.rotation.y=k*.26}add(g,box(1.6,1,1.6),new T3.MeshBasicMaterial({color:0xe8fbff}),0,37.4);for(let k=0;k<12;k++){const a=k/12*6.283;jet(g,Math.cos(a)*12,1,Math.sin(a)*12,3.2)}put(g,59.33257,18.06520)}
+  {const t=X.canvasTex(512,256,(c,W,H)=>{c.fillStyle='#e9e6de';c.fillRect(0,0,W,H);c.fillStyle='#26282b';for(let y=0;y<4;y++)for(let x=0;x<9;x++){const a=x*64-(y%2)*32,b=y*64;c.beginPath();c.moveTo(a,b+64);c.lineTo(a+32,b);c.lineTo(a+64,b+64);c.fill()}}),m=new T3.Mesh(new T3.PlaneGeometry(76,40),new T3.MeshLambertMaterial({map:t}));m.rotation.x=-Math.PI/2;const g=new T3.Group();g.add(m);const [x,y]=xy(59.33222,18.06405);g.position.set(x,X.terrainH(x,y)+.35,-y);g.rotation.y=.46;const b=nearXY(x,y);if(b.d>26)X.scene.add(g)}
+  wall('Kulturhuset',(g,L,h)=>{for(let k=0;k<5;k++)add(g,box(L*.98,.7,1.4),white,0,4+k*4.6,.6);const t=sign('KULTURHUSET STADSTEATERN',34,2,'#20262b','#ffffff');t.position.set(0,h-1.6,1.5);g.add(t);for(let k=0;k<9;k++){const f=add(g,box(1.5,7,.12),lam([0xd8432f,0xe9b73c,0x2f7fc0][k%3]),(k-4)*L*.1,11,1.6)}});
+  wall('Åhléns',(g,L,h)=>{const s=sign('ÅHLÉNS',16,3.4,'#c8102e','#ffffff');s.position.set(0,h-4,.5);g.add(s);clock(g,2.6,-14,h-4,.5)});
+  // NK-klockan
+  {const g=new T3.Group();beam(g,lam(0x3a3f44),[0,0,0],[0,14,0],.35);const r=new T3.Group();r.userData.live=true;r.position.y=16;const a=sign('NK',7,6,'#0f5a34','#f4f1e6');r.add(a);spin.push(t=>{r.rotation.y=t*.5});g.add(r);const[x,y]=xy(59.33313,18.06901);put(g,59.33313,18.06901,0,X.terrainH(x,y)+31)}
+  // Stortorget: trappgavlar och portaler på köpmanshusen, brunnen mitt på torget
+  for(const[n,c,k]of[['Schantzska huset',0xb5382a,1],['Seyfridtzska huset',0xe09a3c,0],['Grillska huset',0xe6c064,1]])wall(n,(g,L,h)=>{const m=lam(c),y=h-4.6;const W=Math.min(L,9);for(let q=0;q<4;q++)add(g,box(W*(1-q*.24),1.7,.7),m,0,y+.85+q*1.7,.1);const s=add(g,ball(.4,8),stone,0,y+7.2,.1);add(g,box(2.6,4.2,.5),lam(0xcfc5b0),0,2.1,.3);add(g,box(1.7,3.4,.6),lam(0x3b5a44),0,1.7,.34);if(k)for(let r=0;r<4;r++)for(let q=-2;q<=2;q++)for(const e of[-.75,.75])add(g,box(.34,.34,.14),white,q*W/5.2+e,5+r*3.3,.12)});
+  {const g=new T3.Group();add(g,cyl(2.2,2.5,.6,8),stone,0,.3);add(g,cyl(1.1,1.4,3,8),stone,0,2);add(g,cyl(1.5,1.1,.5,8),stone,0,3.7);add(g,ball(.8,12),stone,0,4.5);add(g,ball(.3,8),gold,0,5.5);const b=near(59.32488,18.07062);toRoad(g,b,Math.max(b.d,9))}
+  for(let k=0;k<7;k++){const g=new T3.Group();add(g,cyl(.05,.05,2.6,5),white,0,1.3);add(g,new T3.ConeGeometry(1.8,.7,8),lam([0xf2eee2,0xb3202a][k%2]),0,2.7);add(g,cyl(.5,.5,.8,8),lam(0x6b4a30),0,.4);const[x,y]=xy(59.32478+.000035*k,18.07082-.00004*k),b=nearXY(x,y);if(b.d<8)continue;g.position.set(x,X.terrainH(x,y),-y);bake(g);X.scene.add(g)}
+  // Gustav III på Skeppsbron, Karl XII i Kungsträdgården, Karl XIV Johan vid Slussen
+  {const g=new T3.Group();add(g,box(4,5,4),lam(0x8d6a5e),0,2.5);const s=statue(5,bronze);s.position.y=5;g.add(s);beam(g,bronze,[.6,8.6,0],[2.2,9.8,0],.18);toRoad(g,near(59.32595,18.07530),11)}
+  {const g=new T3.Group();add(g,box(3.4,4,3.4),stone,0,2);const s=statue(5,bronze);s.position.y=4;g.add(s);beam(g,bronze,[.4,7.4,0],[3,8.2,1],.17);put(g,59.32985,18.07155)}
+  // Katarinahissen vid Slussen
+  {const g=new T3.Group(),m=lam(0x4a5358);for(const x of[-2,2])for(const z of[-2,2])beam(g,m,[x,0,z],[x,38,z],.3);for(let y=0;y<38;y+=4.75)for(const z of[-2,2]){beam(g,m,[-2,y,z],[2,y+4.75,z],.12);beam(g,m,[2,y,z],[-2,y+4.75,z],.12)}add(g,box(6,4,6),m,0,38);add(g,box(4,2.4,46),m,0,35,25);put(g,59.31985,18.07330,.35)}
+  // Djurgårdslinjens blå spårvagnar
+  for(const[a,b]of[[59.32860,18.09540],[59.33215,18.08300],[59.33275,18.07760]]){const f=near(a,b);along(tram(0x2b5c94,0xe9e2cc,20),f,8.4)}
+  // Skansens röda stugor och Bredablicks torn
+  {const g=new T3.Group(),r=lam(0xa5553c);add(g,cyl(4,4.4,22,12),r,0,11);add(g,new T3.ConeGeometry(4.6,8,12),lam(0x4a5a5e),0,26);add(g,cyl(4.7,4.7,1,12),white,0,20);put(g,59.32700,18.10560)}
   // skyltar
   {const s=sign('GRÖNA LUND',14,2.6,'#b3202a','#ffe9a8'),g=new T3.Group();s.position.y=8;g.add(s);for(const x of[-6,6])beam(g,lam(0xe6b53c),[x,0,0],[x,9,0],.2);const f=near(59.3240,18.0970);side(g,f,9.5)}
+},
+oslo(){
+  const FR=X.C.fr||{},gold=GOLD(),white=lam(0xf4f4f0),stone=lam(0xb3aca0),granite=lam(0xa39d94),bronze=lam(0x4d6a5e),cu=lam(0x7fae9b),dk=lam(0x3a4147),glass=lam(0xa8c6d2),wood=lam(0xb98a55),glow=new T3.MeshBasicMaterial({color:0xffe9a0}),hm=X.hmin;
+  const at=(g,la,lo,rot,y)=>put(g,la,lo,rot,y);
+  // Operaen: marmortaket som reser sig ur fjorden
+  if(FR.opera){const o=FR.opera,P=o.p,pos=[],y=.5-hm,v=i=>[P[i*3],P[i*3+2]+y,-P[i*3+1]];for(let i=0;i<o.t.length;i++)pos.push(...v(o.t[i]));for(let i=0;i<o.n;i++){const a=v(i),b=v((i+1)%o.n);pos.push(a[0],-1,a[2],b[0],-1,b[2],...b,a[0],-1,a[2],...b,...a)}
+    const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(pos,3));g.computeVertexNormals();const m=new T3.Mesh(g,lam(0xf1f1ec,{side:T3.DoubleSide}));m.castShadow=m.receiveShadow=true;X.scene.add(m);
+    // linjespel i marmorn och folk som promenerar på taket
+    const hf=(x)=>{const a=xy(0,10.75095)[0],b=xy(0,10.75330)[0];return y+.7+16.3*Math.min(1,Math.max(0,(x-a)/(b-a)))};for(let k=0;k<46;k++){const[x,yy]=xy(59.90705+rnd()*.0010,10.75110+rnd()*.0011),s=statue(1.75,lam([0xd8432f,0x2f5f86,0xe9b73c,0x333333,0xf2eee2][k%5]));s.position.set(x,hf(x),-yy);s.scale.set(1.3,1,1.3);X.scene.add(s)}}
+  // She Lies: glasisberget i vattnet
+  {const g=new T3.Group();for(const[x,y,z,r,a]of[[0,4,0,4.4,.4],[3,3,2,3,1],[-3,2.6,-1.6,3,2],[1,7,-1,2.6,.2]]){const m=add(g,new T3.OctahedronGeometry(r,0),a>.9?glass:lam(0xd9eef2),x,y,z);m.rotation.set(a,a*1.7,a*.6);m.scale.set(1,1.3,.35)}at(g,59.90637,10.75075,.3,.3-hm)}
+  // Munch: namnskylten på toppen
+  wall('Munchmuseet',(g,L,h)=>{const s=sign('MUNCH',15,3.4,'#a3aaae','#ffffff');s.position.set(L/2-10,h-3,.35);g.add(s)});
+  // bastuflottar, segelfartyg, färjor och eldrivna båtar i Bjørvika och Pipervika
+  for(let k=0;k<7;k++){const g=new T3.Group();add(g,box(7,.6,5),lam(0x6b4a30),0,.1);add(g,box(4.6,2.6,3.6),wood,-.6,1.7);const r=add(g,box(5.2,.25,4.2),dk,-.6,3.2);r.rotation.z=.12;beam(g,dk,[-1.8,3,0],[-1.8,4.6,0],.16);boat(g,59.90655-.00013*k,10.74905+.00006*k,.4)}
+  boat(sailboat(62,0xf4f4f0,3,{tall:1,h:38,mast:0xd8b45a,stripe:0x24476b}),59.90770,10.73290,1.5);
+  boat(sailboat(40,0x5b3a22,2,{mast:0x9a6a3c}),59.90895,10.73190,1.25);
+  for(const[a,b,r,L]of[[59.90880,10.72990,.9,34],[59.90800,10.72880,1.0,40],[59.90560,10.74520,.8,46],[59.90330,10.75020,.3,30],[59.90420,10.72700,.5,44]])boat(ferry(L,0xc8262c),a,b,r);
+  for(let k=0;k<9;k++)boat(sailboat(9+rnd()*6,[0xf4f4f0,0x24476b,0xf2eee2][k%3],1),59.90880+.00012*k,10.72640+.00031*k,-.9+rnd()*.15);
+  for(let k=0;k<8;k++)boat(sailboat(9+rnd()*5,0xf4f4f0,1),59.90150-.00005*k,10.74990+.0002*k-.0009,.5+rnd()*.3);
+  // Rådhuset: ur och klockor på tornen, fontän och statyer mot hamnen
+  for(const[a,b,r]of[[59.912066,10.734163,-.437]]){const g=new T3.Group();clock(g,3.6,0,0,.4);const[x,y]=xy(a,b);g.position.set(x,X.terrainH(x,y)+57,-y);g.rotation.y=r;bake(g);X.scene.add(g)}
+  {const g=new T3.Group();add(g,cyl(9,9.4,.9,30),granite,0,.45);add(g,cyl(8.6,8.6,.1,30),lam(0x6f9db3),0,.95);for(let k=0;k<6;k++){const a=k*1.047,s=statue(3.4,bronze);s.position.set(Math.cos(a)*5,1,Math.sin(a)*5);g.add(s)}jet(g,0,1,0,7);const b=near(59.91120,10.73330);toRoad(g,b,Math.max(b.d,15))}
+  // Slottet: pelarna finns i kartan, här Karl Johan till häst, gardister och flagga
+  at(rider(0x4d5f57),59.91640,10.72920,-.85);
+  for(let k=0;k<4;k++){const g=new T3.Group();add(g,box(1.6,2.6,1.6),lam(0x2f4a3c),0,1.3);add(g,new T3.ConeGeometry(1.4,1,4),dk,0,3.1);const s=statue(1.9,lam(0x24303a));s.position.set(1.6,0,0);g.add(s);at(g,59.91672+.00013*k,10.72838+.0001*k,-.6)}
+  {const f=flag('no',9),[x,y]=xy(59.91712,10.72760);f.position.set(x,X.terrainH(x,y)+26,-y);X.scene.add(f)}
+  // Nationaltheatret och universitetet: tempelfronter och statyer
+  wall('Nationaltheatret',(g,L,h)=>{columns(g,Math.max(L,14),6,10,0xe6cf98,5);gable(g,Math.max(L,14)+2,12.4,4,0xe0c078,3.4);const s=sign('NATIONALTHEATRET',11,1.1,'#e6cf98','#6b4a18');s.position.set(0,11.7,5.95);g.add(s);for(const x of[-9,9]){add(g,cyl(1.5,1.8,2.6,12),granite,x,1.3,13);const t=statue(4.4,bronze);t.position.set(x,2.6,13);g.add(t)}});
+  wall('Domus media',(g,L,h)=>{columns(g,16,6,11,0xefe6cc,3.6);gable(g,18,13.2,4.4,0xe8dbb8,2.6)});
+  // Stortinget: de två lejonen och den runda salen
+  for(const o of[-.00012,.00012]){const g=new T3.Group();add(g,box(3.4,2,1.8),granite,0,1);const l=add(g,new T3.CapsuleGeometry(.75,1.9,4,10),granite,0,2.9);l.rotation.z=Math.PI/2;add(g,ball(.85,10),granite,1.5,3.6);at(g,59.91318+o,10.73925+o,2.6)}
+  {const g=new T3.Group();add(g,cyl(13,13,17,28),lam(0xe0c78e),0,8.5);for(let k=0;k<11;k++){const a=-1.4+k*.28;for(const y of[5,11.5]){const w=add(g,box(1.9,4.4,.3),lam(0x35424b),Math.cos(a)*13,y,Math.sin(a)*13);w.rotation.y=-a+Math.PI/2}}add(g,cyl(13.6,13.6,.9,28),lam(0xefe3c4),0,17.2);const c=add(g,new T3.ConeGeometry(13.6,4,28),lam(0x6d726e),0,19.6);at(g,59.91306,10.73955,2.6)}
+  // tigern på Jernbanetorget
+  {const g=new T3.Group(),t=lam(0x8a6a3e),b=add(g,new T3.CapsuleGeometry(.8,2.6,4,10),t,0,2.6);b.rotation.z=Math.PI/2;add(g,ball(.75,10),t,2.2,3.1);for(const[x,z]of[[-1.2,.4],[-1.2,-.4],[1.2,.4],[1.2,-.4]])beam(g,t,[x,2.4,z],[x+.2,.8,z],.24);beam(g,t,[-1.9,2.8,0],[-3.4,3.8,0],.15);for(let k=-2;k<=2;k++){const s=add(g,new T3.TorusGeometry(.82,.07,5,14),dk,k*.55,2.6);s.rotation.y=Math.PI/2}add(g,box(5,.8,2.2),granite,0,.4);const q=near(59.91120,10.75020);g.scale.setScalar(1.35);side(g,q,Math.max(9.5,Math.min(q.d,14)))}
+  // Barcode: vita och svarta pixlar på MAD-huset är fasadstil; blå spårvagnar på gatan utanför
+  for(const[a,b]of[[59.90835,10.75560],[59.90715,10.75990],[59.90935,10.75080],[59.92640,10.72110],[59.91150,10.73100]])along(tram(0x2f76b5,0xe8ecee,24),near(a,b),8.4);
+  // Akershus: borgtornens hattar
+  for(const[a,b,h]of[[59.90694,10.73606,36],[59.90649,10.73623,36]]){const g=new T3.Group();add(g,new T3.ConeGeometry(3.4,8,8),cu,0,4);beam(g,gold,[0,8,0],[0,11,0],.12);const[x,y]=xy(a,b);put(g,a,b,0,X.terrainH(x,y)+h-4)}
+  // Vigelandsparken: porten på Kirkeveien, bron med skulpturer, fontänen och Monolitten
+  {const g=new T3.Group(),ir=lam(0x2c3a36);for(let k=0;k<6;k++){const x=(k-2.5)*8;add(g,box(1.8,7,1.8),granite,x,3.5);add(g,box(2.3,.5,2.3),granite,x,7.2);add(g,box(1.3,1.9,1.3),glow,x,8.5);add(g,new T3.ConeGeometry(1.2,1,4),ir,x,9.9)}for(let k=0;k<5;k++){const x=(k-2)*8;for(let q=0;q<11;q++)add(g,box(.12,5,.12),ir,x-2.9+q*.58,2.6);for(const y of[.5,2.8,5])add(g,box(6.2,.16,.2),ir,x,y);const t=add(g,new T3.TorusGeometry(1.1,.1,5,18),ir,x,3.8)}at(g,59.92443,10.70732,.93)}
+  {const A=xy(59.92560,10.70470),B=xy(59.92615,10.70330);for(let k=0;k<10;k++)for(const o of[-6,6]){const L=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/L,dy=(B[1]-A[1])/L,x=A[0]+dx*L*k/9-dy*o,y=A[1]+dy*L*k/9+dx*o,g=new T3.Group();add(g,box(1.3,2.2,1.3),granite,0,1.1);const s=statue(2.6,bronze);s.position.y=2.2;g.add(s);g.position.set(x,X.terrainH(x,y),-y);bake(g);X.scene.add(g)}}
+  {const g=new T3.Group();add(g,box(24,1.6,24),granite,0,.8);add(g,box(22,.1,22),lam(0x6f9db3),0,1.65);add(g,cyl(4.6,2,1.4,20),bronze,0,6);for(let k=0;k<6;k++){const s=statue(4.6,bronze);s.position.set(Math.cos(k*1.047)*2.6,1.6,Math.sin(k*1.047)*2.6);g.add(s)}jet(g,0,6.5,0,3);at(g,59.92690,10.70121,.55)}
+  {const g=new T3.Group(),c=lam(0xcfc9bd);for(let k=0;k<5;k++)add(g,cyl(26-k*3.4,27-k*3.4,1.1,32),granite,0,.55+k*1.1);add(g,cyl(1.7,2.2,17,14),c,0,14);for(let k=0;k<60;k++){const a=k*2.4,y=6+k*.27,r=2.1-k*.006,s=add(g,new T3.CapsuleGeometry(.34,1.1,3,6),k%2?c:granite,Math.cos(a)*r,y,Math.sin(a)*r);s.rotation.set(Math.sin(k)*.7,0,Math.cos(k*1.7)*.7)}for(let k=0;k<12;k++){const a=k*.524,m=add(g,new T3.IcosahedronGeometry(1.7,1),granite,Math.cos(a)*17,4.6,Math.sin(a)*17);m.scale.y=1.2}at(g,59.92767,10.69890)}
+  // Holmenkollen uppe på åsen
+  {const g=new T3.Group(),w=lam(0xf2f4f5),p=[];for(let i=0;i<=20;i++){const t=i/20;p.push(new T3.Vector3(-70+t*150,64*(1-t)**1.7+2,0))}for(let i=0;i<20;i++){const a=p[i],b=p[i+1];for(const z of[-6,6]){beam(g,w,[a.x,a.y,z],[b.x,b.y,z],1.1)}const m=add(g,box(a.distanceTo(b)+.5,.8,12),lam(0xdfe6ea),(a.x+b.x)/2,(a.y+b.y)/2,0);m.rotation.z=Math.atan2(b.y-a.y,b.x-a.x)}add(g,box(12,12,15),glass,-74,68);for(const z of[-5,5])beam(g,w,[-48,0,z],[-66,58,z],1.4);for(let k=0;k<7;k++)add(g,box(9,3+k,20),w,92+k*7,2+k*.6,0);g.scale.setScalar(1.5);at(g,59.96396,10.66760,-.9,318-hm)}
+  // Astrup Fearnley: glasseglen över kanalen
+  {const g=new T3.Group();for(const[z,L,w]of[[-13,74,17],[12,58,19]]){const p=[],n=18,W2=w/2;for(let i=0;i<n;i++){const f=t=>[(t-.5)*L,16-11*Math.pow(t,1.9)+2.4*Math.sin(t*3.1)],[x0,y0]=f(i/n),[x1,y1]=f((i+1)/n);p.push(x0,y0,z-W2,x1,y1,z-W2,x1,y1,z+W2,x0,y0,z-W2,x1,y1,z+W2,x0,y0,z+W2)}const q=new T3.BufferGeometry();q.setAttribute('position',new T3.Float32BufferAttribute(p,3));q.computeVertexNormals();g.add(new T3.Mesh(q,lam(0xc3dbe2,{side:T3.DoubleSide})));for(let k=0;k<5;k++)beam(g,white,[(k/4-.5)*L*.8,0,z+W2-1],[(k/4-.5)*L*.8,13-k*2,z+W2-1],.22);add(g,box(L*.62,9,w*.8),wood,-L*.14,4.5,z);beam(g,white,[-L*.2,0,z],[-L*.2,27,z],.3);beam(g,white,[-L*.2,27,z],[L*.4,7,z],.09)}at(g,59.90700,10.72150,.72)}
+  // Nasjonalmuseet: den lysande ljushallen på taket
+  {const g=new T3.Group();add(g,box(132,8.5,17),new T3.MeshBasicMaterial({color:0xf3efe2}),0,0);for(let k=0;k<33;k++)add(g,box(.3,8.6,17.2),lam(0xcfcabc),(k/32-.5)*132,0);const[x,y]=xy(59.91158,10.72985);g.position.set(x,X.terrainH(x,y)+27,-y);g.rotation.y=.82;bake(g);X.scene.add(g)}
+  wall('Vestbanehallen',(g,L,h)=>{const s=sign('NOBELS FREDSSENTER',Math.min(L*.8,15),1.6,'#ffffff','#1f3f63');s.position.set(0,h-4.2,.4);g.add(s);for(const x of[-L/2+2,L/2-2]){add(g,box(4.4,h+5,4.4),lam(0xe3b75a),x,(h+5)/2,-1);add(g,new T3.ConeGeometry(3.6,4,4),cu,x,h+7,-1)}});
+  // uteserveringar längs Stranden på Aker Brygge och på Sørenga
+  for(let k=0;k<22;k++){const f=near(59.90880+.00012*k*.9,10.72520+.00026*k*.9),r=X.routeFrame(X.d,f.s),o=8.6,x=r.x+r.ty*o,y=r.y-r.tx*o;if(k<1||f.d>40)continue;const g=new T3.Group();add(g,cyl(.05,.05,2.6,5),white,0,1.3);add(g,new T3.ConeGeometry(1.9,.7,8),lam([0xf2eee2,0xb3202a,0x24476b][k%3]),0,2.7);add(g,cyl(.5,.5,.8,8),lam(0x6b4a30),0,.4);g.position.set(x,Math.max(X.terrainH(x,y),1.2-hm),-y);bake(g);X.scene.add(g)}
+  // hamnkranarna på Sjursøya och Akershuskaia
+  for(const[a,b,r]of[[59.89250,10.75450,.4],[59.89190,10.75250,.4],[59.90020,10.74050,1.2]]){const g=new T3.Group(),m=lam(0xd8432f);for(const x of[-7,7])for(const z of[-5,5])beam(g,m,[x,0,z],[x*.7,26,z*.8],.7);add(g,box(14,3,9),m,0,27);beam(g,m,[-14,30,0],[34,33,0],1);beam(g,m,[0,28,0],[0,46,0],.8);beam(g,m,[0,46,0],[32,33,0],.25);boat(g,a,b,r)}
+  for(const[a,b]of[[59.91090,10.73280],[59.91085,10.73420],[59.91370,10.73790],[59.91480,10.73420],[59.91600,10.73060],[59.90900,10.75200],[59.91330,10.73900],[59.91400,10.73700]])pole('no',a,b);
 },
 kobenhavn(){
   const gold=GOLD(),cu=lam(0x74b39c);

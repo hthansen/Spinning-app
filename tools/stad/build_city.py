@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 sys.argv_=sys.argv;n=sys.argv[1];OUT=sys.argv[2];HERE=os.path.dirname(os.path.abspath(__file__))
 exec(open(''+HERE+'/terrain.py').read().split('name,gpxf,tile')[0])
 random.seed(7);rng=np.random.default_rng(7)
-ST=n=='stockholm'
+ST=n=='stockholm';CPH=n=='kobenhavn';OSL=n=='oslo'
 # ---------- slinga ----------
 L=json.load(open(f'{HERE}/{n}-line.json'))
 la=[p[1] for p in L];lo=[p[0] for p in L];lat0=(min(la)+max(la))/2;lon0=(min(lo)+max(lo))/2
@@ -27,7 +27,7 @@ R=np.c_[np.interp(D,d,Qc[:,0]),np.interp(D,d,Qc[:,1])];Rsrc=np.interp(D,d,np.r_[
 line=shapely.LineString(R);print('slinga',NR*10,'m')
 v=np.diff(np.r_[R,R[1:7]],axis=0);u=lambda k:np.array([v[i:i+3].sum(0) for i in range(k)]);
 A=u(NR);B=np.roll(A,-3,axis=0);cs=(A*B).sum(1)/np.hypot(*A.T)/np.hypot(*B.T);print('skarpaste sväng inom 30 m:',round(math.degrees(math.acos(max(-1,cs.min())))),'grader vid',cs.argmin()*10)
-size=2*(max(abs(R[:,0]).max(),abs(R[:,1]).max())+420);half=size/2;print('sida',size)
+size=2*(max(abs(R[:,0]).max(),abs(R[:,1]).max())+(700 if OSL else 420));half=size/2;print('sida',size)
 bounds=(lon0-half/MO,lat0-half/ML,lon0+half/MO,lat0+half/ML)
 def rd(t):return pq.read_table(f'{HERE}/{n}-{t}.parquet').to_pylist()
 def geo(r):return shapely.transform(shapely.from_wkb(r['geometry']),tox)
@@ -50,16 +50,21 @@ big,org=terrarium(bounds,z=14);ll=np.linspace(-half,half,N);X,Y=np.meshgrid(ll,-
 H=sample_dem(big,org,lat0+Y/ML,lon0+X/MO);H=np.where(H<-100,3,H)
 bm=np.zeros((N,N),np.uint8)
 for g in BG:fill(bm,g,255)
-wm=np.zeros((N,N),np.uint8);fill(wm,WU,255);wat=wm>127
+if OSL: # dammar uppe i staden får inte dra ner marken till havsnivå
+    def hoh(q):
+        p=q.representative_point();i,j=int((.5-p.y/size)*(N-1)),int((p.x/size+.5)*(N-1));return H[i,j] if 0<=i<N and 0<=j<N else 0
+    WS=shapely.union_all([shapely.make_valid(q) for q in WATER if q.area>3e5 or hoh(q)<7]).intersection(shapely.box(-half*3,-half*3,half*3,half*3));shapely.prepare(WS)
+else:WS=WU
+wm=np.zeros((N,N),np.uint8);fill(wm,WS,255);wat=wm>127
 dw=nd.distance_transform_edt(~wat)*size/N
 ok=(nd.uniform_filter((bm>40).astype(float),3)<.25)&~wat
 low=nd.percentile_filter(np.where(ok,H,99),25,size=5);ok2=low<90
 sg=4.5;G=nd.gaussian_filter(np.where(ok2,low,0),sg)/np.maximum(nd.gaussian_filter(ok2.astype(float),sg),1e-4)
-hd=np.clip(1.6+.09*np.maximum(0,dw-18),0,60);G=np.clip(np.minimum(G-(1.5 if ST else 2.5),hd),1.6,None);G=np.minimum(nd.gaussian_filter(G,1.2),hd)
+hd=np.clip(1.6+.09*np.maximum(0,dw-18),0,60);G=np.clip(np.minimum(G-(1.5 if ST else 2.0 if OSL else 2.5),hd),1.6,None);G=np.minimum(nd.gaussian_filter(G,1.2),hd)
 GL=np.where(wat,1.6,G) # land utan vatten
 def samp(a,x,y):return nd.map_coordinates(a,[np.atleast_1d(.5-np.asarray(y)/size)*(N-1),np.atleast_1d(np.asarray(x)/size+.5)*(N-1)],order=1,mode='nearest')
 # ---------- broar längs vägen ----------
-inw=shapely.contains_xy(WU,R[:,0],R[:,1])
+inw=shapely.contains_xy(WS,R[:,0],R[:,1])
 rh=samp(GL,R[:,0],R[:,1]);rh=nd.gaussian_filter1d(rh[:-1],5,mode='wrap');rh=np.r_[rh,rh[0]]
 br=[];i=0
 while i<=NR:
@@ -94,7 +99,7 @@ def senti(b,s,tiles):
         if not best:continue
         print('scen',best);a=np.transpose(readimg(f"/vsicurl/{S3}{best[1]}TCI.tif",b,s,Resampling.cubic),(1,2,0)).astype(np.float32);m=(acc.sum(2)==0)&(a.sum(2)>0);acc[m]=a[m]
     np.save(f,acc);return acc
-tiles=['34/V/CL','33/V/XF'] if ST else ['33/U/UB','33/V/UC']
+tiles=['34/V/CL','33/V/XF'] if ST else ['32/V/NM','32/V/PM'] if OSL else ['33/U/UB','33/V/UC']
 tone=lambda a:np.clip((lambda g:g+(a**.85-g)*1.2)((a**.85).mean(2,keepdims=True)),0,1)
 sat=tone(np.clip(senti(bounds,1024,tiles)*1.15/255,0,1));sat=cv2.resize((sat*255).astype(np.uint8),(SZ,SZ),interpolation=cv2.INTER_CUBIC)
 im=cv2.addWeighted(np.minimum(sat,150),.3,np.full_like(sat,(134,130,122)),.7,0)
@@ -146,6 +151,8 @@ ob=(lon0-3*half/MO,lat0-3*half/ML,lon0+3*half/MO,lat0+3*half/ML)
 os_=tone(np.clip(senti(ob,1024,tiles)*1.15/255,0,1));m=(os_.sum(2)<.02)|((os_.mean(2)<.2)&(os_[...,1]<os_[...,2]*1.25));m=nd.binary_opening(m,iterations=2);os_=np.clip(os_*.8+.08,0,1);os_[m]=(.24,.35,.42)
 Image.fromarray((os_*255).astype(np.uint8)).save(f'{OUT}/{n}-outer-sat.jpg',quality=80)
 big2,org2=terrarium(ob,z=11);LON,LAT=np.meshgrid(np.linspace(ob[0],ob[2],200),np.linspace(ob[3],ob[1],200));H2=np.maximum(0,nd.gaussian_filter(sample_dem(big2,org2,LAT,LON),1)-3)
+if OSL: # mjuk skarv mellan stadens mark och åsarna runt om
+    x2,y2=(LON-lon0)*MO,(LAT-lat0)*ML;u_=np.clip((np.maximum(abs(x2),abs(y2))-half)/1100,0,1);H2=H2*u_+(1-u_)*np.minimum(H2,samp(dem,np.clip(x2,-half,half).ravel(),np.clip(y2,-half,half).ravel()).reshape(H2.shape))
 open(f'{OUT}/{n}-outer-dem.txt','w').write(base64.b64encode(np.clip(np.round((H2-hmin+500)*2),0,65535).astype('<u2').tobytes()).decode())
 # ---------- hus ----------
 parts=rd('building_part');PG=[shapely.make_valid(geo(r)) for r in parts];PT=STRtree(PG)
@@ -162,9 +169,15 @@ def tonec(c):
 dark=lambda c:sum(int(c.lstrip('#')[i:i+2],16) for i in(0,2,4))<330
 # Nyhavns solsida från Kongens Nytorv mot hamnen, i samma omväxling som på plats (ungefärliga kulörer)
 NYC='E9DDBF D8DCD9 E8B93F 9FB9C4 D9772F F0EADB 2F5F86 B93A2B E6A93A EFE6D2 7A2A26 5F8FA8 E3913A F2EDE0 C9472F E8C65A 41698A D8D0BC C8622F EADFC6 8E3328 E5B24A 86A7AE F0E8D6 D06A35 E9DDC2 A93B2C E7C05A F1ECE0 6F93A3 DB8A3C C2402E EFE3C8 E0A63E'.split()
+PLATS={'stockholm':[(59.32478,18.07024,'7E9268',18),(59.32506,18.06998,'E2B65A',20),(59.32500,18.07004,'D98C46',19),(59.32472,18.07069,'E9C680',20),(59.32482,18.07092,'C8693E',20)]}
 def style(x,y,r):
     lat=lat0+y/ML;lon=lon0+x/MO;s=random.random()
-    if ST:
+    if OSL:
+        if lat<59.9095 and lon>10.7495:W='C9CDCF 8E979D E4E1D9 A9835F 7C8790 B7B2A8 5E676E';RF='4A4D52 5E6266';sty=4 if s<.75 else 2
+        elif lat<59.9112 and 10.7185<lon<10.7305:W='A9503A 9AA3A8 C9CDCF 7C8790 B8633F D8D2C4';RF='4A4D52 5E6266';sty=4 if s<.5 else 2
+        elif lon<10.7285:W='EBE0C2 E6CFA0 D9B9A0 CFD3CC E9E4D6 D8B47E B9C2BC D9A38C';RF='3C3F44 4A4D52 3A3B3E';sty=1
+        else:W='E3D3AE D9C493 C9B08C E8DFCB B9604A A9A79E D8B98A';RF='3C3F44 4A4D52 6F8F83';sty=1 if s<.55 else 0
+    elif ST:
         if 59.3215<lat<59.3272 and 18.060<lon<18.0785:W='E2A95C D98C46 C8693E E9C680 D79378 B4553D ECDAB2 E0B070';RF='2E2F32 5B3327 6B3B2B 3A3B3E';sty=0
         elif lat>59.3305 and 18.0745<lon<18.11:W='D9C8A4 CFB58C E8DEC6 B97658 CBBBA2 E5CE9F D3A878';RF='303236 3B3E42 74B39C 5B3A2E';sty=1
         elif 18.09<lon and lat<59.331:W='E2B765 B4492F E9DDC0 D9C08C C98A4E';RF='3A3B3E 7A3E2C 5B3A2E';sty=0
@@ -177,8 +190,16 @@ def style(x,y,r):
     return random.choice(W.split()),random.choice(RF.split()),sty
 NY=shapely.LineString(tox([[12.5879,55.68052],[12.5940,55.67894]]))
 NYy=lambda x:NY.coords[0][1]+(x-NY.coords[0][0])*(NY.coords[1][1]-NY.coords[0][1])/(NY.coords[1][0]-NY.coords[0][0])
-FIXH={'Det Kongelige Teater':(27,5,1),'Hotel d’Angleterre':(26,6,1),'Magasin Du Nord':(29,6,1),'Charlottenborg':(19,5,1),'Den Franske Ambassade':(18,4,1),'Hardorffs Hus':(20,4,1),'Nimb Hotel':(15,0,0),'H.C. Andersen Slottet':(17,4,1),'Københavns Hovedbanegård':(21,8,1),'Radisson SAS Royal':(70,0,0),'Søpavillonen':(9,3,1),'Tycho Brahe Planetarium':(34,0,0),'Tivolis Koncertsal':(16,0,0)}
+FIXH={'Konserthuset':(26,2,1),'Dramaten':(27,5,1),'Kulturhuset':(24,0,0),'NK':(32,3,1),'Åhléns':(28,0,0),'Schantzska huset':(20,5,1),'Seyfridtzska huset':(19,5,1),'Grillska huset':(20,5,1),'Abbamuseet':(11,0,0),'Radiohuset':(30,0,0),
+ 'Deichman Bjørvika':(29,0,0),'Clarion Hotel Oslo':(33,0,0),'Clemenskvartalet':(27,0,0),'Mariakvartalet':(24,0,0),'Bjørvika skole':(16,0,0),'Tollboden':(18,4,1),'Vestbanehallen':(13,4,1),'Oslo postgård':(28,5,1),'Norges Bank':(17,0,0),'Nasjonalbiblioteket':(20,4,1),'Domus bibliotheca':(17,3,1),'Domus academica':(17,3,1),'Skur 13':(11,0,0),
+ 'Det Kongelige Teater':(27,5,1),'Hotel d’Angleterre':(26,6,1),'Magasin Du Nord':(29,6,1),'Charlottenborg':(19,5,1),'Den Franske Ambassade':(18,4,1),'Hardorffs Hus':(20,4,1),'Nimb Hotel':(15,0,0),'H.C. Andersen Slottet':(17,4,1),'Københavns Hovedbanegård':(21,8,1),'Radisson SAS Royal':(70,0,0),'Søpavillonen':(9,3,1),'Tycho Brahe Planetarium':(34,0,0),'Tivolis Koncertsal':(16,0,0)}
 OVR={
+ # Oslo
+ 'Oslo rådhus':('93442F','6B4A40',2),'Det kongelige slott':('EBDDA8','6F7873',1),'Stortinget':('D9BC7E','6D726E',3),'Nationaltheatret':('D9B66A','5E7F78',1),'Akershus slott':('B7A88F','7E9A86',0),'Oslo domkirke':('A0634A','3A3F42',3),'Uranienborg kirke':('A85A40','3C3F44',3),'Nasjonalmuseet':('8F938F','6E7270',4),'Munchmuseet':('A9AFB2','8E9497',6),'Deichman Bjørvika':('DDE3E4','C9CDCF',4),'Vestbanehallen':('E3B75A','4A4D52',1),'Tollboden':('B9604A','4A4D52',1),'Domus media':('E0CFA0','5E7F78',1),'Domus academica':('E0CFA0','5E7F78',1),'Domus bibliotheca':('E0CFA0','5E7F78',1),'Oslo Østbanestasjon (Oslo Ø)':('E0C48C','4A4D52',3),'Østbanehallen':('E0C48C','4A4D52',3),'Oslo sentralstasjon (Oslo S)':('9AA3A8','4A4D52',4),'Norges Bank':('B08A6E','4A4D52',2),'Havnelageret':('D8CDB4','4A4D52',1),'Oslo postgård':('B7A88F','4A4D52',1),'Nasjonalbiblioteket':('D9B47E','4A4D52',1),'Historisk museum':('E3C68A','3C3F44',1),
+ 'DNB A':('9C8F7E','4A4D52',4),'DNB B - "the Carve"':('F0EEE8','D8D4CA',4),'DNB C':('6F7A80','4A4D52',4),'MAD':('EDEDEA','4A4D52',2),'Deg16':('3E464C','2F3438',4),'Deloitte':('A8C4C0','4A4D52',4),'KLP':('B98A62','4A4D52',4),'DEG8':('2E3236','2F3438',4),'Clarion Hotel Oslo':('B7A57E','4A4D52',4),'Clemenskvartalet':('C7A27E','4A4D52',2),'Mariakvartalet':('D8D2C4','4A4D52',4),'Bjørvika skole':('B58A62','4A4D52',2),
+ # Stockholm
+ 'Dramaten':('F1EEE6','74B39C',3),'Konserthuset':('7FA8CC','4A5A64',0),'Kulturhuset':('C9D0D2','4A4D52',4),'NK':('CFC3A8','4A4D52',1),'Åhléns':('B9A68C','4A4D52',0),'Schantzska huset':('B5382A','5B3327',5),'Seyfridtzska huset':('E09A3C','5B3327',5),'Grillska huset':('E6C064','2E2F32',5),'Börshuset':('E9DCC0','3A3B3E',1),'Södra kungstornet':('D9B98A','4A4D52',1),'Norra kungstornet':('D9B98A','4A4D52',1),'Operahuset':('C9A27E','74B39C',3),'Nationalmuseum':('E1D3BF','4A4D52',3),'Abbamuseet':('E9E4DA','4A4D52',4),'Etnografiska museet':('9C3E2E','4A4D52',2),'Riksdagshuset':('CDB89C','74B39C',3),'Riddarhuset':('A5553C','74B39C',3),'Klara kyrka':('A8503A','74B39C',3),'Liljevalchs konsthall':('E3D6B8','4A4D52',0),
+
  'Det Kongelige Teater':('D9C8A0','5E7F78',3),'Hotel d’Angleterre':('F3EFE6','42504E',1),'Magasin Du Nord':('DDCDA8','4C5A5A',1),'Charlottenborg':('9C4A36','3C3F44',0),'Den Franske Ambassade':('E8DDC2','3C3F44',1),'Hardorffs Hus':('EBE4D4','3C3F44',1),'Nimb Hotel':('F5F2EA','F0ECE2',3),'H.C. Andersen Slottet':('A5553C','4A4D52',2),'Københavns Hovedbanegård':('A5553C','4A4D52',3),'Radisson SAS Royal':('8FA39C','4A4D52',4),'Søpavillonen':('F1EDE2','74B39C',1),'Tycho Brahe Planetarium':('D2A074','6A6A66',0),'Frihedsstøtten':('A5553C','A5553C',0),'Stockholms stadshus':('9C4A35','74B39C',3),'Stockholms slott':('CDA887','4A4B4E',3),'Nordiska museet':('B9A184','6B7F78',3),'Vasamuseet':('7A4A3A','6F9C8A',2),'Riddarholmskyrkan':('A8503A','3A3B3E',3),'Tyska kyrkan':('A85A40','74B39C',3),'Storkyrkan':('E2BC7C','3A3B3E',3),
  'Københavns Rådhus':('A5553C','4A4D52',3),'Christiansborg Slot':('B9B3A6','74B39C',3),'Rosenborg Slot':('A8503A','74B39C',3),'Vor Frelsers Kirke':('9E4D38','3C3F44',3),'Marmorkirken':('CFC8B8','74B39C',3),'Børsen':('A5553C','74B39C',3),'Rundetårn':('D9B889','3C3F44',0),'Vor Frue Kirke':('E4D9BF','74B39C',3),'Operaen':('B9B6AE','55585C',4),'Radisson Blu':('8B8F94','3C3F44',4)}
 ov_=json.load(open(f'{HERE}/skip.json')) if os.path.exists(f'{HERE}/skip.json') else {};SK=set(ov_.get(n,[]))
@@ -191,7 +212,7 @@ rec=[] # (poly,h,minh,roofh,shape,wall,roof,style)
 SH={'flat':0,'hipped':1,'mansard':1,'half_hipped':1,'gambrel':2,'gabled':2,'saltbox':2,'pyramidal':3,'dome':4,'onion':5,'round':4,'cone':3,'skillion':0}
 import collections
 # väggen som vetter mot torget/gatan, för skyltar, kolonner och torn i city.js
-KN=tox([12.58595,55.68052]);FT={} if ST else {'Det Kongelige Teater':KN,'Hotel d’Angleterre':KN,'Magasin Du Nord':KN,'Charlottenborg':KN,'Nimb Hotel':tox([12.5655,55.6740]),'Københavns Hovedbanegård':tox([12.5645,55.6741]),'Søpavillonen':tox([12.5604,55.6818])};FR={}
+KN=tox([12.58595,55.68052]);STO=tox([18.0707,59.3250]);FT={'Dramaten':tox([18.0766,59.3326]),'Konserthuset':tox([18.0622,59.3348]),'Kulturhuset':tox([18.0643,59.3325]),'Abbamuseet':tox([18.0972,59.3250]),'NK':tox([18.0665,59.3331]),'Åhléns':tox([18.0632,59.3325]),'Schantzska huset':STO,'Seyfridtzska huset':STO,'Grillska huset':STO} if ST else {'Domus media':tox([10.7360,59.9150]),'Nationaltheatret':tox([10.7372,59.9138]),'Vestbanehallen':tox([10.7325,59.9113]),'Nasjonalmuseet':tox([10.7310,59.9110])} if OSL else {'Det Kongelige Teater':KN,'Hotel d’Angleterre':KN,'Magasin Du Nord':KN,'Charlottenborg':KN,'Nimb Hotel':tox([12.5655,55.6740]),'Københavns Hovedbanegård':tox([12.5645,55.6741]),'Søpavillonen':tox([12.5604,55.6818])};FR={}
 def nywall(g,h): # Nyhavns fasader mot kanalen, för markiser och skyltar
     for q in polys(g):
         c=np.array(shapely.geometry.polygon.orient(shapely.simplify(q,.8)).exterior.coords)
@@ -200,11 +221,23 @@ def nywall(g,h): # Nyhavns fasader mot kanalen, för markiser och skyltar
             if L_<4 or NY.distance(p)>45:continue
             t=np.array(NY.interpolate(NY.project(p)).coords[0])-m
             if (v[1]*t[0]-v[0]*t[1])/L_/np.hypot(*t)>.9:FR.setdefault('nyhavn',[]).append([round(float(x),1) for x in(*a,*b,float(samp(dem,*m)[0])-hmin,h)])
+def opera(g): # marmortaket som reser sig ur fjorden, med scentornet i aluminium
+    o=max(polys(shapely.simplify(g,.6)),key=lambda p:p.area);o=shapely.Polygon(o.exterior);P=tox;W0,E0=P([10.75095,0])[0],P([10.75330,0])[0]
+    hf=lambda x,y:np.interp(x,[W0,E0],[.7,17]) # stiger mot öster
+    a=shapely.segmentize(o,7).exterior.coords[:-1];x0,y0,x1,y1=o.bounds;ii=[(x,y) for x in np.arange(x0,x1,8) for y in np.arange(y0,y1,8) if o.contains(shapely.Point(x,y)) and o.exterior.distance(shapely.Point(x,y))>3]
+    pt=np.array(list(a)+ii);t=[q for q in shapely.delaunay_triangles(shapely.MultiPoint(pt)).geoms if o.contains(q.representative_point()) and q.intersection(o).area>.6*q.area];ix={(round(x,3),round(y,3)):i for i,(x,y) in enumerate(pt)}
+    T_=[ix[(round(p[0],3),round(p[1],3))] for q in t for p in shapely.geometry.polygon.orient(q).exterior.coords[:3]]
+    FR['opera']=dict(p=[round(float(v),1) for p in pt for v in(*p,hf(p[0],p[1]))],t=T_,n=len(a))
+    for r,q in zip(parts,PG):
+        h=r['height'] or 0
+        if q.intersection(g).area<.5*q.area or h<14:continue
+        if h==20 and r['roof_shape']=='skillion':continue
+        tw=h>=34;add(q,42 if tw else 25 if h>=23 else 17,0,0,0,'C9CED0' if tw else 'BFD0D6' if h>=23 else 'F0F0EC','F4F4F0','4'if 0 else 0 if tw else 4)
 def fronts(nmn,g,h,rr):
     q=max(polys(shapely.simplify(g,1.5)),key=lambda p:p.area);c=np.array(shapely.geometry.polygon.orient(q).exterior.coords);best=None
     for a,b in zip(c,c[1:]):
         v=b-a;L_=np.hypot(*v)
-        if L_<9:continue
+        if L_<(6 if ST else 9):continue
         m=(a+b)/2;t=FT[nmn]-m;no=np.array([v[1],-v[0]])/L_;cs=no@t/np.hypot(*t)
         sc=L_*max(0,cs)-np.hypot(*t)*.12
         if best is None or sc>best[0]:best=(sc,a,b)
@@ -221,14 +254,22 @@ for r,g in zip(bld,BG):
     if max(abs(c.x),abs(c.y))>half-15 or nmn in SK:continue
     if r['class'] in('roof','shed','allotment_house','garage','carport') and dr>150 or A_<25:continue
     # båtar som ritats som hus i Nyhavn, och Tivolis port som byggs i city.js
-    if not ST and (NY.distance(c)<13 or A_<70 and NY.distance(c)<22 or not nmn and 300<A_<900 and c.distance(shapely.Point(*tox([12.56615,55.67478])))<12):print('hoppar',nmn,round(A_));continue
+    if CPH and (NY.distance(c)<13 or A_<70 and NY.distance(c)<22 or not nmn and 300<A_<900 and c.distance(shapely.Point(*tox([12.56615,55.67478])))<12):print('hoppar',nmn,round(A_));continue
+    if nmn=='Operahuset i Oslo':opera(g);continue
+    if OSL and A_<60 and c.distance(shapely.Point(*tox([10.70739,59.92434])))<15:continue # portstugan, porten byggs i city.js
+    if nmn=='Stortinget':r['has_parts']=False;r['height']=20;r['num_floors']=0
     W,RF,sty=style(c.x,c.y,r);o=OVR.get(nmn)
     if r['facade_color']:W=tonec(r['facade_color'])
     if r['roof_color']:RF=tonec(r['roof_color'])
     if r['class'] in('church','cathedral','chapel'):sty=3
-    if r['class'] in('office','commercial','hotel') and A_>1400 or r['facade_material'] in('glass','metal'):
+    lt,ln=lat0+c.y/ML,lon0+c.x/MO;ny_=CPH or (r['num_floors'] or 0)>=9 or OSL and lt<59.9125 and ln>10.7495 or ST and math.hypot((ln-18.0625)*56800,(lt-59.3322)*111320)<430 # glashus bara där det är modernt
+    if r['class'] in('office','commercial','hotel') and A_>1400 and ny_ or r['facade_material'] in('glass','metal'):
         if not o:sty=4;W=random.choice(['8C949B','A9A9A4','B8B2A6','7F8A92'])
     if o:W,RF,sty=o
+    if ST and (r['height'] or 0)==72:W,RF,sty,o='BFD3D6','4A4D52',4,(1,) # Hötorgsskraporna
+    for la_1,lo_1,W1,h1 in PLATS.get(n,[]):
+        if c.distance(shapely.Point(*tox([lo_1,la_1])))<5 and not o:W,RF,sty,o=W1,'5B3327',5,(W1,);r['num_floors']=0;r['height']=h1
+    if nmn in FT and r['has_parts']:fronts(nmn,g,{'Domus media':17,'Nationaltheatret':20}.get(nmn,14),0)
     if r['has_parts']:
         ps=[i for i in PT.query(g,predicate='intersects') if PG[i].intersection(g).area>.5*PG[i].area]
         if ps:
@@ -240,6 +281,8 @@ for r,g in zip(bld,BG):
                 gg=PG[i];ex=math.sqrt(gg.area);sh=SH.get(p['roof_shape'],0);mh=p['min_height'] or 0
                 rr=p['roof_height'] or {0:0,1:min(4,ex*.3),2:min(5,ex*.3),3:ex*.9,4:ex*.5,5:ex*.9}[sh]
                 if mh<4 and ph>4 and gg.intersects(corr):gg=gg.difference(corr)
+                if nmn=='Munchmuseet' and ph>55:FT[nmn]=tox([10.7520,59.9068]);fronts(nmn,gg,ph,0)
+                if ST and ph==72:add(gg,ph,mh,0,0,'BFD3D6','4A4D52',4);continue # Hötorgsskraporna
                 add(gg,ph,mh,min(rr,ph-mh),sh,tonec(p['facade_color']) if p['facade_color'] and not o else W,tonec(p['roof_color']) if p['roof_color'] and not (o and dark(p['roof_color'])) else RF,sty)
             rest=g.difference(cov.buffer(.3))
             if rest.area<.25*A_:continue
@@ -248,10 +291,10 @@ for r,g in zip(bld,BG):
             A_=g.area
     fx=FIXH.get(nmn);h=r['height'] or 0;f=r['num_floors'] or 0
     if f:h=max(h,f*3.3+2)
-    elif h<4 or (not ST and h<9 and A_>90):
+    elif h<4 or (CPH and h<9 and A_>90):
         dd,ii=ht.query((c.x,c.y),k=7);h2=float(np.median(hv[ii]));h=max(h,h2 if A_>90 and dd[0]<120 else 5 if A_<140 else 8)
     if A_<60:h=min(h,5)
-    ny=not ST and sty==5
+    ny=CPH and sty==5
     if ny:h=max(h if f else 0,(16.5,18.5,15,19.5,17.5)[int(NY.project(shapely.Point(c.x,c.y))/12.2)%5])
     if fx:h=fx[0]
     if dr<9 and g.intersects(corr) and h>3:
@@ -260,13 +303,13 @@ for r,g in zip(bld,BG):
     sh=r['roof_shape'];s=SH[sh] if sh in SH else (0 if sty==4 or A_<60 else 2 if A_<220 and len(polys(g)[0].exterior.coords)==5 and h<14 else 1)
     ex=math.sqrt(A_);rr=r['roof_height'] or {0:0,1:min(4.2,ex*.28),2:min(5,ex*.35),3:min(h*.4,ex*.5),4:ex*.4,5:ex*.5}[s]
     if ny:s=1;rr=4.6
-    if not ST and A_>450 and dr<32 and 2130<line.project(c)<2262: # Søtorvets gavlhus vid Dronning Louises Bro
+    if CPH and A_>450 and dr<32 and 2130<line.project(c)<2262: # Søtorvets gavlhus vid Dronning Louises Bro
         W,RF,sty='E3D6B8','46585A',1;h=24;rr=7;s=1;HN=sorted({p[:2] for p in shapely.simplify(max(polys(g),key=lambda p:p.area),2).exterior.coords},key=lambda p:line.distance(shapely.Point(p)))
         for q in(HN[0],next(p for p in HN if math.dist(p,HN[0])>14)):FR.setdefault('søtorv',[]).append([round(float(q[0]),1),round(float(q[1]),1),round(float(samp(dem,q[0],q[1])[0])-hmin,1),24])
     if fx:rr=fx[1];s=fx[2]
     add(g,h,0,min(rr,h*.6),s,W,RF,sty)
     if ny and c.y>NYy(c.x):nywall(g,h)
-    if nmn in FT:fronts(nmn,g,h,rr)
+    if nmn in FT and not r['has_parts']:fronts(nmn,g,h,rr)
 # avstånd -> detaljnivå
 GE=np.array([r[0] for r in rec]);DR=shapely.distance(GE,line);T=STRtree(GE);HT=np.array([r[1] for r in rec]);MH=np.array([r[2] for r in rec])
 sel=[];ep=[];eo=[]
@@ -307,7 +350,7 @@ for i,lod,c,o,slit in sel:
     base=float(samp(dem,*GE[i].centroid.coords[0])[0])
     base=min(base,float(samp(dem,c[:,0],c[:,1]).min()+.0)) if r[2]<1 else base
     base=max(base,1.0)
-    buf+=struct.pack('<BBBBBBHHHH',nP,lod,sh,r[7],col(r[5]),col(r[6]),round(base*10),round(r[1]*10),round(r[2]*10),round(r[3]*10) if sh else 0)+bits+np.round(c*5).astype('<i2').tobytes()
+    buf+=struct.pack('<BBBBBBHHHH',nP,lod,sh,r[7],col(r[5]),col(r[6]),round(base*10),round(r[1]*10),round((r[2]-1.6 if OSL and r[2]>3 else r[2])*10),round(r[3]*10) if sh else 0)+bits+np.round(c*5).astype('<i2').tobytes()
 if tops:tops['stadshuset'][1]=round(float(samp(dem,tops['stadshuset'][0],tops['stadshuset'][2])[0])-hmin+rec[i_top][1],1)
 print('hus',cnt,'ca trianglar',tri,'bytes',len(buf),'färger',len(pal));assert len(pal)<256
 # ---------- träd ----------
@@ -332,13 +375,17 @@ tp=tp[(np.abs(tp)<half-10).all(1)];dt=kd.query(tp)[0]
 bT=STRtree(BG);bad=np.zeros(len(tp),bool);a,b=bT.query(shapely.points(tp),predicate='dwithin',distance=1.2);bad[a]=True;bad|=shapely.contains_xy(WU,tp[:,0],tp[:,1]);tp=tp[~bad&(dt>8.2)]
 _,uq=np.unique(np.round(tp/3.5).astype(int),axis=0,return_index=True);tp=tp[uq];dt=kd.query(tp)[0]
 if len(tp)>14000:o=np.argsort(dt+rng.uniform(0,250,len(tp)));tp=tp[o[:14000]]
-if not ST: # fri sikt mot det man ska känna igen
+if CPH: # fri sikt mot det man ska känna igen
     vis=np.zeros(len(tp),bool)
     for lo_,la_,rad in((12.58595,55.68052,24),(12.56615,55.67478,27),(12.59757,55.68926,30),(12.56329,55.6742,16),(12.56863,55.6761,16),(12.56912,55.67531,12)):vis|=np.hypot(*(tp-tox([lo_,la_])).T)<rad
     ax=shapely.LineString([line.interpolate(150),line.interpolate(260)]);vis|=shapely.distance(shapely.points(tp),ax)<19
     kn=np.hypot(*(tp-tox([12.58595,55.68052])).T)<75;vis|=kn&(np.arange(len(tp))%3>0)
     vis|=(np.hypot(*(tp-tox([12.5877,55.6806])).T)<45)&(np.arange(len(tp))%4>0)
     tp=tp[~vis]
+for lo_,la_,rad in {'stockholm':((18.0652,59.33257,30),(18.07070,59.3250,45),(18.0625,59.3349,40),(18.0767,59.3329,28),(18.0968,59.3250,22)),'oslo':((10.7509,59.9074,110),(10.7552,59.9058,70),(10.7345,59.9110,55),(10.7349,59.9142,30),(10.7537,59.9068,45),(10.7390,59.9132,42),(10.7292,59.9164,30),(10.7070,59.92505,28),(10.7215,59.9070,60))}.get(n,()):
+    tp=tp[np.hypot(*(tp-tox([lo_,la_])).T)>rad]
+for a_,b_,w_ in {'oslo':(((10.7352,59.91475),(10.7280,59.91700),26),((10.7372,59.91385),(10.7345,59.91438),17),((10.7078,59.92415),(10.6989,59.92767),19))}.get(n,()):
+    tp=tp[shapely.distance(shapely.points(tp),shapely.LineString(tox([a_,b_])))>w_]
 print('träd',len(tp))
 # ---------- gatunamn och sevärdheter ----------
 sn=[];s0=np.r_[0,np.cumsum([math.hypot(*(P[i+1]-P[i])) for i in range(len(P)-1)])]

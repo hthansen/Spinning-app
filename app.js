@@ -15,7 +15,8 @@ const ROUTES=[
  {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på lerig grusväg via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
  {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
- {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården runt, Karlaplan, Kungsgatan, Stadshuset och Gamla stan',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true}
+ {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården, Stureplan, Kungsgatan, Sergels torg, Stadshuset och Stortorget',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
 const SURF={road:{crr:.004,vmax:25,name:'Landsväg'},gravel:{crr:.009,vmax:14,name:'MTB'},trail:{crr:.013,vmax:9,name:'Trail'},city:{crr:.0045,vmax:13,name:'Landsväg'}};
@@ -288,6 +289,7 @@ function migrateHistory(){
   const dr=LS.get('spin-draft',null);if(dr&&dr.date){const L=getLog();L.push(dr);saveLog(L);LS.set('spin-draft',null)}
   // Stadsrutterna och Velamsund fick ny sträckning 22 dec 2026. Tider från den gamla banan går inte att jämföra, så de läggs åt sidan
   if(!LS.get('spin-city2',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-(kobenhavn|stockholm|velamsund)/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city2',1)}
+  if(!LS.get('spin-city3',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-stockholm/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old2-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city3',1)} // ny sträckning i Stockholm
   if(LS.get('spin-hv',0)>=2)return;
   // Före pulsläget (21 dec 2026) gav ingen enhet riktiga data, så de passen är demo
   saveLog(getLog().map(e=>e.src?e:{...e,...(e.date<'2026-12-21T19:00'?{src:'demo'}:{}),...(e.kind==='train'&&!e.goal?{goal:(GOALS.find(g=>g.name===e.note)||{}).id}:{})}));

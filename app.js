@@ -549,7 +549,7 @@ document.addEventListener('click',e=>{
   else if(ds.s){S.src=ds.s;save();renderSetup()}
   else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(()=>{if(enVoice||'speechSynthesis' in window)speakEn("Hello! I'll be in the car behind you. Let's race.")},150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
   else if(ds.rk){S.rkind=ds.rk;save();renderSetup()}
-  else if(ds.ve){S.vev=ds.ve;save();renderSetup()}
+  else if(ds.ve){const y=b.getBoundingClientRect().top;VELO.pick(ds.ve);save();renderSetup();const n=document.querySelector(`[data-ve="${ds.ve}"]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})}
   else if(ds.vl!=null){S.vlen=+ds.vl;save();renderSetup()}
   else if(b.id==='veloCont')VELO.begin(null,true);
   else if(ds.rd!=null){S.rdur=+ds.rd;save();renderSetup()}

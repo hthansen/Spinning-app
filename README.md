@@ -19,3 +19,7 @@ MTB vid Hellasgården (`hellas`): riktiga stigar med namn, ritas som stig men r�
 4×4: målet `x4` kör testet (4×4 min, 85–95 % av maxpuls, 3 min lugnt emellan) eller något av stegen dit, se `X4`. `x4Next` föreslår nästa steg efter puls och RPE. Passet sparas med `lvl`, `blk` (puls och watt per block), `rpe` och `mw` (watt avläst på cykeln).
 
 Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Banloppen ligger i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, förföljelsecup, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, cupen i `spin-cup` och tider i förföljelsen per distans i `spin-tt-velodrom@1000` till `@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.
+
+Etapplopp: `TPROF` bestämmer vilka etapptyper som ingår (blandat, platt, kuperat, berg) och `tourPlan` lägger ut 2 till 21 etapper efter `S.tn`. Vilka rutter en etapptyp kan få styrs av `kindOf`: stadsrutter är platta, MTB och trail är terräng, övrig landsväg är berg. Sätt `kind:'flat'`, `'hill'`, `'mtb'` eller `'mtn'` i `ROUTES` om det inte stämmer. Nya rutter kommer med av sig själva.
+
+Landsvägsrutter utan hus (Cauberg, Annecysjön) byggs med `python tools/vag/build.py <rutt> data` (kräver rasterio, pyarrow, shapely, pillow, numpy och requests).

@@ -245,6 +245,9 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   #ride.race .card{padding:6px 10px}#ride.race .card .big{font-size:36px}#ride.race .card .big small{font-size:15px;margin-left:2px}#ride.race .card .tgt{font-size:12px;margin-top:0;line-height:1.25}
   .stats4 div{padding:4px 8px}.stats4 b{font-size:17px}.stats4 span{font-size:12px}
 }
+#clockD{margin-top:4px;padding:2px 8px;border-radius:8px;font:700 24px/1.05 "Barlow Condensed",sans-serif;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}#clockD small{display:block;font:600 12px/1.2 Barlow,sans-serif}#clockD.led{background:#1c7a4b;color:#fff}#clockD.lag{background:#c81e3a;color:#fff}
+#view.compact #clockD{font-size:20px}#view.compact #clockD small{display:none}#nextStage{flex:1 1 100%!important}
+.vcup{display:grid;grid-template-columns:1fr 1fr;gap:6px}.vcup div{background:#1a2420;border-radius:10px;padding:6px 10px;line-height:1.3}.vcup div.me{outline:1px solid var(--acc)}.vcup b,.vcup span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vcup span{color:var(--mute);text-decoration:line-through}
 #vevs{grid-auto-flow:dense}.vmore{float:right;font:600 13px Barlow,sans-serif;color:var(--acc);padding:3px 0 0 8px}
 .vguide{grid-column:1/-1;background:#1a2420;border-left:4px solid var(--acc);border-radius:12px;padding:14px 16px;max-width:760px}.vguide h3{margin:0 0 4px;font-size:20px}.vguide p{margin:0 0 12px}.vguide p:last-child{margin:0}.vguide ol{margin:0 0 12px;padding-left:22px}.vguide li{margin:4px 0}
 /* banlopp: ställningen i stället för avståndslinjen */
@@ -356,7 +359,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <div class="sub" id="ivSub"></div>
         <div class="bar"><div id="ivBar"></div></div>
       </div>
-      <div class="pill clock"><div class="sub" id="clockL" style="color:var(--mute);font-size:13px"></div><div class="big" id="clock">--:--</div></div>
+      <div class="pill clock"><div class="sub" id="clockL" style="color:var(--mute);font-size:13px"></div><div class="big" id="clock">--:--</div><div id="clockD" class="hide"></div></div>
       <div class="ctrl">
         <button id="bigb" aria-label="Stora siffror">123</button>
         <button id="snd" aria-label="Ljud av eller på">🔊</button>
@@ -389,7 +392,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="city.js?v=20261223"></script>
-<script src="velodrome.js?v=20261223b"></script>
-<script src="app.js?v=20261223d"></script>
+<script src="velodrome.js?v=20261223e"></script>
+<script src="app.js?v=20261223e"></script>
 </body>
 </html>

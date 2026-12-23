@@ -1,4 +1,4 @@
-/* Velodromen: 250 m träbana i 3D och banloppen (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, omnium).
+/* Velodromen: 250 m träbana i 3D och banloppen (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, förföljelsecup, omnium).
    app.js ger sina hjälpfunktioner till VELO.init(ctx) och anropar VELO där banan skiljer sig från vägen:
    build (världen), riders, camera, profile/marker (banan uppifrån), tiles (varvräknare) och start (loppen).
    s = meter längs mätlinjen från mållinjen, u = meter utåt (uppåt i doseringen) från mätlinjen. */
@@ -194,9 +194,10 @@ const EV={
   elim:{n:'Utslagning',laps:[22,22],d:'Vartannat varv åker sista cyklisten över linjen ut. De två sista spurtar om segern.',en:"Elimination race. Every second lap the last rider is out. Whatever you do, don't be last!"},
   points:{n:'Poänglopp',laps:[40,100],d:'Spurt var tionde varv: 5, 3, 2 och 1 poäng, dubbelt i sista. Ett varvs försprång ger 20 poäng, tappat varv kostar 20.',en:"Points race. Sprint every ten laps, and a lap on the field is worth twenty. Choose your sprints wisely."},
   keirin:{n:'Keirin',laps:[6,6],d:'Sex cyklister bakom en motorcykel som ökar farten. Den kör av med tre varv kvar, sedan är det full spurt.',en:"Keirin. Sit behind the motorbike, stay calm. With three laps to go it pulls off, and then it's war."},
-  ip:{n:'Förföljelse',laps:[16,16],d:'Du mot en motståndare, start på var sin sida av banan. 4 km för fullt. Kör ikapp hen eller sätt bästa tiden.',en:"Individual pursuit. Four kilometres, you against the rider on the other side. Start controlled, then hold it."},
+  ip:{n:'Förföljelse',laps:[16,16],d:'Du mot en motståndare, start på var sin sida av banan. 1, 2, 3 eller 4 km för fullt. Kör ikapp hen eller sätt bästa tiden.',en:"Individual pursuit. You against the rider on the other side. Start controlled, then hold it."},
+  cup:{n:'Förföljelsecup',laps:[16,16],legs:['ip','ip','ip'],d:'Åtta cyklister, en mot en. Vinnaren går vidare från kvartsfinal till semifinal och final. Sparas mellan heaten.'},
   omni:{n:'Omnium',legs:['scratch','tempo','elim','points'],d:'Fyra lopp samma dag: scratch, temporace, utslagning och poänglopp. Flest poäng totalt vinner. Sparas mellan loppen.'}};
-// Guiden som fälls ut när man trycker på ett lopp. go = regler, how = så kör du, {h}/{f}/{s} = watt på hjul, vid FTP och i spurt
+// Guiden som fälls ut när man trycker på ett lopp. go = regler, how = så kör du, {h}/{p}/{s} = watt på hjul, i förföljelse och i spurt
 const GUIDE={
   scratch:{go:'Alla startar tillsammans och kör ett bestämt antal varv. Bara ordningen i mål räknas. Kör du ifrån och kommer ikapp klungan bakifrån leder du med ett varv.',
     how:['Ligg på hjul som trea till femma. Där räcker ungefär {h} W.','Hamnar du först, släpp lite på trycket så kör någon annan fram.','Flytta fram med tre varv kvar och spurta när ungefär ett halvt varv återstår.'],miss:'Att dra klungan i flera varv och vara tom när spurten börjar.'},
@@ -208,42 +209,60 @@ const GUIDE={
     how:['Klockan ringer när det är dags. Ta då ett bra hjul nära täten.','Spurta de sista 150 till 200 metrarna, med minst {s} W om du kan.','Vila på hjul direkt efteråt, runt {h} W. Hoppa över en spurt om du är trött.','Spara till sista spurten, den är värd mest.'],miss:'Att ta allt i första spurten. Loppet vinns av den som orkar hela vägen.'},
   keirin:{go:'Sex cyklister ligger på rad bakom en motorcykel som ökar farten i tre varv. Startplatsen lottas. När motorcykeln kör av är det tre varv kvar och fritt fram.',
     how:['Sitt lugnt på hjul bakom motorcykeln, det går inte att köra om där.','Ligger du långt bak, börja flytta fram när det är två varv kvar.','Ligger du långt fram, vänta till sista varvet och ge sedan allt, {s} W eller mer.'],miss:'Att spurta så fort motorcykeln kör av. Tre varv är för långt för full spurt.'},
-  ip:{go:'Du och en motståndare startar på var sin sida av banan och kör 4 km, 16 varv. Bäst tid vinner. Kör någon ikapp den andra är loppet slut.',
-    how:['Starta kontrollerat. Första varvet känns alltid lätt.','Håll jämnt tryck runt din FTP, ungefär {f} W. Det finns inget hjul att vila på.','Jämför varvtiderna och försök hålla dem lika. Öka de sista två varven.'],miss:'Att starta för hårt och tappa farten efter halva loppet.'},
+  ip:{go:'Du och en motståndare startar på var sin sida av banan och kör {km} km, {varv} varv. Bäst tid vinner. Kör någon ikapp den andra är loppet slut.',
+    how:['Starta kontrollerat. Första varvet känns alltid lätt.','Håll jämnt tryck, ungefär {p} W på den här distansen. Det finns inget hjul att vila på.','Titta vid stoppuret: grönt med minus betyder att du leder, rött med plus att du ligger efter.','Försök hålla varvtiderna lika. Öka de sista två varven.'],miss:'Att starta för hårt och tappa farten efter halva loppet.'},
+  cup:{go:'Åtta cyklister lottas i par och kör förföljelse över {km} km. Vinnaren går vidare, förloraren åker ut. Förlorar du semifinalen kör du om brons.',
+    how:['Kör varje heat som en vanlig förföljelse, ungefär {p} W med jämnt tryck.','Titta vid stoppuret: grönt med minus betyder att du leder, rött med plus att du ligger efter.','Leder du klart i slutet kan du släppa lite och spara ben till nästa heat.','Välj 1 eller 2 km om du vill köra hela turneringen i ett svep. Annars kan du dela upp den, den sparas.'],miss:'Att tömma sig helt i kvartsfinalen fast du leder stort.'},
   omni:{go:'Scratch, temporace, utslagning och poänglopp i följd. Seger i något av de tre första ger 40 poäng, tvåan får 38, trean 36 och så vidare. I poängloppet läggs spurtpoängen till, och flest poäng totalt vinner.',
     how:['Jämna placeringar slår en seger och ett dåligt lopp.','Lägg krutet på utslagningen, där är det lätt att åka ut tidigt.','Räkna inför poängloppet: är du nära täten räcker det med några bra spurter.','Du kan vila mellan loppen, ställningen sparas.'],miss:'Att tömma sig helt i scratchen när tre lopp återstår.'}};
 let gOpen=true;
-function guide(id){const g=GUIDE[id],S=X.S,W=k=>Math.round(S.pftp*k/5)*5,f=t=>t.replace('{h}',W(.73)).replace('{f}',W(1)).replace('{s}',W(1.5));
-  return`<div class="vguide" id="vguide"><h3>Reglerna</h3><p>${g.go}</p><h3>Så kör du</h3><ol>${g.how.map(t=>`<li>${f(t)}</li>`).join('')}</ol><p><b>Vanligaste misstaget:</b> ${g.miss}</p>${S.src==='hr'&&id!=='ip'?'<p><b>Med bara puls:</b> börja dina spurter lite tidigare, för pulsen ligger några sekunder efter benen.</p>':''}</div>`}
+function guide(id){const g=GUIDE[id],S=X.S,W=k=>Math.round(S.pftp*k/5)*5,f=t=>t.replace('{h}',W(.73)).replace('{p}',W(ipF(ipKm()))).replace('{km}',ipKm()).replace('{varv}',ipKm()*4).replace('{s}',W(1.5));
+  return`<div class="vguide" id="vguide"><h3>Reglerna</h3><p>${f(g.go)}</p><h3>Så kör du</h3><ol>${g.how.map(t=>`<li>${f(t)}</li>`).join('')}</ol><p><b>Vanligaste misstaget:</b> ${g.miss}</p>${S.src==='hr'&&id!=='ip'&&id!=='cup'?'<p><b>Med bara puls:</b> börja dina spurter lite tidigare, för pulsen ligger några sekunder efter benen.</p>':''}</div>`}
 const LENS=[['Kort','Halva distansen eller mindre'],['Full längd','Som på VM och OS']];
-const lapsOf=id=>EV[id].laps[X.S.vlen?1:0];
-const minOf=id=>{const v=X.steadySpeed(X.S.pftp*(id==='ip'?1:.98),0,X.S.pkg,CDA);return lapsOf(id)*LAP/Math.max(4,v)/60};
+// Förföljelsens distans i km, och hur många gånger FTP man orkar hålla på den
+const ipKm=()=>[1,2,3,4].includes(X.S.vip)?X.S.vip:4,ipF=km=>({1:1.3,2:1.14,3:1.06})[km]||1,ttId=km=>'velodrom@'+km*1000;
+const lapsOf=id=>id==='ip'||id==='cup'?ipKm()*4:EV[id].laps[X.S.vlen?1:0];
+const minOf=id=>{const v=X.steadySpeed(X.S.pftp*(id==='ip'||id==='cup'?ipF(ipKm()):.98),0,X.S.pkg,CDA);return lapsOf(id)*LAP/Math.max(4,v)/60};
 const evId=()=>EV[X.S.vev]?X.S.vev:'scratch';
-const need=id=>id==='keirin'?5:id==='ip'?1:11;
+const need=id=>id==='keirin'?5:id==='ip'?1:id==='cup'?7:11;
 const CDA=.27; // lägre luftmotstånd än på landsväg: tempoställning och ingen vind
 let OM=null;
 const savedOmni=()=>{const o=X.LS.get('spin-omnium',null);return o&&Array.isArray(o.field)&&o.field.length===11&&o.leg>0&&o.leg<4&&o.pts?o:null};
 
+/* --- förföljelsecupen: slots är paren i ordning, r = omgång. I sista omgången är första paret final och andra brons --- */
+let CUP=null;
+const savedCup=()=>{const c=X.LS.get('spin-cup',null);return c&&Array.isArray(c.field)&&c.field.length===7&&c.r>0&&c.r<3&&Array.isArray(c.slots)&&c.slots.includes('Du')&&Array.isArray(c.log)?c:null};
+const cupRound=c=>c.r===0?'Kvartsfinal':c.r===1?'Semifinal':c.slots.indexOf('Du')<2?'Final':'Bronsheat';
+const cupOpp=c=>{const i=c.slots.indexOf('Du');return c.field.find(f=>f.name===c.slots[i^1])};
+function newCup(field){const q=X.shuffle(field.map((_,i)=>.91+i*.02));return{km:ipKm(),r:0,field:field.map((f,i)=>({...f,q:q[i]+rnd()*.01})),slots:X.shuffle(['Du',...field.map(f=>f.name)]),log:[]}}
+// Avgör omgången: ditt heat är kört, de andra lottas efter styrka
+function cupAdvance(c,won){const w=[],l=[],Q=n=>c.field.find(f=>f.name===n).q+X.gauss()*.012;
+  for(let i=0;i<c.slots.length;i+=2){const a=c.slots[i],b=c.slots[i+1],aw=a==='Du'?won:b==='Du'?!won:Q(a)>Q(b);w.push(aw?a:b);l.push(aw?b:a)}
+  c.log.push(w.map((x,i)=>[x,l[i]]));c.slots=c.r===0?w:c.r===1?[...w,...l]:[];c.r++}
+const cupHTML=c=>c.log.map((R,r)=>`<h3 style="margin:14px 0 4px;font-size:20px">${['Kvartsfinaler','Semifinaler','Final och brons'][r]}</h3><div class="vcup">${R.map(([w,l])=>`<div class="${w==='Du'||l==='Du'?'me':''}"><b>${esc(w)}</b><span>${esc(l)}</span></div>`).join('')}</div>`).join('');
+
 /* --- startsidan --- */
-function setup(){const $=X.$,S=X.S,id=evId(),so=id==='omni'?savedOmni():null;
+function setup(){const $=X.$,S=X.S,id=evId(),so=id==='omni'?savedOmni():id==='cup'?savedCup():null,pur=id==='ip'||id==='cup',lg=so?id==='cup'?so.r:so.leg:0;
   $('vevs').innerHTML=Object.entries(EV).map(([k,e])=>`<button class="goal" data-ve="${k}" aria-pressed="${k===id}" aria-expanded="${k===id&&gOpen}"><b>${e.n}<em class="vmore">${k===id&&gOpen?'Dölj':'Så kör du'}</em></b><span>${e.d}</span></button>${k===id&&gOpen?guide(k):''}`).join('');
   const one=id!=='omni'&&EV[id].laps[0]===EV[id].laps[1];
-  $('vlens').innerHTML=one?'':LENS.map(([n],i)=>`<button class="chip" data-vl="${i}" aria-pressed="${(S.vlen?1:0)===i}">${n}</button>`).join('');
-  const legs=EV[id].legs||[id],ln=so?so.len:S.vlen;const keep=S.vlen;S.vlen=ln;
-  $('stages').innerHTML=legs.map((k,i)=>`<div${so&&i<so.leg?' style="opacity:.5"':''}><div style="height:110px;background:url(data/velodrom-thumb.jpg) center/cover;position:relative"><span class="surf track">Bana</span></div><p><b>${legs.length>1?i+1+'. ':''}${EV[k].n}</b>${lapsOf(k)} varv · ${X.nf(lapsOf(k)*LAP/1000)} km · ca ${Math.max(1,Math.round(minOf(k)))} min${so&&i<so.leg?' · klar':''}</p></div>`).join('');S.vlen=keep;
-  $('vnote').textContent=id==='omni'?`Totalt ca ${Math.round(legs.reduce((a,k)=>a+minOf(k),0))} min cykling. Plats 1 ger 40 poäng, sedan 38, 36 och så vidare i de tre första loppen. I poängloppet läggs poängen ihop.`:id==='keirin'?'Motorcykelns fart anpassas efter din FTP, högst 50 km/h.':id==='elim'?'Åker du ut är loppet slut för dig, så hur länge det varar beror på hur länge du klarar dig.':id==='ip'?'Din bästa tid sparas under Personbästa.':'';
-  $('contBox').innerHTML=so?`<button class="go" id="veloCont" style="width:100%;max-width:420px;margin-bottom:10px">Fortsätt omnium: ${EV[legs[so.leg]].n}</button>`:'';
-  $('raceGo').textContent=so?'Starta om från första loppet':`Starta ${EV[id].n.toLowerCase()}`;
+  $('vlens').innerHTML=pur?[1,2,3,4].map(k=>{const b=X.ttLoad(ttId(k)).best;return`<button class="chip" data-vk="${k}" aria-pressed="${ipKm()===k}">${k} km${b?' · PB '+X.fmt(b.time):''}</button>`}).join(''):one?'':LENS.map(([n],i)=>`<button class="chip" data-vl="${i}" aria-pressed="${(S.vlen?1:0)===i}">${n}</button>`).join('');
+  const legs=EV[id].legs||[id],ln=so&&id==='omni'?so.len:S.vlen,kk=S.vip;if(so&&id==='cup')S.vip=so.km;const keep=S.vlen;S.vlen=ln;
+  $('stages').innerHTML=legs.map((k,i)=>`<div${so&&i<lg?' style="opacity:.5"':''}><div style="height:110px;background:url(data/velodrom-thumb.jpg) center/cover;position:relative"><span class="surf track">Bana</span></div><p><b>${id==='cup'?['Kvartsfinal','Semifinal','Final eller brons'][i]:(legs.length>1?i+1+'. ':'')+EV[k].n}</b>${lapsOf(k)} varv · ${X.nf(lapsOf(k)*LAP/1000)} km · ca ${Math.max(1,Math.round(minOf(k)))} min${so&&i<lg?' · klar':''}</p></div>`).join('');S.vlen=keep;S.vip=kk;
+  $('vnote').textContent=id==='omni'?`Totalt ca ${Math.round(legs.reduce((a,k)=>a+minOf(k),0))} min cykling. Plats 1 ger 40 poäng, sedan 38, 36 och så vidare i de tre första loppen. I poängloppet läggs poängen ihop.`:id==='keirin'?'Motorcykelns fart anpassas efter din FTP, högst 50 km/h.':id==='elim'?'Åker du ut är loppet slut för dig, så hur länge det varar beror på hur länge du klarar dig.':pur?'Bästa tiden sparas för varje distans.':'';
+  $('contBox').innerHTML=so?`<button class="go" id="veloCont" style="width:100%;max-width:420px;margin-bottom:10px">Fortsätt ${id==='cup'?`cupen: ${cupRound(so).toLowerCase()}, ${so.km} km`:'omnium: '+EV[legs[so.leg]].n}</button>`:'';
+  $('raceGo').textContent=so?id==='cup'?'Starta en ny cup':'Starta om från första loppet':`Starta ${EV[id].n.toLowerCase()}`;
   return so}
 const fieldFor=all=>all.slice(0,need(evId()));
 
-function begin(field,resume){const id=evId();
+function begin(field,resume){const id=evId();CUP=null;
+  if(id==='cup'){OM=null;CUP=resume&&savedCup()||null;if(CUP){X.S.vip=CUP.km;X.save()}else{CUP=newCup(fieldFor(field));X.LS.set('spin-cup',null)}return run('ip',[cupOpp(CUP)])}
   if(id==='omni'){const so=resume&&savedOmni();if(so){X.S.vlen=so.len;X.save();OM=so}else{OM={field,leg:0,len:X.S.vlen?1:0,pts:{Du:0}};field.forEach(r=>OM.pts[r.name]=0);X.LS.set('spin-omnium',null)}run(EV.omni.legs[OM.leg])}
   else{OM=null;run(id,fieldFor(field))}}
 
 async function run(id,field){
-  const {$,S}=X,ev=EV[id],laps=lapsOf(id),total=laps*LAP,d=course(laps),last=OM&&OM.leg===3;field=field||OM.field;
-  X.TOUR={rt:{name:(OM?'Omnium: ':'')+ev.n,stages:['velodrom'],fmt:['bana']},stage:0,field:[],gc:{},velo:true};
+  const {$,S}=X,ev=EV[id],km=ipKm(),laps=lapsOf(id),total=laps*LAP,d=course(laps),last=OM&&OM.leg===3;field=field||OM.field;
+  const evn=CUP?`Förföljelsecup, ${cupRound(CUP).toLowerCase()}`:id==='ip'?`Förföljelse ${km} km`:(OM?'Omnium: ':'')+ev.n;
+  X.TOUR={rt:{name:evn,stages:['velodrom'],fmt:['bana']},stage:0,field:[],gc:{},velo:true};
   await X.enterRide('velodrom','race',d,false);
   const scene=X.scene,hrCap=x=>X.hrMode()?1+(x-1)*.6:x,pay=id==='points'||id==='tempo',ip=id==='ip',kei=id==='keirin';
   const me={name:'Du',me:true,dist:0,v:0,m:S.pkg,ftp:S.pftp,wp:20000,wbal:20000,sv:0,u:.35,team:['#ff6a2b','#222222'],lg:0,pts:0,L:-1,type:'all'};
@@ -251,12 +270,12 @@ async function run(id,field){
   const ai=field.map((f,i)=>{const T=X.TY(f),r={...f,dist:0,v:0,wbal:f.wp,lg:0,pts:0,L:-1,sv:0,u:.35,ub:.25+rnd()*.35,form:1+clamp(X.gauss()*.025,-.055,.055),mood:.5+rnd(),cda:CDA*Math.pow(f.kg/Math.max(45,S.pkg-8),.75),ph:rnd()*6,state:'pace',until:0,swing:0,pullT:0,pullMax:14+rnd()*16,cad:92,sprF:.9+rnd()*.18,attacks:0,launch:.7+rnd()*1.7,kick:0};
     r.v3d=X.makeRider(r.team[0],new T3.Color(r.team[1]).getHex(),X.sur(r));scene.add(r.v3d.g);return r});
   if(last){me.pts=OM.pts.Du;ai.forEach(r=>r.pts=OM.pts[r.name]||0)}
-  const R=X.R={kind:'race',velo:true,ev:{id,n:(OM?'Omnium: ':'')+ev.n},id:'velodrom',d,me,ai,all:[me,...ai],laps0:laps,speed:1,t:0,hr:S.prest+45,cad:0,effort:0,gear:6,paused:false,events:[],P:0,p3:[],start:Date.now(),rec:[],marks:[],turns:[],alive:ai.length+1};
+  const R=X.R={kind:'race',velo:true,ev:{id,n:evn,t:CUP?`${cupRound(CUP)} · ${km} km`:evn},id:'velodrom',d,me,ai,all:[me,...ai],laps0:laps,speed:1,t:0,hr:S.prest+45,cad:0,effort:0,gear:6,paused:false,events:[],P:0,p3:[],start:Date.now(),rec:[],marks:[],turns:[],alive:ai.length+1};
   const e=R.e=r=>r.dist-LAP*r.lg;
 
   /* --- startuppställning --- */
   let derny=null;const vE=Math.min(13.9,X.steadySpeed(S.pftp*1.3,0,S.pkg,CDA));
-  if(ip){ai[0].o0=HALF;ai[0].ipP=X.powerFor(X.steadySpeed(S.pftp*X.diffF()*(.98+rnd()*.09),0,S.pkg,CDA),0,ai[0].m,ai[0].cda);ai[0].L=0;me.L=0;ai[0].ub=.1}
+  if(ip){ai[0].o0=HALF;ai[0].ipP=X.powerFor(X.steadySpeed(S.pftp*hrCap(ipF(km))*X.diffF()*(ai[0].q||.93+rnd()*.1)*{1:.965,2:.985,3:1,4:1.015}[km],0,S.pkg,CDA),0,ai[0].m,ai[0].cda);ai[0].L=0;me.L=0;ai[0].ub=.1}
   else if(kei){derny={name:'Derny',derny:true,dist:-2,v:vE*.6,u:.3,lg:0,team:['#111','#111'],L:0};derny.v3d=buildDerny();scene.add(derny.v3d.g);R.all.push(derny);
     const seq=X.shuffle(R.all.filter(r=>!r.derny));seq.forEach((r,i)=>{r.dist=-5-i*2.2;r.v=vE*.6});R.slot=seq.indexOf(me)+1}
   else{const v0=Math.min(8,X.steadySpeed(S.pftp*.6,0,S.pkg,CDA)),seq=X.shuffle(R.all);seq.splice(seq.indexOf(me),1);seq.splice(3+Math.floor(rnd()*3),0,me);seq.forEach((r,i)=>{r.dist=-2-Math.floor(i/2)*2.6;r.u=i%2?1.25:.35;r.v=v0})}
@@ -294,7 +313,7 @@ async function run(id,field){
 
   function stepAI(r,dt,C){
     const ftp=r.ftp*r.form*X.TY(r).flat,T=X.TY(r),x=e(r),toEnd=total-x;let P,pass=false;
-    if(ip){P=r.ipP*(1+.03*Math.sin(R.t/37+r.ph))*(R.t<9?1.5:1)*(toEnd<400?1.1:1)}
+    if(ip){P=r.ipP*(1+.03*Math.sin(R.t/37+r.ph))*(R.t<9?1+.5/ipF(km)**3:1)*(toEnd<400?1.1:1)}
     else{
       const {w,g}=front(r,o=>r.passed===o&&r.passT>R.t),sv=shelter(r);r.sv+=(sv-r.sv)*Math.min(1,dt*3);
       const inMain=C.main&&C.main.r.includes(r),hd=!w||g>(r.wbal>r.wp*.3?35:14);
@@ -323,7 +342,7 @@ async function run(id,field){
         r.state='attack';r.attacks++;r.brk=1;r.brkT=R.t;r.grit=.98+rnd()*.07;r.atkP=1.4+rnd()*.3;r.until=R.t+18+rnd()*18;dir.lastAtk=R.t;if(rnd()<.55)dir.hunt=R.t+20+rnd()*40;say(`${X.sur(r)} försöker varva klungan!`)}
       if(r.brk&&inMain&&r.state!=='attack'&&R.t>r.until+4)r.brk=0;
     }
-    if(r.wbal<=0&&r.state!=='cracked'){r.state='cracked';r.brk=0;r.want=0;P=ftp*.76}
+    if(!ip&&r.wbal<=0&&r.state!=='cracked'){r.state='cracked';r.brk=0;r.want=0;P=ftp*.76}
     r.P=r.P==null?P:r.P+(P-r.P)*Math.min(1,dt*(ip?1.5:3.5));
     if(r.P>ftp)r.wbal-=(r.P-ftp)*dt;else r.wbal=Math.min(r.wp,r.wbal+(ftp-r.P)*dt*.6);
     move(r,r.P,dt,r.sv);r.cad=86+r.P/r.ftp*14;lane(r,dt,pass);if(!ip)bump(r,dt)}
@@ -349,7 +368,7 @@ async function run(id,field){
   ai.forEach(r=>r.finD=r.type==='sprint'?130+rnd()*60:r.type==='attack'||r.type==='roul'?220+rnd()*160:160+rnd()*100);
 
   R.step=dt=>{R.t+=dt;
-    if(!me.done){const inp=X.playerInputs(dt,S.pftp*(ip?1.02:kei?.9:.86),S.pmax*(ip?.92:.87),94);R.P=Math.max(0,inp.P);R.psrc=inp.src;me.cad=R.cad;R.Psum=(R.Psum||0)+R.P*dt;R.Pn=(R.Pn||0)+dt;X.recTick(dt,Math.max(0,me.dist));R.p3.push(R.P);if(R.p3.length>30)R.p3.shift()}
+    if(!me.done){const inp=X.playerInputs(dt,S.pftp*(ip?1.02*hrCap(ipF(km)):kei?.9:.86),S.pmax*(ip?.92:.87),94);R.P=Math.max(0,inp.P);R.psrc=inp.src;me.cad=R.cad;R.Psum=(R.Psum||0)+R.P*dt;R.Pn=(R.Pn||0)+dt;X.recTick(dt,Math.max(0,me.dist));R.p3.push(R.P);if(R.p3.length>30)R.p3.shift()}
     if(derny&&derny.offT==null){const x=derny.dist/LAP,k=laps-3;derny.v+=(vE*(.6+.4*clamp(x/(k-.4),0,1))-derny.v)*Math.min(1,dt);derny.dist+=derny.v*dt;if(derny.dist>k*LAP){derny.offT=R.t;say('Motorcykeln kör av. Tre varv kvar!',1);bell(1);if(!quiet())X.ds('off',"The bike is off! Three laps. Find a wheel and be ready to go!",0,3)}}
     else if(derny&&!derny.done){derny.u-=1.6*dt;derny.v=Math.max(4,derny.v-1.2*dt);derny.dist+=derny.v*dt;if(R.t-derny.offT>3.2){derny.done=true;derny.outT=-9}}
     for(const r of R.all)if(r.done&&!r.out&&!r.derny&&!r.me){r.v=Math.max(6,r.v-.8*dt);r.dist+=r.v*dt;r.u=Math.min(4,r.u+.7*dt)} // rullar ut efter mål
@@ -382,14 +401,15 @@ async function run(id,field){
   R.hud=now=>{if(now-hudT<200)return;hudT=now;const ST=standing(),pos=ST.indexOf(me)+1,x=e(me),left=Math.max(0,laps-Math.max(0,Math.floor(x/LAP))),act=R.all.filter(r=>!r.done&&!r.derny).sort((a,b)=>e(b)-e(a)),rk=act.indexOf(me)+1;
     const val=r=>r.out?`ut, ${r.place}:a`:pay?`${ptx(r.pts)} p`:r.lg?`${r.lg>0?'+':'−'}${Math.abs(r.lg)} varv`:'';
     X.commonHud();
-    $('ivName').textContent=R.ev.n;$('ivBar').style.width=clamp(x/total*100,0,100)+'%';$('clockL').textContent='Tid';$('clock').textContent=X.fmt(R.t);
+    $('ivName').textContent=R.ev.t;$('ivBar').style.width=clamp(x/total*100,0,100)+'%';$('clockL').textContent='Tid';$('clock').textContent=X.fmt(R.t);
     const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pw').style.color=p3>S.pftp*1.05?'#ff3d5a':p3>S.pftp*.9?'#ffb020':'';$('pwk').textContent=`${X.nf(p3/(S.pkg-8),1)} W/kg`;$('pSrc').textContent=R.psrc||'';
     $('sDist').textContent=X.nf(Math.max(0,total-x)/1000,1)+' km';
-    const mk=nextMark(Math.max(0,x/LAP)),toM=mk*LAP-x,inV=toM/LAP,wh=me.wheel,g=me.gap;let tip='Håll dig på hjul och nära täten',hot=false,sub='',big='',bigL='';
+    const mk=nextMark(Math.max(0,x/LAP)),toM=mk*LAP-x,inV=toM/LAP,wh=me.wheel,g=me.gap;let tip='Håll dig på hjul och nära täten',lagC='',hot=false,sub='',big='',bigL='';
     const near=toM<LAP*.5;
-    if(ip){const o=ai[0],k=Math.min(me.tmN||0,o.tmN||0)-1;let df=null;if(k>=1&&!o.done)df=me.tm[k]-o.tm[k];sub=df==null?`Mot ${X.sur(o)}`:`${df<=0?'Före':'Efter'} ${X.sur(o)} med ${X.nf(Math.abs(df))} s`;big=df==null?`${left}`:(df<=0?'−':'+')+X.nf(Math.abs(df));bigL=df==null?'Varv kvar':'Mot '+X.sur(o);
-      const pw=p3/S.pftp;tip=R.t<20&&pw>1.25?'Lugnare start, det är 4 km':left<=2?'Allt du har kvar!':df!=null&&df>0?'Öka lite, du ligger efter':'Jämnt tryck hela vägen';hot=left<=2;
-      if(df!=null&&R.t>40&&!quiet())X.ds('ip'+Math.floor(x/1000),df<=0?`You're ${X.nf(Math.abs(df)).replace(',','.')} seconds up. Hold it{H}!`:`${X.nf(df).replace(',','.')} seconds down. Lift it a little!`,40,2);mapInfo=[sub,R.pb?`Personbästa ${X.fmt(R.pb)}`:'Första tiden blir ditt personbästa']}
+    if(ip){const o=ai[0],k=Math.min(me.tmN||0,o.tmN||0)-1;let df=null;if(k>=1)df=me.tm[k]-o.tm[k];sub=df==null?`Mot ${X.sur(o)}`:`${df<=0?'Före':'Efter'} ${X.sur(o)} med ${X.nf(Math.abs(df))} s`;big=df==null?`${left}`:(df<=0?'−':'+')+X.nf(Math.abs(df));bigL=df==null?'Varv kvar':'Mot '+X.sur(o);
+      const D=$('clockD');D.className=df==null?'hide':df<=0?'led':'lag';if(df!=null)D.innerHTML=`${df<=0?'−':'+'}${X.nf(Math.abs(df))} s<small>${df<=0?'du leder':'du ligger efter'}</small>`;lagC=df==null?'':df<=0?'#3ed48a':'#ff5a74';
+      const pw=p3/S.pftp;tip=R.t<20&&pw>ipF(km)*1.25?`Lugnare start, det är ${km} km`:left<=2?'Allt du har kvar!':df!=null&&df>0?'Öka lite, du ligger efter':'Jämnt tryck hela vägen';hot=left<=2;
+      if(df!=null&&R.t>40&&!quiet())X.ds('ip'+Math.floor(x/1000),df<=0?`You're ${X.nf(Math.abs(df)).replace(',','.')} seconds up. Hold it{H}!`:`${X.nf(df).replace(',','.')} seconds down. Lift it a little!`,40,2);mapInfo=[sub,R.pb?`Personbästa ${km} km: ${X.fmt(R.pb)}`:`Första tiden på ${km} km blir ditt personbästa`]}
     else if(id==='elim'){const n=act.length,b=n-rk;sub=`Plats ${rk} av ${n} kvar`;big=`${rk}/${n}`;bigL='Din plats';hot=b<2&&inV<1.1;tip=n===2?'Bara ni två kvar. Vinn spurten!':b===0?(inV<1.1?'Du ligger SIST, kör om någon!':'Du ligger sist. Börja flytta dig framåt'):b===1&&inV<1.1?'Bara en bakom dig, ta en plats till':near?'Håll din plats över linjen':'Bra läge, spara kraft på hjul';
       if(hot&&b===0&&!quiet())X.ds('last',["You're last! Move up now, now!","Danger{H}! Last wheel. Go around the outside!"],18,3);
       mapInfo=[`Utslagning om ${Math.max(0,Math.round(toM))} m`,n>1?`Sist nu: ${act[n-1].me?'du':X.sur(act[n-1])}`:'']}
@@ -406,13 +426,13 @@ async function run(id,field){
     const sh=new Set(pos>3?[0,pos-2,pos-1]:[0,1,2].filter(i=>i<ST.length));if(ST[pos])sh.add(pos);const L=[...sh].sort((a,b)=>a-b);
     $('gapline').innerHTML=`<div class="vst">${L.map((i,k)=>`${k&&i-L[k-1]>1?'<u>…</u>':''}<div class="${ST[i].me?'me':''}${ST[i].out?' out':''}"><i style="background:${ST[i].team[0]}"></i><b>${i+1}</b><span>${esc(ST[i].me?'Du':X.sur(ST[i]))}</span><em>${val(ST[i])}</em></div>`).join('')}</div>`;
     const sv=Math.round(me.sv*100),D=$('draft'),on=sv>=8&&g<4.5;if(!ip){D.className='draft '+(on?'on':sv>=3?'slip':'off');D.innerHTML=`<span>${on&&wh?`Bakom ${wh.derny?'motorcykeln':esc(X.sur(wh))}`:sv>=3?'Håll hjulet!':wh?`Ingen lä · ${Math.round(g)} m fram`:'Du ligger först i vinden'}</span><b>${sv>=3?`−${sv} %`:'0 %'}</b><div class="db"><div style="width:${Math.min(100,me.sv/.3*100)}%"></div></div>`}
-    X.marker();X.bigHud(big,bigL);
+    X.marker();X.bigHud(big,bigL,lagC);
     draw(ev.n,String(left),ST.slice(0,5).map((r,i)=>[String(i+1),r.me?(S.name||'Du'):X.sur(r),val(r),r.me]));
     X.crowd(R.hot?.34:.12);
     if(!ip&&R.t>50&&!quiet()){if(me.hold)X.ds('wheel',["Perfect. Sit on that wheel. Save everything.","Smooth and relaxed. Let them do the work."],70,1);else if(rk===1)X.ds('front',"You're on the front. Ease off a touch and let somebody else pull.",60,1)}
   };
   const C0=()=>derny&&derny.offT==null;
-  const ttk='velodrom@'+total;if(ip){const b=X.ttLoad(ttk).best;R.pb=b&&b.time}
+  const ttk=ttId(total/1000);if(ip){const b=X.ttLoad(ttk).best;R.pb=b&&b.time}
   R.onDone=()=>summary(id,ttk);
   $('tl').classList.add('hide');R.video=null;['vid','mini','cam','boardO'].forEach(k=>$(k).classList.add('hide'));X.resetCtrls('race');
   $('ride').classList.add('race');$('gapline').classList.remove('hide');$('draft').classList.toggle('hide',ip);
@@ -422,15 +442,19 @@ async function run(id,field){
 /* --- resultat --- */
 function summary(id,ttk){
   const R=X.R,{$,S}=X,me=R.me,ev=EV[id],total=R.d.total;
-  if(R.aborted&&!me.done){X.stash(R.ev.n);const E=X.logSession(true),om=OM;$('sumbox').innerHTML=`<h2>Loppet avbrutet</h2>${E?'<p class="note">Det du hann cykla är sparat under Min utveckling.</p>':''}${om&&om.leg?'<p class="note">Omniet ligger kvar, så du kan köra om det här loppet via Tävla.</p>':''}<div class="btns">${E?X.fitBtn():''}<button id="again" class="pri">Till start</button></div>`;X.endRide();return}
+  if(R.aborted&&!me.done){X.stash(R.ev.n);const E=X.logSession(true),om=OM,cu=CUP;$('sumbox').innerHTML=`<h2>Loppet avbrutet</h2>${E?'<p class="note">Det du hann cykla är sparat under Min utveckling.</p>':''}${om&&om.leg?'<p class="note">Omniet ligger kvar, så du kan köra om det här loppet via Tävla.</p>':''}${cu&&cu.r?'<p class="note">Cupen ligger kvar, så du kan köra om heatet via Tävla.</p>':''}<div class="btns">${E?X.fitBtn():''}<button id="again" class="pri">Till start</button></div>`;X.endRide();return}
   const SM=X.stash(R.ev.n),E=X.logSession();const avgP=Math.round((R.Psum||0)/Math.max(1,R.Pn||0));
   let n=0;while(R.all.some(r=>!r.done&&!r.derny)&&n++<9000&&!R.caught)R.step(.1);
   const ST=R.standing(),pos=ST.indexOf(me)+1;let head=pos===1?'Seger!':pos<=3?'Pallplats!':'Plats '+pos,extra='',won=pos===1;
   const val=r=>id==='elim'?(r.place===1?'Vinnare':'Utslagen'):id==='points'||id==='tempo'?`${ptx(r.pts)} p`:r.lg?`${r.lg>0?'+':'−'}${Math.abs(r.lg)} varv`:r.done?(r===ST[0]?X.fmt(r.time):'+'+X.nf(Math.max(0,r.time-ST[0].time))+' s'):'–';
   if(id==='ip'){const o=R.ai[0];won=R.caught?R.caught===me:me.time<=o.time;head=won?(R.caught?'Du körde ikapp!':'Seger!'):R.caught?'Upphunnen':'Så nära!';
     if(!me.gaveUp){const test=S.src==='demo'||!!R.fast,T=X.ttLoad(ttk,test),prev=T.best,rec={time:me.time,date:new Date().toLocaleDateString('sv-SE'),avgP,avgHr:SM.avgHr,src:S.src};T.hist.push(rec);if(T.hist.length>30)T.hist.shift();const pb=!prev||me.time<prev.time;if(pb)T.best=rec;X.ttSave(ttk,T,test);
-      extra=`<p class="hsum">${prev?pb?`Nytt personbästa på 4 km, ${X.nf(prev.time-me.time)} s snabbare än förut.`:`Ditt personbästa är ${X.fmt(prev.time)}.`:'Din första tid på 4 km är satt.'}</p>`}}
+      extra=`<p class="hsum">${prev?pb?`Nytt personbästa på ${total/1000} km, ${X.nf(prev.time-me.time)} s snabbare än förut.`:`Ditt personbästa på ${total/1000} km är ${X.fmt(prev.time)}.`:`Din första tid på ${total/1000} km är satt.`}</p>`}}
   const pts={};let more='',btn='';
+  if(CUP){const rn=cupRound(CUP),o=R.ai[0];cupAdvance(CUP,won);
+    const goOn=CUP.r<3&&CUP.slots.includes('Du');
+    if(goOn){X.LS.set('spin-cup',CUP);const nn=cupRound(CUP),op=cupOpp(CUP);head=won?(nn==='Final'?'Du är i final!':'Du är vidare!'):'Du kör om brons';more=cupHTML(CUP)+`<p class="note">Nästa heat: ${nn.toLowerCase()} mot ${esc(op.name)}. Cupen sparas, så du kan vila och fortsätta när du vill via Tävla.</p>`;btn=`<button id="nextStage" class="pri">Kör ${nn.toLowerCase()}</button>`}
+    else{X.LS.set('spin-cup',null);head=rn==='Final'?(won?'Du vann cupen!':'Silver i cupen!'):rn==='Bronsheat'?(won?'Brons i cupen!':'Fyra i cupen'):'Utslagen i kvartsfinalen';while(CUP.r<3)cupAdvance(CUP,false);more=cupHTML(CUP)}}
   if(OM){const leg=OM.leg;
     if(leg<3){ST.forEach((r,i)=>{const k=r.me?'Du':r.name;pts[k]=Math.max(1,40-2*i);OM.pts[k]=(OM.pts[k]||0)+pts[k]});OM.leg++;X.LS.set('spin-omnium',OM);
       OM.field.forEach(f=>{const l=.002+rnd()*.007;f.ftp*=1-l;f.wkg=f.ftp/f.kg});X.LS.set('spin-omnium',OM);
@@ -443,7 +467,7 @@ function summary(id,ttk){
    <h3 style="margin:10px 0 0;font-size:22px">Resultat</h3>${table((id==='ip'&&R.caught?[R.caught,...R.all.filter(r=>r!==R.caught)]:ST).map(r=>[r.me?'Du':r.name,id==='ip'&&R.caught?(r===R.caught?'Körde ikapp':'Upphunnen'):val(r)+(pts[r.me?'Du':r.name]?` · ${pts[r.me?'Du':r.name]} p`:''),r.me,r.team[0]]),isE?'Resultat':P2?'Poäng':'Tid')}
    ${more}${X.afterRide(E)}
    <div class="btns">${btn}${X.fitBtn()}<button id="again" class="${btn?'':'pri'}">Till start</button></div>`;
-  X.endRide();const nx=$('nextStage');if(nx)nx.onclick=()=>{$('summary').classList.add('hide');run(EV.omni.legs[OM.leg])};
+  X.endRide();const nx=$('nextStage');if(nx)nx.onclick=()=>{$('summary').classList.add('hide');if(CUP)return run('ip',[cupOpp(CUP)]);run(EV.omni.legs[OM.leg])};
 }
 const table=(A,h)=>`<table class="res"><tr><th>#</th><th>Cyklist</th><th>${h}</th></tr>${A.map(([n,v,me,c],i)=>`<tr class="${me?'me':''}"><td>${i+1}</td><td>${c?`<i style="display:inline-block;width:8px;height:14px;border-radius:2px;background:${c};margin-right:8px"></i>`:''}${n==='Du'?'<b>Du</b>':esc(n)}</td><td>${v}</td></tr>`).join('')}</table>`;
 

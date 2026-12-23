@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 sys.argv_=sys.argv;n=sys.argv[1];OUT=sys.argv[2];HERE=os.path.dirname(os.path.abspath(__file__))
 exec(open(''+HERE+'/terrain.py').read().split('name,gpxf,tile')[0])
 random.seed(7);rng=np.random.default_rng(7)
-ST=n=='stockholm';CPH=n=='kobenhavn';OSL=n=='oslo'
+ST=n=='stockholm';CPH=n=='kobenhavn';OSL=n=='oslo';SYD=n=='sydney'
 # ---------- slinga ----------
 L=json.load(open(f'{HERE}/{n}-line.json'))
 la=[p[1] for p in L];lo=[p[0] for p in L];lat0=(min(la)+max(la))/2;lon0=(min(lo)+max(lo))/2
@@ -27,7 +27,7 @@ R=np.c_[np.interp(D,d,Qc[:,0]),np.interp(D,d,Qc[:,1])];Rsrc=np.interp(D,d,np.r_[
 line=shapely.LineString(R);print('slinga',NR*10,'m')
 v=np.diff(np.r_[R,R[1:7]],axis=0);u=lambda k:np.array([v[i:i+3].sum(0) for i in range(k)]);
 A=u(NR);B=np.roll(A,-3,axis=0);cs=(A*B).sum(1)/np.hypot(*A.T)/np.hypot(*B.T);print('skarpaste sväng inom 30 m:',round(math.degrees(math.acos(max(-1,cs.min())))),'grader vid',cs.argmin()*10)
-size=2*(max(abs(R[:,0]).max(),abs(R[:,1]).max())+(700 if OSL else 420));half=size/2;print('sida',size)
+size=2*(max(abs(R[:,0]).max(),abs(R[:,1]).max())+(700 if OSL else 650 if SYD else 420));half=size/2;print('sida',size)
 bounds=(lon0-half/MO,lat0-half/ML,lon0+half/MO,lat0+half/ML)
 def rd(t):return pq.read_table(f'{HERE}/{n}-{t}.parquet').to_pylist()
 def geo(r):return shapely.transform(shapely.from_wkb(r['geometry']),tox)
@@ -60,11 +60,24 @@ dw=nd.distance_transform_edt(~wat)*size/N
 ok=(nd.uniform_filter((bm>40).astype(float),3)<.25)&~wat
 low=nd.percentile_filter(np.where(ok,H,99),25,size=5);ok2=low<90
 sg=4.5;G=nd.gaussian_filter(np.where(ok2,low,0),sg)/np.maximum(nd.gaussian_filter(ok2.astype(float),sg),1e-4)
-hd=np.clip(1.6+.09*np.maximum(0,dw-18),0,60);G=np.clip(np.minimum(G-(1.5 if ST else 2.0 if OSL else 2.5),hd),1.6,None);G=np.minimum(nd.gaussian_filter(G,1.2),hd)
+hd=np.clip(1.6+(.3 if SYD else .09)*np.maximum(0,dw-18),0,60);G=np.clip(np.minimum(G-(1.5 if ST else 2.0 if OSL else 1.0 if SYD else 2.5),hd),1.6,None);G=np.minimum(nd.gaussian_filter(G,1.2),hd)
+if SYD: # höjddatan ser skyskraporna som berg. I city används ungefärliga gatuhöjder i stället
+    from scipy.interpolate import RBFInterpolator
+    GP=np.array([(-33.8614,151.2112,3),(-33.8618,151.2090,4),(-33.8622,151.2108,4),(-33.8637,151.2090,6),(-33.8637,151.2072,12),(-33.8633,151.2058,24),(-33.8650,151.2050,26),(-33.8645,151.2042,24),(-33.8610,151.2040,24),(-33.8620,151.2068,22),(-33.8612,151.2077,13),(-33.8600,151.2065,28),(-33.8600,151.2085,7),(-33.8678,151.2072,13),(-33.8678,151.2095,17),(-33.8678,151.2117,30),(-33.8691,151.2071,16),(-33.8691,151.2092,19),(-33.8691,151.2117,31),(-33.8710,151.2070,21),(-33.8733,151.2069,23),(-33.8755,151.2068,24),(-33.8710,151.2057,21),(-33.8712,151.2047,17),(-33.8712,151.2037,9),(-33.8733,151.2050,16),(-33.8733,151.2036,7),(-33.8691,151.2036,10),(-33.8691,151.2055,17),(-33.8665,151.2034,9),(-33.8665,151.2055,20),(-33.8655,151.2073,11),(-33.8655,151.2085,8),(-33.8650,151.2103,14),(-33.8650,151.2120,28),(-33.8635,151.2122,20),(-33.8620,151.2127,11),(-33.8605,151.2134,6),(-33.8710,151.2098,27),(-33.8710,151.2115,30),(-33.8733,151.2098,28),(-33.8755,151.2095,28),(-33.8693,151.2085,16)])
+    gp=tox(GP[:,[1,0]]);rb=RBFInterpolator(gp,GP[:,2],kernel='linear',smoothing=1);cb=shapely.box(*tox([151.2032,-33.8765]),*tox([151.2126,-33.8598]));shapely.prepare(cb)
+    near_=np.hypot(X-gp[:,0].mean(),Y-gp[:,1].mean())<1600;dc=np.full((N,N),1e4);dc[near_]=shapely.distance(cb,shapely.points(X[near_],Y[near_]));wc_=np.clip(1-dc/90,0,1);im_=wc_>0
+    G2=G.copy();G2[im_]=np.clip(rb(np.c_[X[im_],Y[im_]]),1.8,45);G=G*(1-wc_)+G2*wc_
 GL=np.where(wat,1.6,G) # land utan vatten
 def samp(a,x,y):return nd.map_coordinates(a,[np.atleast_1d(.5-np.asarray(y)/size)*(N-1),np.atleast_1d(np.asarray(x)/size+.5)*(N-1)],order=1,mode='nearest')
 # ---------- broar längs vägen ----------
-inw=shapely.contains_xy(WS,R[:,0],R[:,1])
+DK=np.zeros(NR+1,bool);DECK={} # Harbour Bridge: egen brobana högt över gatorna och vattnet
+if SYD:
+    sl=np.r_[0,np.cumsum([math.hypot(*(P[i+1]-P[i])) for i in range(len(P)-1)])];nmR=[L[min(len(L)-1,int(np.searchsorted(sl,v)))][2] or '' for v in Rsrc]
+    for key,nm_ in(('v','Harbour Bridge Cycleway'),('o','Cahill Walk')):
+        ks=[i for i,q in enumerate(nmR) if nm_ in q and lat0+R[i,1]/ML>-33.8605 and lat0+R[i,1]/ML<-33.8445 and (nm_!='Cahill Walk' or lon0+R[i,0]/MO>151.2068 and lon0+R[i,0]/MO<151.2136)]
+        ks=[i for i in ks if abs(i-np.median(ks))<130];DECK[key]=(min(ks),max(ks));DK[min(ks):max(ks)+1]=True
+    print('brobana',DECK)
+inw=shapely.contains_xy(WS,R[:,0],R[:,1])&~DK
 rh=samp(GL,R[:,0],R[:,1]);rh=nd.gaussian_filter1d(rh[:-1],5,mode='wrap');rh=np.r_[rh,rh[0]]
 br=[];i=0
 while i<=NR:
@@ -78,8 +91,15 @@ for a,b in br:
     ln=(b-a)*10;up=min(3.2,1.2+ln/45);ra=5
     for k in range(max(0,a-ra),min(NR,b+ra)+1):bump[k]=max(bump[k],up*math.sin(math.pi*(k-a+ra)/(b-a+2*ra))**.8)
 bump=nd.gaussian_filter1d(bump,1.2);rh=rh+bump;print('broar',[(a*10,b*10) for a,b in br])
+if SYD:
+    PS,PN=tox([151.20926,-33.85455]),tox([151.21209,-33.85003]) # pylonerna i söder och norr
+    for a,b in DECK.values():
+        i1,i2=sorted(int(np.hypot(*(R[a:b+1]-q).T).argmin())+a for q in(PS,PN));m_=(i1+i2)//2
+        from scipy.interpolate import PchipInterpolator as PI
+        rh[a:b+1]=np.maximum(PI([a,i1,m_,i2,b],[rh[a],49,53,49,rh[b]])(np.arange(a,b+1)),rh[a:b+1]*0);print('bana höjd',[round(float(rh[i])) for i in(a,i1,m_,i2,b)],'störst lutning',round(float(abs(np.diff(rh[a:b+1])).max()*10),1),'%')
+    rh=nd.gaussian_filter1d(rh[:-1],2,mode='wrap');rh=np.r_[rh,rh[0]];gh=samp(np.where(wat,0,GL),R[:,0],R[:,1]);DK&=rh-gh>2.5
 # mark i höjd med vägen
-kd=cKDTree(R);dist,ix=kd.query(np.c_[X.ravel(),Y.ravel()]);dist=dist.reshape(N,N);ix=ix.reshape(N,N)
+RG=np.where(~DK)[0];kd=cKDTree(R[RG]);dist,ix=kd.query(np.c_[X.ravel(),Y.ravel()]);dist=dist.reshape(N,N);ix=RG[ix].reshape(N,N)
 w=np.clip((45-dist)/25,0,1);land=GL*(1-w)+(rh-bump*.9)[ix]*w
 dem=np.where(wat,.2,land);hmin=float(dem.min())
 q=np.round((dem-hmin)*2*8).astype('<u2') # åttondels halvmeter, se d.dq
@@ -91,7 +111,7 @@ def senti(b,s,tiles):
     acc=np.zeros((s,s,3),np.float32)
     for grp in tiles:
         best=None
-        for p in scenes(grp,months=((2023,6),(2023,7),(2022,8))):
+        for p in scenes(grp,months=((2023,1),(2022,12),(2023,2)) if SYD else ((2023,6),(2023,7),(2022,8))):
             try:a=readimg(f"/vsicurl/{S3}{p}TCI.tif",b,256)
             except Exception as e:continue
             sc=(a.sum(0)==0).mean()*3+(a.min(0)>170).mean()+(a.mean()/255 if (a.min(0)>120).mean()>.1 else 0)
@@ -99,7 +119,7 @@ def senti(b,s,tiles):
         if not best:continue
         print('scen',best);a=np.transpose(readimg(f"/vsicurl/{S3}{best[1]}TCI.tif",b,s,Resampling.cubic),(1,2,0)).astype(np.float32);m=(acc.sum(2)==0)&(a.sum(2)>0);acc[m]=a[m]
     np.save(f,acc);return acc
-tiles=['34/V/CL','33/V/XF'] if ST else ['32/V/NM','32/V/PM'] if OSL else ['33/U/UB','33/V/UC']
+tiles=['56/H/LH'] if SYD else ['34/V/CL','33/V/XF'] if ST else ['32/V/NM','32/V/PM'] if OSL else ['33/U/UB','33/V/UC']
 tone=lambda a:np.clip((lambda g:g+(a**.85-g)*1.2)((a**.85).mean(2,keepdims=True)),0,1)
 sat=tone(np.clip(senti(bounds,1024,tiles)*1.15/255,0,1));sat=cv2.resize((sat*255).astype(np.uint8),(SZ,SZ),interpolation=cv2.INTER_CUBIC)
 im=cv2.addWeighted(np.minimum(sat,150),.3,np.full_like(sat,(134,130,122)),.7,0)
@@ -151,6 +171,7 @@ ob=(lon0-3*half/MO,lat0-3*half/ML,lon0+3*half/MO,lat0+3*half/ML)
 os_=tone(np.clip(senti(ob,1024,tiles)*1.15/255,0,1));m=(os_.sum(2)<.02)|((os_.mean(2)<.2)&(os_[...,1]<os_[...,2]*1.25));m=nd.binary_opening(m,iterations=2);os_=np.clip(os_*.8+.08,0,1);os_[m]=(.24,.35,.42)
 Image.fromarray((os_*255).astype(np.uint8)).save(f'{OUT}/{n}-outer-sat.jpg',quality=80)
 big2,org2=terrarium(ob,z=11);LON,LAT=np.meshgrid(np.linspace(ob[0],ob[2],200),np.linspace(ob[3],ob[1],200));H2=np.maximum(0,nd.gaussian_filter(sample_dem(big2,org2,LAT,LON),1)-3)
+if SYD:H2=np.minimum(H2,nd.median_filter(H2,9)+12) # toppar som är fel i höjddatan
 if OSL: # mjuk skarv mellan stadens mark och åsarna runt om
     x2,y2=(LON-lon0)*MO,(LAT-lat0)*ML;u_=np.clip((np.maximum(abs(x2),abs(y2))-half)/1100,0,1);H2=H2*u_+(1-u_)*np.minimum(H2,samp(dem,np.clip(x2,-half,half).ravel(),np.clip(y2,-half,half).ravel()).reshape(H2.shape))
 open(f'{OUT}/{n}-outer-dem.txt','w').write(base64.b64encode(np.clip(np.round((H2-hmin+500)*2),0,65535).astype('<u2').tobytes()).decode())
@@ -172,7 +193,14 @@ NYC='E9DDBF D8DCD9 E8B93F 9FB9C4 D9772F F0EADB 2F5F86 B93A2B E6A93A EFE6D2 7A2A2
 PLATS={'stockholm':[(59.32478,18.07024,'7E9268',18),(59.32506,18.06998,'E2B65A',20),(59.32500,18.07004,'D98C46',19),(59.32472,18.07069,'E9C680',20),(59.32482,18.07092,'C8693E',20)]}
 def style(x,y,r):
     lat=lat0+y/ML;lon=lon0+x/MO;s=random.random()
-    if OSL:
+    if SYD:
+        if lat>-33.8515:W='B5583E A9503A C98A6A E4DAC4 C4744E D8C6A0 9C4A36';RF='A8462D 9C4029 6B4A40 8E3D2A';sty=2 if s<.6 else 0
+        if SYD and lat>-33.8515 and (r['num_floors'] or 0)>=7:W='D8C6A0 C9B08C E4DAC4 B8B2A6 A98F76 CFC8BA B9775A';RF='4A4D52 5E6266';sty=1
+        elif lat>-33.8515:pass
+        elif lat>-33.8625 and lon<151.2098:W='D9B882 C9A46E A9583F E3C794 B8704F D8C6A0 CFAE7C';RF='4A4D52 8E3D2A 5E6266 6B4A40';sty=2 if s<.45 else 1
+        elif lon>151.2165:W='E4DAC4 D9B882 C9CDCF E9E1CC';RF='5E6266 8E3D2A';sty=0
+        else:W='D9BF92 C9B08C B9A184 E3D3AE CDBB9C A9A79E D8B98A';RF='4A4D52 5E6266 6F7873';sty=1
+    elif OSL:
         if lat<59.9095 and lon>10.7495:W='C9CDCF 8E979D E4E1D9 A9835F 7C8790 B7B2A8 5E676E';RF='4A4D52 5E6266';sty=4 if s<.75 else 2
         elif lat<59.9112 and 10.7185<lon<10.7305:W='A9503A 9AA3A8 C9CDCF 7C8790 B8633F D8D2C4';RF='4A4D52 5E6266';sty=4 if s<.5 else 2
         elif lon<10.7285:W='EBE0C2 E6CFA0 D9B9A0 CFD3CC E9E4D6 D8B47E B9C2BC D9A38C';RF='3C3F44 4A4D52 3A3B3E';sty=1
@@ -190,10 +218,12 @@ def style(x,y,r):
     return random.choice(W.split()),random.choice(RF.split()),sty
 NY=shapely.LineString(tox([[12.5879,55.68052],[12.5940,55.67894]]))
 NYy=lambda x:NY.coords[0][1]+(x-NY.coords[0][0])*(NY.coords[1][1]-NY.coords[0][1])/(NY.coords[1][0]-NY.coords[0][0])
-FIXH={'Konserthuset':(26,2,1),'Dramaten':(27,5,1),'Kulturhuset':(24,0,0),'NK':(32,3,1),'Åhléns':(28,0,0),'Schantzska huset':(20,5,1),'Seyfridtzska huset':(19,5,1),'Grillska huset':(20,5,1),'Abbamuseet':(11,0,0),'Radiohuset':(30,0,0),
+FIXH={'Queen Victoria Building':(22,5,1),'Sydney Town Hall':(17,5,1),'Crown Sydney Hotel Resort':(28,0,0),"St Mary's Cathedral":(26,9,1),'International Tower One':(217,0,0),'International Tower Two':(178,0,0),'International Tower Three':(168,0,0),'Chifley Tower':(240,0,0),'Aurora Place':(200,0,0),'Quay Quarter Tower':(216,0,0),'Gateway Sydney':(165,0,0),'Deutsche Bank Plaza':(230,0,0),'Grosvenor Place':(180,0,0),'Shangri-La Hotel':(140,0,0),'Four Seasons Hotel':(118,0,0),'Customs House':(24,4,1),'Museum of Contemporary Art':(24,0,0),'State Library of New South Wales':(18,0,0),'Mitchell Library':(19,3,1),'Naala Nura':(16,2,1),'Department of Lands':(20,5,1),'Sydney General Post Office':(24,5,1),'Park Hyatt Sydney':(15,0,0),'Hyde Park Barracks':(13,4,2),'The Mint':(9,3,1),'Luna Lounge':(10,3,1),'Big Top':(17,5,1),'Sirius':(34,0,0),'Hilton Sydney':(150,0,0),'Registrar General\'s Building':(18,4,1),
+ 'Konserthuset':(26,2,1),'Dramaten':(27,5,1),'Kulturhuset':(24,0,0),'NK':(32,3,1),'Åhléns':(28,0,0),'Schantzska huset':(20,5,1),'Seyfridtzska huset':(19,5,1),'Grillska huset':(20,5,1),'Abbamuseet':(11,0,0),'Radiohuset':(30,0,0),
  'Deichman Bjørvika':(29,0,0),'Clarion Hotel Oslo':(33,0,0),'Clemenskvartalet':(27,0,0),'Mariakvartalet':(24,0,0),'Bjørvika skole':(16,0,0),'Tollboden':(18,4,1),'Vestbanehallen':(13,4,1),'Oslo postgård':(28,5,1),'Norges Bank':(17,0,0),'Nasjonalbiblioteket':(20,4,1),'Domus bibliotheca':(17,3,1),'Domus academica':(17,3,1),'Skur 13':(11,0,0),
  'Det Kongelige Teater':(27,5,1),'Hotel d’Angleterre':(26,6,1),'Magasin Du Nord':(29,6,1),'Charlottenborg':(19,5,1),'Den Franske Ambassade':(18,4,1),'Hardorffs Hus':(20,4,1),'Nimb Hotel':(15,0,0),'H.C. Andersen Slottet':(17,4,1),'Københavns Hovedbanegård':(21,8,1),'Radisson SAS Royal':(70,0,0),'Søpavillonen':(9,3,1),'Tycho Brahe Planetarium':(34,0,0),'Tivolis Koncertsal':(16,0,0)}
 OVR={
+ 'Queen Victoria Building':('D3A46A','74B39C',3),'Crown Sydney Hotel Resort':('C9D6DC','5E6266',4),'Customs House':('D9BC88','5E6266',1),'Museum of Contemporary Art':('DDB880','4A4D52',1),"St Mary's Cathedral":('D9AE6A','5E6266',3),'Sydney Town Hall':('D8B57C','6F7873',3),'St Andrews Cathedral':('CFAE7C','5E6266',3),'Mitchell Library':('DCC08E','5E6266',1),'Naala Nura':('D9B882','5E6266',1),'Department of Lands':('D6B27A','74B39C',1),'Sydney General Post Office':('D9B47E','5E6266',1),'Hyde Park Barracks':('B9674A','6F7873',2),'The Mint':('E3C68A','5E6266',0),'Sydney Observatory':('DDB77C','5E6266',0),'International Tower One':('A98378','4A4D52',4),'International Tower Two':('8FA6B4','4A4D52',4),'International Tower Three':('7E9A86','4A4D52',4),'Chifley Tower':('A98F86','4A4D52',4),'Aurora Place':('C9D6DC','4A4D52',4),'Deutsche Bank Plaza':('9FB4C0','4A4D52',4),'Quay Quarter Tower':('C9D3D8','4A4D52',4),'Park Hyatt Sydney':('D9C39A','5E6266',0),'Luna Lounge':('F0E2B8','B4492F',0),'Big Top':('E8C65A','B4492F',0),'Sirius':('A9A79E','5E6266',0),'Pier One Sydney':('E4DAC4','5E6266',2),'Strand Arcade':('C98A6A','5E6266',1),'State Library of New South Wales':('C9CDCF','5E6266',4),
  # Oslo
  'Oslo rådhus':('93442F','6B4A40',2),'Det kongelige slott':('EBDDA8','6F7873',1),'Stortinget':('D9BC7E','6D726E',3),'Nationaltheatret':('D9B66A','5E7F78',1),'Akershus slott':('B7A88F','7E9A86',0),'Oslo domkirke':('A0634A','3A3F42',3),'Uranienborg kirke':('A85A40','3C3F44',3),'Nasjonalmuseet':('8F938F','6E7270',4),'Munchmuseet':('A9AFB2','8E9497',6),'Deichman Bjørvika':('DDE3E4','C9CDCF',4),'Vestbanehallen':('E3B75A','4A4D52',1),'Tollboden':('B9604A','4A4D52',1),'Domus media':('E0CFA0','5E7F78',1),'Domus academica':('E0CFA0','5E7F78',1),'Domus bibliotheca':('E0CFA0','5E7F78',1),'Oslo Østbanestasjon (Oslo Ø)':('E0C48C','4A4D52',3),'Østbanehallen':('E0C48C','4A4D52',3),'Oslo sentralstasjon (Oslo S)':('9AA3A8','4A4D52',4),'Norges Bank':('B08A6E','4A4D52',2),'Havnelageret':('D8CDB4','4A4D52',1),'Oslo postgård':('B7A88F','4A4D52',1),'Nasjonalbiblioteket':('D9B47E','4A4D52',1),'Historisk museum':('E3C68A','3C3F44',1),
  'DNB A':('9C8F7E','4A4D52',4),'DNB B - "the Carve"':('F0EEE8','D8D4CA',4),'DNB C':('6F7A80','4A4D52',4),'MAD':('EDEDEA','4A4D52',2),'Deg16':('3E464C','2F3438',4),'Deloitte':('A8C4C0','4A4D52',4),'KLP':('B98A62','4A4D52',4),'DEG8':('2E3236','2F3438',4),'Clarion Hotel Oslo':('B7A57E','4A4D52',4),'Clemenskvartalet':('C7A27E','4A4D52',2),'Mariakvartalet':('D8D2C4','4A4D52',4),'Bjørvika skole':('B58A62','4A4D52',2),
@@ -247,7 +277,7 @@ def add(g,h,mh,rfh,sh,wc,rc,sty):
         q=shapely.simplify(q,.35)
         if q.geom_type!='Polygon' or q.is_empty:continue
         rec.append([q,h,mh,rfh,sh,wc,rc,sty])
-corr=line.buffer(7.2,quad_segs=3);shapely.prepare(corr)
+LG=shapely.MultiPoint(R[RG]);corr=line.buffer(7.2,quad_segs=3);shapely.prepare(corr)
 for r,g in zip(bld,BG):
     if r['is_underground'] or not polys(g):continue
     c=g.representative_point();dr=g.distance(line);A_=g.area;nmn=nam(r) or ''
@@ -262,14 +292,19 @@ for r,g in zip(bld,BG):
     if r['facade_color']:W=tonec(r['facade_color'])
     if r['roof_color']:RF=tonec(r['roof_color'])
     if r['class'] in('church','cathedral','chapel'):sty=3
-    lt,ln=lat0+c.y/ML,lon0+c.x/MO;ny_=CPH or (r['num_floors'] or 0)>=9 or OSL and lt<59.9125 and ln>10.7495 or ST and math.hypot((ln-18.0625)*56800,(lt-59.3322)*111320)<430 # glashus bara där det är modernt
+    lt,ln=lat0+c.y/ML,lon0+c.x/MO;ny_=CPH or SYD and (r['num_floors'] or 0)>=7 or (r['num_floors'] or 0)>=9 or OSL and lt<59.9125 and ln>10.7495 or ST and math.hypot((ln-18.0625)*56800,(lt-59.3322)*111320)<430 # glashus bara där det är modernt
     if r['class'] in('office','commercial','hotel') and A_>1400 and ny_ or r['facade_material'] in('glass','metal'):
         if not o:sty=4;W=random.choice(['8C949B','A9A9A4','B8B2A6','7F8A92'])
+    if SYD and (r['num_floors'] or 0)>=11 and lt<-33.8575 and not o or SYD and (r['height'] or 0)>45 and not o:sty=4;W=random.choice(['8FA6B4','A9BAC2','6F8796','B8B2A6','9AA9A4','5E7280','C2C4BE'])
     if o:W,RF,sty=o
     if ST and (r['height'] or 0)==72:W,RF,sty,o='BFD3D6','4A4D52',4,(1,) # Hötorgsskraporna
+    if SYD and re.search('Opera House$|Harbour Bridge - |Crown Sydney',nmn):
+        if 'Opera' in nmn:FR['opera']=[round(float(v),1) for p in shapely.simplify(max(polys(g),key=lambda q:q.area),.7).exterior.coords[:-1] for v in p]
+        if 'Bridge' in nmn or 'Opera' in nmn:continue # byggs i city.js
     for la_1,lo_1,W1,h1 in PLATS.get(n,[]):
         if c.distance(shapely.Point(*tox([lo_1,la_1])))<5 and not o:W,RF,sty,o=W1,'5B3327',5,(W1,);r['num_floors']=0;r['height']=h1
     if nmn in FT and r['has_parts']:fronts(nmn,g,{'Domus media':17,'Nationaltheatret':20}.get(nmn,14),0)
+    if SYD and nmn in FIXH:r['has_parts']=False
     if r['has_parts']:
         ps=[i for i in PT.query(g,predicate='intersects') if PG[i].intersection(g).area>.5*PG[i].area]
         if ps:
@@ -290,14 +325,14 @@ for r,g in zip(bld,BG):
             if not polys(g):continue
             A_=g.area
     fx=FIXH.get(nmn);h=r['height'] or 0;f=r['num_floors'] or 0
-    if f:h=max(h,f*3.3+2)
+    if f:h=max(h,f*(3.8 if SYD and f>12 else 3.3)+2)
     elif h<4 or (CPH and h<9 and A_>90):
         dd,ii=ht.query((c.x,c.y),k=7);h2=float(np.median(hv[ii]));h=max(h,h2 if A_>90 and dd[0]<120 else 5 if A_<140 else 8)
     if A_<60:h=min(h,5)
     ny=CPH and sty==5
     if ny:h=max(h if f else 0,(16.5,18.5,15,19.5,17.5)[int(NY.project(shapely.Point(c.x,c.y))/12.2)%5])
     if fx:h=fx[0]
-    if dr<9 and g.intersects(corr) and h>3:
+    if dr<9 and g.intersects(corr) and h>3 and not (SYD and h<30 and g.distance(LG)>9):
         g=g.difference(corr)
         if g.area<25:continue
     sh=r['roof_shape'];s=SH[sh] if sh in SH else (0 if sty==4 or A_<60 else 2 if A_<220 and len(polys(g)[0].exterior.coords)==5 and h<14 else 1)
@@ -374,6 +409,8 @@ tp=np.r_[tp,*sc] if sc else tp
 tp=tp[(np.abs(tp)<half-10).all(1)];dt=kd.query(tp)[0]
 bT=STRtree(BG);bad=np.zeros(len(tp),bool);a,b=bT.query(shapely.points(tp),predicate='dwithin',distance=1.2);bad[a]=True;bad|=shapely.contains_xy(WU,tp[:,0],tp[:,1]);tp=tp[~bad&(dt>8.2)]
 _,uq=np.unique(np.round(tp/3.5).astype(int),axis=0,return_index=True);tp=tp[uq];dt=kd.query(tp)[0]
+if SYD:
+    a_,b_=DECK['v'],DECK['o'];BP=shapely.MultiPoint(np.r_[R[a_[0]:a_[1]],R[b_[0]:b_[1]]]).buffer(14);ax=shapely.LineString([PS,PN]);tp=tp[~shapely.contains_xy(shapely.union_all([BP,ax.buffer(40)]),tp[:,0],tp[:,1])];dt=kd.query(tp)[0]
 if len(tp)>14000:o=np.argsort(dt+rng.uniform(0,250,len(tp)));tp=tp[o[:14000]]
 if CPH: # fri sikt mot det man ska känna igen
     vis=np.zeros(len(tp),bool)
@@ -382,9 +419,9 @@ if CPH: # fri sikt mot det man ska känna igen
     kn=np.hypot(*(tp-tox([12.58595,55.68052])).T)<75;vis|=kn&(np.arange(len(tp))%3>0)
     vis|=(np.hypot(*(tp-tox([12.5877,55.6806])).T)<45)&(np.arange(len(tp))%4>0)
     tp=tp[~vis]
-for lo_,la_,rad in {'stockholm':((18.0652,59.33257,30),(18.07070,59.3250,45),(18.0625,59.3349,40),(18.0767,59.3329,28),(18.0968,59.3250,22)),'oslo':((10.7509,59.9074,110),(10.7552,59.9058,70),(10.7345,59.9110,55),(10.7349,59.9142,30),(10.7537,59.9068,45),(10.7390,59.9132,42),(10.7292,59.9164,30),(10.7070,59.92505,28),(10.7215,59.9070,60))}.get(n,()):
+for lo_,la_,rad in {'stockholm':((18.0652,59.33257,30),(18.07070,59.3250,45),(18.0625,59.3349,40),(18.0767,59.3329,28),(18.0968,59.3250,22)),'oslo':((10.7509,59.9074,110),(10.7552,59.9058,70),(10.7345,59.9110,55),(10.7349,59.9142,30),(10.7537,59.9068,45),(10.7390,59.9132,42),(10.7292,59.9164,30),(10.7070,59.92505,28),(10.7215,59.9070,60)),'sydney':((151.21512,-33.85711,115),(151.2106,-33.8486,55),(151.2067,-33.8717,26))}.get(n,()):
     tp=tp[np.hypot(*(tp-tox([lo_,la_])).T)>rad]
-for a_,b_,w_ in {'oslo':(((10.7352,59.91475),(10.7280,59.91700),26),((10.7372,59.91385),(10.7345,59.91438),17),((10.7078,59.92415),(10.6989,59.92767),19))}.get(n,()):
+for a_,b_,w_ in {'oslo':(((10.7352,59.91475),(10.7280,59.91700),26),((10.7372,59.91385),(10.7345,59.91438),17),((10.7078,59.92415),(10.6989,59.92767),19)),'sydney':(((151.2214,-33.8617),(151.2160,-33.8580),42),((151.2216,-33.8607),(151.2160,-33.8575),38),((151.2168,-33.8634),(151.2156,-33.8580),24),((151.2170,-33.8615),(151.2158,-33.8575),30),((151.2077,-33.8605),(151.2094,-33.8560),12))}.get(n,()):
     tp=tp[shapely.distance(shapely.points(tp),shapely.LineString(tox([a_,b_])))>w_]
 print('träd',len(tp))
 # ---------- gatunamn och sevärdheter ----------
@@ -402,6 +439,6 @@ for name,la1,lo1,rad,txt,*at in json.load(open(f'{HERE}/lm.json'))[n]:
     if at:s=at[0]//10 # bestämd plats längs rundan, när närmaste punkten ger sämst vy
     lm.append([int(s*10),name,txt,round(float(dd[k])),*[round(float(v)) for v in p]])
 lm.sort();print([(a[0],a[1],a[3]) for a in lm]);print(sn)
-json.dump(dict(pal=pal,b=base64.b64encode(buf).decode(),nb=len(sel),t=base64.b64encode(np.round(tp*5).astype('<i2').tobytes()).decode(),tops=tops,fr=FR,br=br,sn=sn,lm=lm),open(f'{OUT}/{n}-city.json','w'),separators=(',',':'),ensure_ascii=False)
+json.dump(dict(pal=pal,b=base64.b64encode(buf).decode(),nb=len(sel),t=base64.b64encode(np.round(tp*5).astype('<i2').tobytes()).decode(),tops=tops,fr=FR,br=br,**({'dk':[int(v) for k in 'vo' for v in DECK[k]]} if SYD else {}),sn=sn,lm=lm),open(f'{OUT}/{n}-city.json','w'),separators=(',',':'),ensure_ascii=False)
 rl=lambda a,k=1:[round(float(v),k) for v in a]
 json.dump(dict(name=n,ver=2,size=size,N=N,dq=16,hmin=hmin,lat0=lat0,lon0=lon0,x=rl(R[:,0]),y=rl(R[:,1]),ele=rl(rh),ter=rl(rh),rh=rl(rh-hmin,2),total=float(NR*10),gain=float(np.clip(np.diff(rh),0,None).sum())),open(f'{OUT}/{n}-route.json','w'),separators=(',',':'))

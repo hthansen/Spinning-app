@@ -17,6 +17,7 @@ const ROUTES=[
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården, Stureplan, Kungsgatan, Sergels torg, Stadshuset och Stortorget',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'sydney',name:'Sydney',where:'Runda från Operahuset, Australien',tag:'Harbour Bridge åt båda hållen, Luna Park, The Rocks, Queen Victoria Building och Botaniska trädgården',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'velodrom',name:'Velodromen',where:'Inomhusbana',tag:'250 meter träbana med 42 graders dosering i kurvorna',steep:0,pins:0,finish:'MÅL',surf:'track',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende

@@ -2,3 +2,4 @@
 *.npy
 *-line.json
 *.log
+__pycache__/

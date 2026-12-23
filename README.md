@@ -14,4 +14,4 @@ Stadsrutter (Stockholm, Köpenhamn): slingor på riktiga gator. `city.js` ritar 
 
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
 
-Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Sju banlopp i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, tider i förföljelsen i `spin-tt-velodrom@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.
+Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Banloppen ligger i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, förföljelsecup, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, cupen i `spin-cup` och tider i förföljelsen per distans i `spin-tt-velodrom@1000` till `@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.

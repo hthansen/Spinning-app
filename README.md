@@ -13,3 +13,5 @@ Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`
 Stadsrutter (Stockholm, Köpenhamn): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
 
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
+
+Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Sju banlopp i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, tider i förföljelsen i `spin-tt-velodrom@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.

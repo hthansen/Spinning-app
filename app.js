@@ -1403,7 +1403,7 @@ function placeCamera(dt){
   sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py);
   W.sky.position.copy(camera.position);
 }
-/* ---------- fartkänsla: vindstreck och ljud ---------- */
+/* ---------- fartkänsla: fartstreck och ljud ---------- */
 const FX=[];
 function drawFx(dt){
   const cv=$('fx'),w=cv.clientWidth,h=cv.clientHeight,v=R.me.v,k=CALM||S.cam===2||R.paused||R.video&&R.video.show?0:clamp((v-6.5)/8,0,1)*(1-.45*(R.me.sv||0)/.3);
@@ -1415,16 +1415,14 @@ function drawFx(dt){
     const x=Math.cos(p.a),y=Math.sin(p.a),r0=p.r*R1,r1=(p.r+.05+.07*k)*R1;c.strokeStyle=`rgba(255,255,255,${(.34*k*clamp((p.r-.5)*3,0,1)).toFixed(3)})`;c.lineWidth=1.4;
     c.beginPath();c.moveTo(w/2+x*r0,h*.46+y*r0);c.lineTo(w/2+x*r1,h*.46+y*r1);c.stroke()}
 }
-// Vind som ökar med farten (och tystnar i lä), andning efter pulsen och hjärtslag nära max
+// Andning efter pulsen och hjärtslag nära max
 const SND={};
 function rideSound(){
   if(!AC)return;const ct=AC.currentTime;
-  if(!SND.w){const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),b=buf.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1;
+  if(!SND.b){const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),b=buf.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1;
     const src=AC.createBufferSource();src.buffer=buf;src.loop=true;src.start();
-    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;SND.w=AC.createGain();SND.w.gain.value=0;src.connect(lp);lp.connect(SND.w);SND.w.connect(AC.destination);SND.lp=lp;
     const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=.9;SND.b=AC.createGain();SND.b.gain.value=0;src.connect(bp);bp.connect(SND.b);SND.b.connect(AC.destination);SND.bp=bp;SND.nb=0;SND.nh=0}
-  const on=S.sound&&R&&!R.paused&&!R.done&&R.speed<=5,v=on?R.me.v:0;
-  SND.w.gain.setTargetAtTime(on?clamp(v/14,0,1.2)**2*.16*(1-1.8*(R.me.sv||0)):0,ct,.35);SND.lp.frequency.setTargetAtTime(260+v*45,ct,.4);
+  const on=S.sound&&R&&!R.paused&&!R.done&&R.speed<=5;
   if(!on)return;const e=clamp((R.hr/S.pmax-.68)/.28,0,1);
   if(e>0&&ct>=SND.nb-.25){const t=Math.max(ct+.02,SND.nb),T=60/(20+e*28),g=SND.b.gain;
     for(const[a,len,f,vol]of[[0,.36,1500,.6],[.42,.46,850,1]]){SND.bp.frequency.setTargetAtTime(f,t+a*T,.05);g.setTargetAtTime(.012+.05*e*vol,t+a*T,.09);g.setTargetAtTime(0,t+(a+len*.6)*T,.12)}SND.nb=t+T}
@@ -1602,7 +1600,7 @@ function trainSummary(){
   <div class="btns">${fitBtn()}<button id="again" class="pri">Till start</button></div>`;
   endRide();
 }
-function endRide(){try{$('vid').pause()}catch(e){}R=null;try{if(SND.w){SND.w.gain.setTargetAtTime(0,AC.currentTime,.2)}}catch(e){}$('summary').classList.remove('hide');
+function endRide(){try{$('vid').pause()}catch(e){}R=null;$('summary').classList.remove('hide');
   $('again').onclick=()=>{$('summary').classList.add('hide');$('ride').classList.add('hide');$('setup').classList.remove('hide');renderSetup();scrollTo(0,0)};
   const nx=$('nextStage');if(nx)nx.onclick=()=>{$('summary').classList.add('hide');runStage(TOUR.stage+1)}}
 

@@ -295,7 +295,7 @@ async function run(id,field){
       else if(r.passT>R.t){P=own*1.08;pass=true}
       else if(!hd){P=follow(cap);r.pullT=0;const nd=X.powerFor(w.v,0,r.m,r.cda);
         if(w.me&&me.lead>16+r.ph*2&&T.pull&&g<4){r.passed=w;r.passT=R.t+9;me.lead=0} // har du dragit länge tar någon annan över
-        if(!w.derny&&nd<own*.88&&g<4){r.slow=(r.slow||0)+dt;if(r.slow>(T.pull?2.5:9)+r.ph){r.passed=w;r.passT=R.t+7;r.slow=0}}else r.slow=0}
+        if(!C.derny&&nd<own*.88&&g<4){r.slow=(r.slow||0)+dt;if(r.slow>(T.pull?2.5:9)+r.ph){r.passed=w;r.passT=R.t+7;r.slow=0}}else r.slow=0}
       else{P=own;r.pullT+=dt;const oth=R.all.some(o=>o!==r&&!o.done&&!o.derny&&ahead(r,o)<9);
         if(oth&&!kei&&r.pullT>(T.pull?r.pullMax*(.6+.4*T.pull):5)){r.swing=R.t+14;r.pullT=0;r.pullMax=12+rnd()*17}}
       if(kei&&!C.derny&&!fin&&hd)P=ftp*1.12;

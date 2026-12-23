@@ -59,7 +59,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .prof-svg{width:100%;height:46px;display:block}
 .go{margin-top:auto;min-height:50px;border:0;border-radius:12px;background:var(--acc);color:#140a05;font-weight:700;font-size:18px}
 .plan{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:2px}
-.planlbl{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}
+.planlbl{display:flex;gap:12px;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:4px}.planlbl span:last-child{white-space:nowrap}
+.x4 h3{margin:0;font-size:22px}.x4 h4{margin:16px 0 6px}.x4 p{margin:4px 0}.x4 .ok{color:#5fd08a}.x4adv{font-weight:600;margin-top:12px!important}
+.x4rpe{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.x4rpe button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#1a2420;color:var(--ink);font-weight:600}.x4rpe button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#140a05}
+.x4 input{width:100%;margin-top:4px;padding:10px 12px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#141d19;color:var(--ink)}
 .note{color:var(--mute);font-size:14px;margin-top:8px;max-width:760px}
 .credit{color:var(--mute);font-size:13px;margin-top:40px}
 .vid{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
@@ -288,6 +291,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <section>
         <h2>Vad vill du träna?</h2>
         <div class="goals" id="goals"></div>
+        <div id="x4box" class="hide" style="margin-top:14px"><div class="row" id="x4steps"></div><p class="note" id="x4note"></p></div>
         <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
       </section>
       <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="routes" id="routes"></div></section>
@@ -378,6 +382,6 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script src="city.js?v=20261222c"></script>
-<script src="app.js?v=20261222c"></script>
+<script src="app.js?v=20261223a"></script>
 </body>
 </html>

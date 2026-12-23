@@ -13,3 +13,5 @@ Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`
 Stadsrutter (Stockholm, Köpenhamn): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
 
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
+
+4×4: målet `x4` kör testet (4×4 min, 85–95 % av maxpuls, 3 min lugnt emellan) eller något av stegen dit, se `X4`. `x4Next` föreslår nästa steg efter puls och RPE. Passet sparas med `lvl`, `blk` (puls och watt per block), `rpe` och `mw` (watt avläst på cykeln).

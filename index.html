@@ -47,7 +47,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .route .pic{height:170px;background:center/cover;position:relative}
 .route .fit{position:absolute;z-index:1;top:12px;left:12px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
 .route .fit.top{background:var(--acc);color:#140a05}
-.surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#33475c;color:#fff}.surf.gravel{background:#8a5a2b}.surf.trail{background:#3f6b35}
+.surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#33475c;color:#fff}.surf.gravel{background:#8a5a2b}.surf.trail{background:#3f6b35}.surf.track{background:#8c5a1e}
 .route .pic .surf,.stages .surf{position:absolute;z-index:1;top:10px;right:10px;margin:0;padding:4px 10px;font-size:14px}.route .pic .surf{top:auto;right:auto;left:12px;bottom:12px}.route .fit{right:auto}
 .rgrp{margin-bottom:14px}.rgrp>.surf{margin:0 0 8px;font-size:14px;padding:4px 10px}#rfilt{margin-bottom:12px}
 .splat{position:absolute;z-index:1;pointer-events:none;background:radial-gradient(circle at 40% 35%,#5a3f26,#3a2614 70%);border-radius:58% 42% 63% 37%/45% 60% 40% 55%;animation:splat 3.5s ease-in forwards}@keyframes splat{0%{opacity:.85}60%{opacity:.7}100%{opacity:0;translate:0 26px}}
@@ -245,6 +245,10 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   #ride.race .card{padding:6px 10px}#ride.race .card .big{font-size:36px}#ride.race .card .big small{font-size:15px;margin-left:2px}#ride.race .card .tgt{font-size:12px;margin-top:0;line-height:1.25}
   .stats4 div{padding:4px 8px}.stats4 b{font-size:17px}.stats4 span{font-size:12px}
 }
+/* banlopp: ställningen i stället för avståndslinjen */
+.vst{display:flex;gap:6px;height:100%;align-items:center;padding:0 8px}.vst>div{flex:1 1 0;max-width:230px;display:grid;grid-template-columns:auto auto 1fr;column-gap:6px;align-items:center;background:#141d19;border-radius:10px;padding:4px 8px}
+.vst>div.me{background:#2a1a12;outline:1px solid var(--acc)}.vst>div.out{opacity:.5}.vst i{width:7px;height:20px;border-radius:2px}#gapline .vst b{position:static;transform:none;background:none;padding:0;font-size:18px;color:var(--ink);line-height:1}
+.vst span{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vst em{grid-column:3;font-style:normal;font-size:13px;color:var(--mute);line-height:14px;min-height:14px;white-space:nowrap}.vst u{text-decoration:none;color:var(--mute)}
 /* lä bakom hjulet framför */
 .draft{position:absolute;right:12px;bottom:64px;z-index:2;width:158px;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:14px;padding:6px 12px 9px;pointer-events:none;transition:background .3s,border-color .3s}
 .draft span{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -298,12 +302,13 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     </div>
     <div id="raceUI">
       <div id="chal"></div>
-      <section><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
+      <section id="rdurS"><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
       <section id="rrouteS"><h2>Vilken rutt?</h2><div id="rroutes"></div></section>
+      <section id="vevS" class="hide"><h2>Vilket banlopp?</h2><div class="goals" id="vevs"></div><div class="row" id="vlens" style="margin-top:12px"></div><p class="note" id="vnote"></p></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
-      <section><h2>Etapper</h2><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div></section>
+      <section><h2 id="stagesH">Etapper</h2><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div></section>
       <section><h2>Startfältet</h2><div class="field" id="field"></div>
         <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
         <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p>
@@ -381,7 +386,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="city.js?v=20261222c"></script>
-<script src="app.js?v=20261223a"></script>
+<script src="city.js?v=20261223"></script>
+<script src="velodrome.js?v=20261223"></script>
+<script src="app.js?v=20261223b"></script>
 </body>
 </html>

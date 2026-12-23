@@ -196,6 +196,25 @@ const EV={
   keirin:{n:'Keirin',laps:[6,6],d:'Sex cyklister bakom en motorcykel som ökar farten. Den kör av med tre varv kvar, sedan är det full spurt.',en:"Keirin. Sit behind the motorbike, stay calm. With three laps to go it pulls off, and then it's war."},
   ip:{n:'Förföljelse',laps:[16,16],d:'Du mot en motståndare, start på var sin sida av banan. 4 km för fullt. Kör ikapp hen eller sätt bästa tiden.',en:"Individual pursuit. Four kilometres, you against the rider on the other side. Start controlled, then hold it."},
   omni:{n:'Omnium',legs:['scratch','tempo','elim','points'],d:'Fyra lopp samma dag: scratch, temporace, utslagning och poänglopp. Flest poäng totalt vinner. Sparas mellan loppen.'}};
+// Guiden som fälls ut när man trycker på ett lopp. go = regler, how = så kör du, {h}/{f}/{s} = watt på hjul, vid FTP och i spurt
+const GUIDE={
+  scratch:{go:'Alla startar tillsammans och kör ett bestämt antal varv. Bara ordningen i mål räknas. Kör du ifrån och kommer ikapp klungan bakifrån leder du med ett varv.',
+    how:['Ligg på hjul som trea till femma. Där räcker ungefär {h} W.','Hamnar du först, släpp lite på trycket så kör någon annan fram.','Flytta fram med tre varv kvar och spurta när ungefär ett halvt varv återstår.'],miss:'Att dra klungan i flera varv och vara tom när spurten börjar.'},
+  tempo:{go:'De fem första varven är utan poäng. Sedan får den som är först över linjen 1 poäng, varje varv. Varvar du klungan får du 20 poäng, blir du varvad förlorar du 20.',
+    how:['Välj några varv att spurta på och vila på hjul däremellan.','Gå gärna direkt efter att någon annan har spurtat, då är farten lägre.','Ett par poäng räcker ofta långt, så ta dem du kan få billigt.'],miss:'Att jaga varje poäng. Då är benen slut efter halva loppet.'},
+  elim:{go:'Vartannat varv åker den som är sist över linjen ut. När två är kvar avgör sista spurten.',
+    how:['Ligg i främre halvan men inte först. På hjul räcker ungefär {h} W.','Titta på kartan: den visar hur långt det är till nästa utslagning och vem som ligger sist.','Flytta fram ett halvt varv före linjen, innan alla andra gör det.'],miss:'Att vänta för länge. Från sista plats måste du köra utanpå, och det är längre väg i kurvan.'},
+  points:{go:'Spurt var tionde varv ger 5, 3, 2 och 1 poäng till de fyra första. Sista spurten ger dubbelt. Varvar du klungan får du 20 poäng, blir du varvad förlorar du 20.',
+    how:['Klockan ringer när det är dags. Ta då ett bra hjul nära täten.','Spurta de sista 150 till 200 metrarna, med minst {s} W om du kan.','Vila på hjul direkt efteråt, runt {h} W. Hoppa över en spurt om du är trött.','Spara till sista spurten, den är värd mest.'],miss:'Att ta allt i första spurten. Loppet vinns av den som orkar hela vägen.'},
+  keirin:{go:'Sex cyklister ligger på rad bakom en motorcykel som ökar farten i tre varv. Startplatsen lottas. När motorcykeln kör av är det tre varv kvar och fritt fram.',
+    how:['Sitt lugnt på hjul bakom motorcykeln, det går inte att köra om där.','Ligger du långt bak, börja flytta fram när det är två varv kvar.','Ligger du långt fram, vänta till sista varvet och ge sedan allt, {s} W eller mer.'],miss:'Att spurta så fort motorcykeln kör av. Tre varv är för långt för full spurt.'},
+  ip:{go:'Du och en motståndare startar på var sin sida av banan och kör 4 km, 16 varv. Bäst tid vinner. Kör någon ikapp den andra är loppet slut.',
+    how:['Starta kontrollerat. Första varvet känns alltid lätt.','Håll jämnt tryck runt din FTP, ungefär {f} W. Det finns inget hjul att vila på.','Jämför varvtiderna och försök hålla dem lika. Öka de sista två varven.'],miss:'Att starta för hårt och tappa farten efter halva loppet.'},
+  omni:{go:'Scratch, temporace, utslagning och poänglopp i följd. Seger i något av de tre första ger 40 poäng, tvåan får 38, trean 36 och så vidare. I poängloppet läggs spurtpoängen till, och flest poäng totalt vinner.',
+    how:['Jämna placeringar slår en seger och ett dåligt lopp.','Lägg krutet på utslagningen, där är det lätt att åka ut tidigt.','Räkna inför poängloppet: är du nära täten räcker det med några bra spurter.','Du kan vila mellan loppen, ställningen sparas.'],miss:'Att tömma sig helt i scratchen när tre lopp återstår.'}};
+let gOpen=true;
+function guide(id){const g=GUIDE[id],S=X.S,W=k=>Math.round(S.pftp*k/5)*5,f=t=>t.replace('{h}',W(.73)).replace('{f}',W(1)).replace('{s}',W(1.5));
+  return`<div class="vguide" id="vguide"><h3>Reglerna</h3><p>${g.go}</p><h3>Så kör du</h3><ol>${g.how.map(t=>`<li>${f(t)}</li>`).join('')}</ol><p><b>Vanligaste misstaget:</b> ${g.miss}</p>${S.src==='hr'&&id!=='ip'?'<p><b>Med bara puls:</b> börja dina spurter lite tidigare, för pulsen ligger några sekunder efter benen.</p>':''}</div>`}
 const LENS=[['Kort','Halva distansen eller mindre'],['Full längd','Som på VM och OS']];
 const lapsOf=id=>EV[id].laps[X.S.vlen?1:0];
 const minOf=id=>{const v=X.steadySpeed(X.S.pftp*(id==='ip'?1:.98),0,X.S.pkg,CDA);return lapsOf(id)*LAP/Math.max(4,v)/60};
@@ -207,7 +226,7 @@ const savedOmni=()=>{const o=X.LS.get('spin-omnium',null);return o&&Array.isArra
 
 /* --- startsidan --- */
 function setup(){const $=X.$,S=X.S,id=evId(),so=id==='omni'?savedOmni():null;
-  $('vevs').innerHTML=Object.entries(EV).map(([k,e])=>`<button class="goal" data-ve="${k}" aria-pressed="${k===id}"><b>${e.n}</b><span>${e.d}</span></button>`).join('');
+  $('vevs').innerHTML=Object.entries(EV).map(([k,e])=>`<button class="goal" data-ve="${k}" aria-pressed="${k===id}" aria-expanded="${k===id&&gOpen}"><b>${e.n}<em class="vmore">${k===id&&gOpen?'Dölj':'Så kör du'}</em></b><span>${e.d}</span></button>${k===id&&gOpen?guide(k):''}`).join('');
   const one=id!=='omni'&&EV[id].laps[0]===EV[id].laps[1];
   $('vlens').innerHTML=one?'':LENS.map(([n],i)=>`<button class="chip" data-vl="${i}" aria-pressed="${(S.vlen?1:0)===i}">${n}</button>`).join('');
   const legs=EV[id].legs||[id],ln=so?so.len:S.vlen;const keep=S.vlen;S.vlen=ln;
@@ -434,5 +453,5 @@ function buildDerny(){const v=X.makeRider(0x1b1b1b,0xffd200,null),b=(w,h,d,c,x,y
 // Klockan som ringer för spurt och sista varvet
 function bell(n){const AC=X.AC;if(!AC||!X.S.sound||X.R.speed>5)return;for(let i=0;i<n*2;i++)for(const[f,a]of[[1180,.09],[2790,.05],[4210,.025]]){const t=AC.currentTime+i*.34,o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.0005,t+.9);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.95)}}
 
-return{init(ctx){X=ctx},course,build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
+return{init(ctx){X=ctx},pick(k){gOpen=k===evId()?!gOpen:true;X.S.vev=k},course,build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
 })();

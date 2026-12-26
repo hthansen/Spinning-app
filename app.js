@@ -463,7 +463,7 @@ const ttName=k=>{const[a,b]=k.split('@');return rName(a)+(b?` ${nf(b/1000)} km`:
 const bakKeys=()=>['spin-log','spin-ftp',...ttIds(lsKeys()).flatMap(k=>[ttKey(k),ttKey(k,true)])];
 async function exportBackup(){
   const data={};bakKeys().forEach(k=>{const v=LS.get(k,null);if(v)data[k]=v});
-  const prof={};['pmax','prest','pkg','pftp','name'].forEach(k=>prof[k]=S[k]);
+  const prof={};['pmax','prest','pkg','pftp','name'].forEach(k=>prof[k]=S[k]);if(S.look)prof.look=S.look;
   const day=new Date().toLocaleDateString('sv-SE');
   const ok=await shareFile(new Blob([JSON.stringify({app:'spinning',v:1,date:new Date().toISOString(),prof,data})],{type:'application/json'}),`spinning-historik-${day}.json`,'Säkerhetskopian sparas bland dina hämtade filer.');
   if(ok){LS.set('spin-bak',day);renderHist()}}
@@ -483,7 +483,7 @@ async function importBackup(file){
     for(const id of ttIds(Object.keys(D)))for(const test of[false,true]){const n=D[ttKey(id,test)];if(!n)continue;const c=ttLoad(id,test),hk=new Set(c.hist.map(h=>h.date+h.time));
       const nb=cleanTT(n.best),hist=[...c.hist,...arr(n.hist).map(cleanTT).filter(h=>h&&!hk.has(h.date+h.time))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).slice(-30);
       ttSave(id,{best:nb&&(!c.best||nb.time<c.best.time)?nb:c.best,hist},test)}
-    if(empty&&o.prof){['pmax','prest','pkg','pftp'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(o.prof.name)S.name=str(o.prof.name,24);save()}
+    if(empty&&o.prof){['pmax','prest','pkg','pftp'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(o.prof.name)S.name=str(o.prof.name,24);if(o.prof.look)S.look=LOOK.clean(o.prof.look);save()}
     renderSetup();toast(add.length?`${add.length} pass inlästa.`:'Alla pass i filen fanns redan här.');
   }catch(e){toast('Filen gick inte att läsa. Välj en säkerhetskopia från den här appen.')}}
 
@@ -538,6 +538,7 @@ function renderSetup(){
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('lookS').innerHTML=LOOK.card();
   $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
@@ -582,8 +583,8 @@ function renderSetup(){
   $('tsum').classList.toggle('hide',!isT);
   $('mixBox').innerHTML=isT?'<button class="vbtn" id="mixGo">Blanda om etapperna</button>':'';
   $('fieldNew').classList.toggle('hide',!!(rt.tt||so));
-  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).slice().sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
-    `<div style="outline:1px solid var(--acc)"><i style="background:var(--acc)"></i><b>Du</b><span>${nf(S.pftp/(S.pkg-8),1)} W/kg</span></div>`;
+  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).map(r=>r.mate?{...r,team:LOOK.team()}:r).sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
+    `<div style="outline:1px solid var(--acc)"><i style="background:linear-gradient(${LOOK.team()[0]} 60%,${LOOK.team()[1]} 60%)"></i><b>Du</b><span>${nf(S.pftp/(S.pkg-8),1)} W/kg</span></div>`;
   const top=S.mode==='race'?rt.stages[0]:list[0].r.id;
   $('hero').style.backgroundImage=`url(data/${top}-sat.jpg)`;
 }
@@ -897,7 +898,7 @@ function skyEnv(){if(SKYENV)return SKYENV;
     c.fillStyle='#2b3a22';for(let x=0;x<w;x+=5){const t=5+Math.random()*17;c.beginPath();c.moveTo(x-5,h/2);c.lineTo(x,h/2-t);c.lineTo(x+5,h/2);c.fill()}});
   SKYENV.mapping=THREE.EquirectangularReflectionMapping;return SKYENV}
 // lerstänk på tröja, ben och ram i terrängen
-function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,w,h);for(let i=0;i<90*k;i++){g.fillStyle=`rgba(${58+Math.random()*30},${38+Math.random()*20},${20+Math.random()*14},.85)`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.8+Math.random()**3*6,0,7);g.fill()}})}
+function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{if(typeof c==='function')c(g,w,h);else{g.fillStyle='#'+new THREE.Color(c).getHexString();g.fillRect(0,0,w,h)}for(let i=0;i<90*k;i++){g.fillStyle=`rgba(${58+Math.random()*30},${38+Math.random()*20},${20+Math.random()*14},.85)`;g.beginPath();g.arc(Math.random()*w,Math.random()*h,.8+Math.random()**3*6,0,7);g.fill()}})}
 // Vattenpölar med lerig kant, var och en med egen form. W.puddles används för stänk när någon cyklar igenom
 function buildPuddles(d){
   const trail=SURFK==='trail',v=[],nr=[],col=[],idx=[],list=[],n=16,rnd=Math.random;
@@ -1092,36 +1093,42 @@ function buildWoods(d){
 
 /* ---------- 3D cyclists ---------- */
 function polkaTex(){return canvasTex(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#d8202f';for(let y=0;y<4;y++)for(let x=0;x<4;x++){c.beginPath();c.arc(x*32+(y%2?24:8),y*32+16,9,0,7);c.fill()}})}
-function makeRider(c1,c2,name,polka){
-  if(GFX.active)return GFX.rider(c1,c2,name,polka);
+// lk = dina egna val från look.js. Ledartröjor i etapplopp går före tröjans färg och mönster (c1 och polka)
+function makeRider(c1,c2,name,polka,lk){return GFX.active?GFX.rider(c1,lk?lk.detail:c2,name,polka,lk):stdRider(c1,c2,name,polka,lk)}
+const myRider=(jer,polka)=>{const l=LOOK.get();if(jer){l.jersey=l.detail=jer;l.pat='plain'}return makeRider(l.jersey,l.detail,null,polka,l)};
+function stdRider(c1,c2,name,polka,lk){
   const g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const M=(c,mud=0)=>mud&&isDirt()?new THREE.MeshLambertMaterial({map:muddyTex(c,mud)}):new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta
-  const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1,.5),shorts=M(0x151515,.8),skin=M(0xd9a07a),shin=M(0xd9a07a,1.5),frame=M(c2,1.2),black=M(isDirt()?0x2e2014:0x111111),helm=M(c2);
+  const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1,.5),shorts=M(lk?lk.shorts:0x151515,.8),sk=lk?lk.skin:0xd9a07a,skin=M(sk),shin=M(sk,1.5),frame=M(lk?lk.frame:c2,1.2),black=M(isDirt()?0x2e2014:0x111111),helm=M(lk?lk.helmet:c2);
+  const pat=lk&&!polka&&lk.pat!=='plain',body=pat?new THREE.MeshLambertMaterial({map:isDirt()?muddyTex(LOOK.draw(lk),.5):canvasTex(64,64,LOOK.draw(lk))}):jersey,arm2=pat&&(lk.pat==='half'||lk.pat==='hoops')?M(lk.detail,.5):jersey,fork=lk?M(lk.trim,1.2):frame,tape=lk?M(lk.tape):black;
   const seg=(mat,r)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.9,1,7),mat);m.castShadow=true;bodyG.add(m);return m};
   const place=(m,a,b)=>{const dir=new THREE.Vector3().subVectors(b,a);const L=dir.length();m.position.copy(a).addScaledVector(dir,.5);m.scale.set(1,L,1);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize())};
   const V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const rear=V(0,.34,-.5),front=V(0,.34,.52),crank=V(0,.3,0),saddle=V(0,.98,-.17),stem=V(0,1.0,.42);
   [rear,front].forEach(p=>{const w=new THREE.Mesh(new THREE.TorusGeometry(SURFK==='road'||SURFK==='track'?.33:.34,SURFK==='road'||SURFK==='track'?.022:.05,6,28),black);w.position.copy(p);w.rotation.y=Math.PI/2;w.castShadow=true;bodyG.add(w);
-    const rim=new THREE.Mesh(new THREE.CircleGeometry(.31,20),new THREE.MeshLambertMaterial(SURFK==='track'?{color:p===rear?0x15181b:0x2a2e32,side:THREE.DoubleSide}:{color:0x888888,transparent:true,opacity:.18,side:THREE.DoubleSide}));rim.position.copy(p);rim.rotation.y=Math.PI/2;bodyG.add(rim)});
-  [[crank,saddle],[crank,stem],[saddle,stem],[crank,rear],[saddle,rear],[stem,front]].forEach(([a,b])=>place(seg(frame,.02),a,b));
-  const bar=new THREE.Mesh(new THREE.BoxGeometry(.42,.03,.05),black);bar.position.set(0,1.0,.5);bodyG.add(bar);
+    const rim=new THREE.Mesh(new THREE.CircleGeometry(.31,20),new THREE.MeshLambertMaterial(SURFK==='track'?{color:lk?new THREE.Color(lk.rims).convertSRGBToLinear():p===rear?0x15181b:0x2a2e32,side:THREE.DoubleSide}:{color:0x888888,transparent:true,opacity:.18,side:THREE.DoubleSide}));rim.position.copy(p);rim.rotation.y=Math.PI/2;bodyG.add(rim);
+    if(lk&&SURFK!=='track'){const q=new THREE.Mesh(new THREE.TorusGeometry(.295,.016,6,28),M(lk.rims,.8));q.position.copy(p);q.rotation.y=Math.PI/2;bodyG.add(q)}});
+  if(lk){const s=new THREE.Mesh(new THREE.BoxGeometry(.12,.04,.25),tape);s.position.set(0,.985,-.19);bodyG.add(s);const b=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.17,8),fork);b.position.set(0,.66,.16);b.rotation.x=.54;bodyG.add(b)}
+  [[crank,saddle],[crank,stem],[saddle,stem],[crank,rear],[saddle,rear],[stem,front]].forEach(([a,b])=>place(seg(b===front?fork:frame,.02),a,b));
+  const bar=new THREE.Mesh(new THREE.BoxGeometry(.42,.03,.05),tape);bar.position.set(0,1.0,.5);bodyG.add(bar);
   const hip=V(0,1.02,-.16),sh=V(0,1.38,.3),head=V(0,1.52,.43);
-  const torso=seg(jersey,.17),up=[torso];place(torso,hip,sh);
+  const torso=seg(body,.17),up=[torso];place(torso,hip,sh);
   const hd=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),skin);hd.position.copy(head);bodyG.add(hd);
   const hm=new THREE.Mesh(new THREE.SphereGeometry(.125,12,8,0,Math.PI*2,0,Math.PI/2),helm);hm.position.copy(head).add(V(0,.02,-.02));hm.scale.set(1,.9,1.25);hm.castShadow=true;bodyG.add(hm);
-  const arms=[-1,1].map(s=>({s,a:seg(jersey,.045),b:seg(skin,.04)}));
+  const arms=[-1,1].map(s=>({s,a:seg(s>0?arm2:jersey,.045),b:seg(skin,.04)}));
   // st: 0 = sittande, 1 = ur sadeln. dr: 0 = händerna på reglagen, 1 = nere i bocken i hög fart
   const upper=(st,dr)=>{const H=V(0,hip.y+.13*st,hip.z+.2*st),Sh=V(0,sh.y+.07*st-.1*dr,sh.z+.1*st+.05*dr);place(torso,H,Sh);
     hd.position.set(0,Sh.y+.14,Sh.z+.13);hm.position.set(0,Sh.y+.16,Sh.z+.11);
     arms.forEach(({s,a,b})=>{const sp=V(.17*s,Sh.y-.03,Sh.z-.02),hand=V(.2*s,1.01-.05*dr,.5),el=V(.22*s,(sp.y+hand.y)/2-.05*(1-st),(sp.z+hand.z)/2+.02);place(a,sp,el);place(b,el,hand)});R.hipNow=H};
-  const legs=[-1,1].map(s=>({s,th:seg(shorts,.07),sh:seg(shin,.05)}));
+  const sock=lk&&M(lk.socks,1.5),shoe=lk&&M(lk.shoes,1.5);
+  const legs=[-1,1].map(s=>({s,th:seg(shorts,.07),sh:seg(shin,.05),so:lk&&seg(sock,.052),fo:lk&&(()=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.075,.06,.23),shoe);m.castShadow=true;bodyG.add(m);return m})()}));
   let label=null;
   if(name){const t=labelTex(name,'rgba(0,0,0,.55)','#ffffff',256,48,30);label=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthWrite:false,transparent:true}));label.scale.set(1.6,.3,1);label.position.y=2.05;g.add(label)}
   const R={g,bodyG,legs,crank,hip,phase:Math.random()*6,label,st:0,dr:0};
   R.pose=(ang,st=0,dr=0)=>{if(!R.hipNow||Math.abs(st-R.st)>.01||Math.abs(dr-R.dr)>.01){R.st=st;R.dr=dr;upper(st,dr)}const hip=R.hipNow;legs.forEach(L=>{const a=ang+(L.s>0?0:Math.PI);const foot=V(.11*L.s,crank.y-Math.sin(a)*.17,crank.z+Math.cos(a)*.17);
     const hp=V(.1*L.s,hip.y,hip.z);const dv=new THREE.Vector3().subVectors(foot,hp);const dd=Math.min(.88,dv.length());const l1=.46,l2=.46;
     const ca=Math.acos(Math.min(1,Math.max(-1,(l1*l1+dd*dd-l2*l2)/(2*l1*dd))));const base=Math.atan2(dv.z,-dv.y);const kneeA=base+ca;
-    const knee=V(hp.x,hp.y-Math.cos(kneeA)*l1,hp.z+Math.sin(kneeA)*l1);place(L.th,hp,knee);place(L.sh,knee,foot)})};
+    const knee=V(hp.x,hp.y-Math.cos(kneeA)*l1,hp.z+Math.sin(kneeA)*l1);place(L.th,hp,knee);place(L.sh,knee,foot);if(L.so){place(L.so,knee.clone().lerp(foot,.6),foot);L.fo.position.set(foot.x,foot.y-.015,foot.z+.05)}})};
   R.pose(0);
   return R;
 }
@@ -1598,7 +1605,7 @@ async function startTraining(id){
   const d=await enterRide(id,'train');
   const plan=buildPlan(S.goal,S.dur);
   const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0};
-  me.v3d=makeRider(0xff6a2b,0x222222,null);scene.add(me.v3d.g);
+  me.v3d=myRider();scene.add(me.v3d.g);
   R={kind:'train',id,d,plan,me,all:[me],speed:1,total:plan.reduce((a,s)=>a+s.sec,0),t:0,hr:S.prest+30,cad:0,effort:0,gear:6,paused:false,laps:0,start:Date.now(),rec:[],p3:[],goal:S.goal,lvl:x4Lvl(S.x4),sk:[],
     log:{hr:[],zone:[0,0,0,0,0],inZone:0,gain:0,lastEle:d.ele[0],maxHr:0}};
   // steep sections for hill intervals
@@ -1737,11 +1744,11 @@ async function runStage(si,tt){
   const chal=tt&&CHAL&&CHAL.r===id?CHAL:null;
   const d=await enterRide(id,'race',chal?courseLen(id,chal.l/10):courseFor(id,TOUR.rt.dur,disc),tt);
   const J=jerseys(),multi=TOUR.rt.stages.length>1,solo=tt||itt,narrow=SURFK==='trail',laneMax=narrow?.85:SURFK==='gravel'?1.7:2.1;
-  const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0,ftp:S.pftp,wp:20000,wbal:20000,sv:0,team:['#ff6a2b','#222'],jer:jerOf(J,'Du')};
+  const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0,ftp:S.pftp,wp:20000,wbal:20000,sv:0,team:LOOK.team(),jer:jerOf(J,'Du')};
   const col=r=>r.jer?JER[r.jer]:r.team[0];
-  me.v3d=makeRider(col(me),0x222222,null,me.jer==='p');scene.add(me.v3d.g);
+  me.v3d=myRider(me.jer&&JER[me.jer],me.jer==='p');scene.add(me.v3d.g);
   // Dagsform och humör lottas för varje etapp: samma ryttare är aldrig riktigt likadan två gånger
-  const ai=(tt?[]:TOUR.field).map((f,i)=>{const T=TY(f);return{...f,dist:-(Math.floor((i+1)/4))*2.2,v:0,wbal:f.wp,lane:((i+1)%4-1.5)*Math.min(1.1,laneMax*.6),laneB:(Math.random()*2-1)*laneMax*.6,
+  const ai=(tt?[]:TOUR.field).map((f,i)=>{const T=TY(f);return{...f,team:f.mate?LOOK.team():f.team,dist:-(Math.floor((i+1)/4))*2.2,v:0,wbal:f.wp,lane:((i+1)%4-1.5)*Math.min(1.1,laneMax*.6),laneB:(Math.random()*2-1)*laneMax*.6,
     form:f.mate?1:1+clamp(gauss()*.025,-.055,.055),mood:.5+Math.random(),spT:(f.type==='sprint'?13:f.type==='attack'?26:18)*(.8+Math.random()*.5),
     cda:.32*Math.pow(f.kg/Math.max(45,S.pkg-8),.75),ttp:(.955+Math.random()*.045)*T.tt,ph:Math.random()*6,state:'pace',until:0,pullT:0,pullMax:12+Math.random()*30,swing:0,ign:{},cad:90,done:false,time:0,off:0,jer:jerOf(J,f.name)}});
   let ghost=null;const ttId=id+(d.cut?'@'+d.cut:''),TT=tt?ttLoad(ttId):null;
@@ -2043,9 +2050,11 @@ function finishStage(){
   endRide();
 }
 
+// Förhandsvisningen visar alltid cyklisten på torr asfalt, vilken rutt man än körde senast
+LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
 VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[1]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
-  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,crowd,cheer,makeRider,mergeGeos,canvasTex,marker:drawProfileMarker,
+  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,crowd,cheer,makeRider,myRider,mergeGeos,canvasTex,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});
 routeData.velodrom=VELO.course(20);

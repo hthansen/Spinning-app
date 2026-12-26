@@ -20,7 +20,7 @@ const ROUTES=[
  {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'sydney',name:'Sydney',where:'Runda från Operahuset, Australien',tag:'Harbour Bridge åt båda hållen, Luna Park, The Rocks, Queen Victoria Building och Botaniska trädgården',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'valkenburg',name:'Cauberg',where:'Runda från Valkenburg, Nederländerna',tag:'Klassikerbackar som i Amstel Gold Race: Geulhemmerberg, Bemelerberg och Cauberg till mål',steep:4,pins:0,finish:'FINISH',loop:true,kind:'hill'},
- {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat'},
+ {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat',mask:true},
  {id:'velodrom',name:'Velodromen',where:'Inomhusbana',tag:'250 meter träbana med 42 graders dosering i kurvorna',steep:0,pins:0,finish:'MÅL',surf:'track',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
@@ -807,7 +807,7 @@ function buildWorld(id,course,A,gfx){
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
   camera=new THREE.PerspectiveCamera(60,1,.5,120000);
   // sky dome
-  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,id,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
+  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,id,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize,surf:SURFK});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:new THREE.Vector3(-.4,.55,.35).normalize()}},
     vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform vec3 sun;varying vec3 vd;void main(){float h=max(vd.y,0.0);vec3 top=vec3(.17,.38,.75),hor=vec3(.81,.87,.91);
@@ -824,33 +824,34 @@ function buildWorld(id,course,A,gfx){
   scene.add(sunL);scene.add(sunL.target)}
   const detail=noiseTex();detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.encoding=THREE.LinearEncoding;
   const N=d.N,size=d.size;
-  W={...W,d,N,size,dem:new Float32Array(A.dem.length)};
+  W={...W,nat:false,d,N,size,dem:new Float32Array(A.dem.length)};
   for(let i=0;i<A.dem.length;i++)W.dem[i]=A.dem[i]/(d.dq||2);
   // road heights: smoothed terrain along the route
   const n=d.x.length,rh=new Float32Array(n);
   for(let i=0;i<n;i++)rh[i]=terrainH(d.x[i],d.y[i]);
   for(let pass=0;pass<3;pass++){const c=rh.slice();for(let i=0;i<n;i++){let s=0,k=0;for(let j=-4;j<=4;j++){const q=i+j;if(q>=0&&q<n){s+=c[q];k++}}rh[i]=s/k}}
   if(d.rh)rh.set(d.rh); // färdig vägprofil med broar
-  W.rh=rh;
+  W.rh=rh;const nat=W.nat=!!(gfx&&W.gfx.nat);
   // carve terrain under the road
   const cell=size/(N-1);
-  for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
+  if(!nat)for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
     for(let a=Math.floor(gx)-3;a<=Math.ceil(gx)+3;a++)for(let b=Math.floor(gy)-3;b<=Math.ceil(gy)+3;b++){if(a<0||b<0||a>=N||b>=N)continue;
       const dx=(a-gx)*cell,dy=(b-gy)*cell,dist=Math.hypot(dx,dy);const r0=(SURFK==='trail'?1.5:SURFK==='gravel'?3.5:SURFK==='city'?4.5:6)+cell*.75,r1=r0+cell*1.2;if(dist>r1)continue;const k=b*N+a;
       const t=Math.max(0,Math.min(1,(dist-r0)/(r1-r0)));const target=rh[i]-.8;W.dem[k]=Math.min(W.dem[k],target+(W.dem[k]-target)*t*t)}}
   // inner terrain
   const tex=new THREE.Texture(A.img);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
+  if(nat){W.gfx.pts=roadPts(d);W.gfx.satT=tex;NAT.terrain({dem:W.dem,N,size,tex,img:A.img,otex,odem:A.odem,osz,mask:A.mask})}else{
   const geo=new THREE.PlaneGeometry(size,size,N-1,N-1);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,W.dem[i]);geo.computeVertexNormals();
   const ter=new THREE.Mesh(geo,A.mask?(gfx?GFX:CITY).water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;ter.userData.noenv=1;scene.add(ter);
   // outer terrain (to the horizon)
-  const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
   const og=new THREE.PlaneGeometry(osz,osz,on-1,on-1);og.rotateX(-Math.PI/2);const op=og.attributes.position;
   for(let i=0;i<op.count;i++){let h=A.odem[i]/2-500;const x=op.getX(i),z=op.getZ(i);const inside=Math.max(Math.abs(x),Math.abs(z))<size/2-cell;if(inside)h-=60;op.setY(i,h)}
-  og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})));
+  og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})))}
   // road
   buildRoad(d,rh);
-  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd)buildTrees(d,A.img);
+  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd&&!nat)buildTrees(d,A.img);
   buildProps(id,d,rh);
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
@@ -859,31 +860,33 @@ function buildWorld(id,course,A,gfx){
   resize();
 }
 function terrainH(x,y){
-  if(W.velo)return 0;
+  if(W.velo)return 0;if(W.nat)return NAT.grund(x,y);
   const {N,size,dem}=W;const fx=(x/size+.5)*(N-1),fy=(.5-y/size)*(N-1);
   const i=Math.max(0,Math.min(N-2,Math.floor(fx))),j=Math.max(0,Math.min(N-2,Math.floor(fy)));const tx=Math.min(1,Math.max(0,fx-i)),ty=Math.min(1,Math.max(0,fy-j));
   return dem[j*N+i]*(1-tx)*(1-ty)+dem[j*N+i+1]*tx*(1-ty)+dem[(j+1)*N+i]*(1-tx)*ty+dem[(j+1)*N+i+1]*tx*ty;
 }
 function routeFrame(d,dist){ // position + unit tangent
   if(d.frame)return d.frame(dist);
-  const x=lerpArr(d.x,dist),y=lerpArr(d.y,dist);
+  const x=W.nat?crArr(d.x,dist):lerpArr(d.x,dist),y=W.nat?crArr(d.y,dist):lerpArr(d.y,dist);
   const x2=lerpArr(d.x,Math.min(d.total,dist+12)),y2=lerpArr(d.y,Math.min(d.total,dist+12)),x1=lerpArr(d.x,Math.max(0,dist-12)),y1=lerpArr(d.y,Math.max(0,dist-12));
   let tx=x2-x1,ty=y2-y1;if(Math.abs(tx)+Math.abs(ty)<.5){tx=lerpArr(d.x,dist-10)-lerpArr(d.x,dist-30);ty=lerpArr(d.y,dist-10)-lerpArr(d.y,dist-30)}const L=Math.hypot(tx,ty)||1;return{x,y,h:lerpArr(W.rh,dist),tx:tx/L,ty:ty/L};
 }
+// mjuk kurva genom punkterna (var tionde meter)
+const crArr=(a,s)=>{const n=a.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),t=Math.max(0,Math.min(1,s/10-i)),p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],u=a[Math.min(n,i+2)];return .5*(2*q+(r-p)*t+(2*p-5*q+4*r-u)*t*t+(3*q-p-3*r+u)*t*t*t)};
+function roadPts(d){const o=[];for(let s=0;s<=d.total;s+=2.5){const f=routeFrame(d,s);if(SURFK==='city'){f.x=crArr(d.x,s);f.y=crArr(d.y,s)}o.push([f.x,f.y,f.h,f.tx,f.ty,s])}return o} // mjuka gathörn
 function buildRoad(d,rh){
-  // finer resampling (2.5 m) for smooth curves
-  const step=2.5,pts=[];const cr=(a,s)=>{const n=a.length-1,i=Math.min(n-1,Math.floor(s/10)),t=s/10-i,p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],u=a[Math.min(n,i+2)];return .5*(2*q+(r-p)*t+(2*p-5*q+4*r-u)*t*t+(3*q-p-3*r+u)*t*t*t)};
-  for(let s=0;s<=d.total;s+=step){const f=routeFrame(d,s);if(SURFK==='city'){f.x=cr(d.x,s);f.y=cr(d.y,s)} // mjuka gathörn
-    pts.push([f.x,f.y,f.h,f.tx,f.ty,s])}
+  if(W.nat&&!isDirt())return NAT.road(W.gfx.pts,W.gfx.satT);
+  const pts=roadPts(d);
   const across=SURFK==='trail'?[[-1.7,-.35,0],[-1.1,0,.1],[-.6,0,.22],[.6,0,.78],[1.1,0,.9],[1.7,-.35,1]]
     :SURFK==='city'?[[-5.2,-.25,0],[-4.4,0,.03],[-3.2,0,.2],[3.2,0,.8],[4.4,0,.97],[5.2,-.25,1]]
     :SURFK==='gravel'?[[-3.8,-.7,0],[-2.9,0,.05],[-2.1,0,.2],[2.1,0,.8],[2.9,0,.95],[3.8,-.7,1]]
     :[[-6.2,-1.4,0],[-4.6,0,.02],[-3.2,0,.2],[3.2,0,.8],[4.6,0,.98],[6.2,-1.4,1]]; // offset,dh,u
+  if(W.nat)for(const a of across)if(a[1]<0)a[1]=SURFK==='trail'?-.10:-.16; // ligger i nivå med marken
   const v=[],uv=[],idx=[],col=[];const C=across.length;
   pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/(isDirt()?16:8))});
     if(i<pts.length-1)for(let k=0;k<C-1;k++){const a=i*C+k,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}});
-  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();if(W.gfx)g=MARK.roadGeo(pts);
-  if(isDirt()){const road=new THREE.Mesh(g,mudMaterial(SURFK));road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();if(W.gfx&&!W.nat)g=MARK.roadGeo(pts);
+  if(isDirt()){const mm=mudMaterial(SURFK),road=new THREE.Mesh(g,W.nat?NAT.mud(mm):mm);road.renderOrder=W.nat?-1:0;road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
   const rt=SURFK==='city'?CITY.street(canvasTex):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
     const x0=w*.2,x1=w*.8;c.fillStyle='#3a3c3f';c.fillRect(x0,0,x1-x0,h);
     for(let k=0;k<5000;k++){const g2=40+Math.random()*50;c.fillStyle=`rgba(${g2},${g2},${g2+3},.5)`;c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,2,2)}
@@ -955,7 +958,7 @@ function buildPuddles(d){
     for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(o,o+1+i,o+1+j);for(let q=0;q<2;q++){const e=o+1+q*n;idx.push(e+i,e+n+i,e+j,e+j,e+n+i,e+n+j)}}
     list.push({s,off,a,b})}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));g.setIndex(idx);
-  const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,specular:0xffffff,shininess:160,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  const pm=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,specular:0xffffff,shininess:160,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),m=new THREE.Mesh(g,W.nat?NAT.puddle(pm):pm);
   m.receiveShadow=true;scene.add(m);W.puddles=list;
 }
 // Lera som sprutar från hjulen, mest genom pölarna, och stänk på "linsen" när du själv kör igenom en
@@ -1030,12 +1033,12 @@ function buildProps(id,d,rh){
     if(dot<-.4){if(!pins.length||s-pins[pins.length-1].s>140)pins.push({s,cross:a.tx*b.ty-a.ty*b.tx});else if(dot<pins[pins.length-1].dot)pins[pins.length-1]={s,cross:a.tx*b.ty-a.ty*b.tx,dot}}
     if(pins.length&&pins[pins.length-1].dot===undefined)pins[pins.length-1].dot=dot}
   // roadside reflector posts every 25 m, low stone walls on the outside of hairpins
-  if(SURFK==='road'){const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
+  if(SURFK==='road'&&!W.nat){const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
     const pm=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0xf2f2ee}),n);const M=new THREE.Matrix4();let i=0;
     for(let s=10;s<d.total-10&&i<n;s+=step)for(const side of[-1,1]){const f=routeFrame(d,s);M.makeTranslation(f.x-f.ty*5.4*side,f.h-.05,-(f.y+f.tx*5.4*side));pm.setMatrixAt(i++,M)}
     pm.count=i;pm.castShadow=true;scene.add(pm);
     const bg=new THREE.BoxGeometry(.1,.16,.16);bg.translate(0,.82,0);const bm=new THREE.InstancedMesh(bg,new THREE.MeshBasicMaterial({color:0xd81e2a}),n);for(let k=0;k<i;k++){pm.getMatrixAt(k,M);bm.setMatrixAt(k,M)}bm.count=i;scene.add(bm)}
-  if(SURFK==='road'){const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
+  if(SURFK==='road'&&!W.nat){const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
     pins.forEach(p=>{for(let s=p.s-45;s<=p.s+45;s+=2.5){if(s<0||s>d.total)continue;segs.push([s,p.cross>0?-1:1])}});
     const wm=new THREE.InstancedMesh(wallGeo,new THREE.MeshLambertMaterial({color:0x9a958a}),Math.max(1,segs.length));const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),U=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),Sc=new THREE.Vector3(1,1,1);
     segs.forEach(([s,side],i)=>{const f=routeFrame(d,s);Q.setFromAxisAngle(U,Math.atan2(f.tx,-f.ty));P.set(f.x-f.ty*5.9*side,f.h-.1,-(f.y+f.tx*5.9*side));M.compose(P,Q,Sc);wm.setMatrixAt(i,M)});
@@ -1043,11 +1046,11 @@ function buildProps(id,d,rh){
   const cnt=Math.min(pins.length,R0.pins);
   pins.slice(-cnt).forEach((p,i)=>{const num=cnt-i;const g=new THREE.Group();
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.4,6),poleM);pole.position.y=1.2;g.add(pole);
-    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
-    place(g,p.s,p.cross>0?-1:1,7.5)});
-  if(isDirt())buildWoods(d);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;board.rotation.y=Math.PI;g.add(board);
+    place(g,p.s,p.cross>0?-1:1,W.nat?5.4:7.5)});
+  if(isDirt()&&!W.nat)buildWoods(d);
   if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex,gfx:W.gfx?GFX:null});
-  roadPaint(d,/Italien/.test(R0.where));buildVerge(d);
+  roadPaint(d,/Italien/.test(R0.where));if(!W.nat)buildVerge(d);
 }
 // kilometerbågar, flamme rouge, mål och publik. at = visas bara när ryttaren närmar sig (banan kan gå flera varv)
 function timed(g,at){g.userData.at=at;W.timed.push(g);return g}
@@ -1084,8 +1087,8 @@ function roadPaint(d,it){
     return new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})});
   for(let s=200,k=0;s<d.total-40;s+=20){const late=d.total-s<3000,steep=gradeAt(d,s)>.085;if(Math.random()>(late?.14:steep?.05:.004))continue;
     // följer vägytan: fyra hörn längs vägen
-    const w=1.5,v=[],uv=[],n=4;for(let i=0;i<=n;i++){const f=routeFrame(d,s+i*1.5);for(const o of[-w,w]){v.push(f.x-f.ty*o,f.h+.07,-(f.y+f.tx*o));uv.push(o<0?1:0,i/n)}}
-    const idx=[];for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
+    const w=1.5,v=[],uv=[],n=4;for(let i=0;i<=n;i++){const f=routeFrame(d,s+i*1.5);for(const o of[-w,0,w]){v.push(f.x-f.ty*o,f.h+(W.nat?.105-.009*Math.abs(o):.07),-(f.y+f.tx*o));uv.push(.5-o/w/2,i/n)}} // nya vägen är välvd
+    const idx=[];for(let i=0;i<n;i++)for(const a of[i*3,i*3+1])idx.push(a,a+3,a+1,a+1,a+3,a+4);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,mats[k++%mats.length]);m.receiveShadow=true;scene.add(m);s+=30}
 }
@@ -1177,7 +1180,7 @@ function stdRider(c1,c2,name,polka,lk){
   return R;
 }
 
-// knappen som byter ljus under passet (bara rutter med den nya grafiken)
+// knappen som byter ljus under passet (när den nya grafiken är på)
 function lightBtn(){const L=GFX.LIGHT[GFX.light];$('lightb').textContent=L.i;$('lightb').setAttribute('aria-label','Byt ljus. Nu: '+L.n)}
 function nextLight(){const k=Object.keys(GFX.LIGHT),n=k[(k.indexOf(GFX.light)+1)%k.length];S.light=n;save();toast(GFX.setLight(n).n);lightBtn()}
 /* ---------- ride state (shared) ---------- */
@@ -1423,7 +1426,7 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
-  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load())}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load(ROUTES.find(r=>r.id===id)?.surf==='city'))}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
   buildWorld(id,d,A,gfx);$('ride').classList.toggle('velo',!!W.velo);
   camPos=null;$('lightb').classList.toggle('hide',!gfx||!!d.velo);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();

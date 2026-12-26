@@ -6,15 +6,16 @@ const N=512,LAG=7,HALF=3.41,KERB=.12,STEP=2.5; // halva körbanan, kantstenens h
 // hur mycket varje lager buktar: asfalt, plattor, gatsten, gräs, grus, puts, tegel
 const BUMP=[.8,1.5,2.6,1.6,1.4,.5,1.7];
 async function load(){if(img)return img;const f=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u});return img=await Promise.all([f('data/mark.webp'),f('data/markh.webp')])}
-function textures(renderer){
-  if(tex&&tex.r===renderer)return tex;
-  const px=i=>{const c=document.createElement('canvas');c.width=N;c.height=N*LAG;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);return g.getImageData(0,0,N,N*LAG).data};
+// nat = berg och skogsmark i stället för plattor och puts (bergen och skogen har inga hus)
+function textures(renderer,nat){
+  if(tex&&tex.r===renderer&&tex.nat===!!nat)return tex;if(tex)tex.D.dispose(),tex.N.dispose();
+  const px=(i,e)=>{const c=document.createElement('canvas');c.width=N;c.height=N*LAG;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(i,0,0);if(e){g.drawImage(e,0,0,N,N,0,N,N,N);g.drawImage(e,0,N,N,N,0,N*5,N,N)}return g.getImageData(0,0,N,N*LAG).data};
   const mk=d=>{const t=new T.DataArrayTexture(d,N,N,LAG);t.format=T.RGBAFormat;t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;return t};
-  const D=new Uint8Array(px(img[0]).buffer),h=px(img[1]),n=new Uint8Array(D.length);
-  for(let l=0;l<LAG;l++){const o=l*N*N,k=BUMP[l]*2.2;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(a,b)=>h[(o+((b+N)%N)*N+((a+N)%N))*4]/255,i=(o+y*N+x)*4;
+  const D=new Uint8Array(px(img[0],nat&&nat.n).buffer),h=px(img[1],nat&&nat.nh),n=new Uint8Array(D.length);
+  for(let l=0;l<LAG;l++){const o=l*N*N,k=(nat&&l===1?2.4:nat&&l===5?1.2:BUMP[l])*2.2;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const q=(a,b)=>h[(o+((b+N)%N)*N+((a+N)%N))*4]/255,i=(o+y*N+x)*4;
     const gx=(q(x-1,y)-q(x+1,y))*k,gy=(q(x,y-1)-q(x,y+1))*k,z=1/Math.hypot(gx,gy,1);n[i]=127.5+gx*z*127.5;n[i+1]=127.5+gy*z*127.5;n[i+2]=h[i];n[i+3]=255}}
-  return tex={r:renderer,D:mk(D),N:mk(n)}}
-function begin(three,ctx,uni){T=three;X=ctx;U=uni;const t=textures(X.renderer);U.uD.value=t.D;U.uN.value=t.N;X.walk=null}
+  return tex={r:renderer,nat:!!nat,D:mk(D),N:mk(n)}}
+function begin(three,ctx,uni,nat){T=three;X=ctx;U=uni;const t=textures(X.renderer,nat);U.uD.value=t.D;U.uN.value=t.N;X.walk=null}
 
 /* ---------- gemensamt för skuggarna ---------- */
 const GLSL=`uniform highp sampler2DArray uD,uN;uniform float uQ; // uQ = 0 på lägsta kvaliteten: en skala och inga bucklor

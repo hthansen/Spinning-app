@@ -251,7 +251,7 @@ function buildRain(){const n=1100,p=new Float32Array(n*6),e=new Float32Array(n*2
 /* ---------- cyklister ---------- */
 const riders=[],WR=.335; // hjulradie
 // cykeln: allt som sitter fast i ramen, ett hjul och ett vevparti. Mått i meter, framåt = +z
-function bikeGeo(paint,trim){
+function bikeGeo(paint,trim,lk){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:'#17191c',rim=lk?lk.rims:'';
   const parts=[],add=(g,c,m)=>{if(m)g.applyMatrix4(m);const q=g.index?g.toNonIndexed():g,n=q.attributes.position.count,a=new Float32Array(n*3),C=lin(c);for(let i=0;i<n;i++)a.set([C.r,C.g,C.b],i*3);q.setAttribute('color',new T.BufferAttribute(a,3));parts.push(q)};
   const at=(x,y,z,rx=0,ry=0,rz=0,s)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),s||V(1,1,1));
   const tube=(a,b,r0,r1,c,fl=1,n=8)=>{const A=V(...a),B=V(...b),d=B.clone().sub(A),L=d.length(),g=new T.CylinderGeometry(r1,r0,L,n);g.scale(fl,1,1);const z=d.normalize(),x=V(1,0,0),y=z.clone(),w=x.clone().cross(y).normalize();add(g,c,new T.Matrix4().makeBasis(x.copy(y).cross(w),y,w).setPosition(A.add(B).multiplyScalar(.5)))};
@@ -262,17 +262,17 @@ function bikeGeo(paint,trim){
   tube([0,.86,.40],[0,.90,.40],.018,.018,K);tube([0,.895,.40],[0,.905,.50],.017,.016,K); // styrstam
   // styre med bock och reglage
   curve([[-.20,.905,.50],[-.1,.908,.505],[0,.905,.50],[.1,.908,.505],[.20,.905,.50]],.013,K);
-  for(const s of[-1,1]){curve([[s*.20,.905,.50],[s*.205,.905,.55],[s*.208,.87,.60],[s*.212,.80,.595],[s*.214,.775,.55],[s*.215,.772,.49]],.014,'#1f2226',16);
+  for(const s of[-1,1]){curve([[s*.20,.905,.50],[s*.205,.905,.55],[s*.208,.87,.60],[s*.212,.80,.595],[s*.214,.775,.55],[s*.215,.772,.49]],.014,tape,16);
     tube([s*.205,.90,.565],[s*.205,.935,.635],.017,.015,K);tube([s*.205,.925,.635],[s*.21,.81,.655],.007,.005,'#8b9095')}
   // sadel, flaskor, dator
-  const sd=new T.SphereGeometry(1,14,8);sd.scale(.068,.022,.075);add(sd,K,at(0,.942,-.215));tube([0,.940,-.24],[0,.944,-.04],.045,.019,K,1);
+  const sd=new T.SphereGeometry(1,14,8);sd.scale(.068,.022,.075);add(sd,seat,at(0,.942,-.215));tube([0,.940,-.24],[0,.944,-.04],.045,.019,seat,1);
   tube([0,.40,.075],[0,.55,.185],.034,.034,trim);tube([0,.55,.185],[0,.572,.20],.018,.018,'#e9e9e6');tube([0,.42,-.03],[0,.58,-.062],.033,.033,'#e9e9e6');
   add(new T.BoxGeometry(.05,.012,.075),'#0c0d0e',at(0,.925,.56,-.25));
   for(let k=0;k<4;k++)add(new T.CylinderGeometry(.052-k*.008,.052-k*.008,.004,18),'#8d9296',at(.022+k*.007,WR,-.41,0,0,Math.PI/2));
   tube([.028,.375,.02],[.028,.387,-.41],.0035,.0035,'#6c7175',1,4);tube([.028,.178,.02],[.028,.262,-.405],.0035,.0035,'#6c7175',1,4);tube([.026,WR,-.41],[.03,.24,-.385],.012,.008,K);
   const frame=X.mergeGeos(parts.splice(0));
   add(new T.TorusGeometry(WR-.013,.0135,7,40),'#141414',at(0,0,0,0,Math.PI/2));
-  {const g=new T.CylinderGeometry(WR-.022,WR-.022,.022,40,1,true);add(g,'#1c1f22',at(0,0,0,0,0,Math.PI/2));for(const s of[-1,1])add(new T.RingGeometry(WR-.075,WR-.02,40,1),trim==='#222222'||trim==='#000000'?'#24272b':'#202327',at(s*.011,0,0,0,s*Math.PI/2))}
+  {const g=new T.CylinderGeometry(WR-.022,WR-.022,.022,40,1,true);add(g,rim||'#1c1f22',at(0,0,0,0,0,Math.PI/2));for(const s of[-1,1])add(new T.RingGeometry(WR-.075,WR-.02,40,1),rim||(trim==='#222222'||trim==='#000000'?'#24272b':'#202327'),at(s*.011,0,0,0,s*Math.PI/2))}
   for(let k=0;k<16;k++){const a=k/16*6.283,s=k%2?1:-1;tube([s*.022,0,0],[0,Math.cos(a)*(WR-.07),Math.sin(a)*(WR-.07)],.0016,.0016,'#a9adb0',1,3)}
   for(let k=0;k<3;k++){const a=k*2.094;add(new T.BoxGeometry(.0235,.03,.06),'#dfe2e4',at(0,Math.cos(a)*(WR-.048),Math.sin(a)*(WR-.048),a+Math.PI/2))} // dekaler så att hjulen syns snurra
   add(new T.CylinderGeometry(.018,.018,.06,10),'#33373b',at(0,0,0,0,0,Math.PI/2));const wheel=X.mergeGeos(parts.splice(0));
@@ -296,37 +296,46 @@ function bodyGeo(){if(num.body)return num.body;const R=A.fj.rider,J=R.J,K=A.fj.k
       if(l>.3){const t=along(p,v(s+' Thigh'),v(s+' Calf'));part[i*2+1]=Math.max(.01,t<1?t:1+Math.max(0,along(p,v(s+' Calf'),v(s+' Foot'))))}}
     for(let i=0;i<g.n;i++){const y=po.getY(i),h=J.Head[1],x=po.getX(i),z=po.getZ(i);if(y<h+.085)continue;const k=1-.16*clamp((y-h-.085)/.03,0,1);po.setXYZ(i,x*k,h+.085+(y-h-.085)*.86,.02+(z-.02)*k)}
     b.setAttribute('aP',new T.BufferAttribute(part,2));b.boundingSphere=new T.Sphere(V(0,1,0),1.6);return b});return num.body}
-function kitMat(c1,c2,polka,me){ // tröja, byxor, strumpor och skor ritas efter var på kroppen punkten sitter
-  const m=new T.MeshLambertMaterial({map:folkTex()}),a=lin(c1),b=lin(c2),dark=b.r+b.g+b.b<.12,n=1+(riders.length*37+(me?0:10))%98,no=X.canvasTex(64,64,c=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,64,64);c.fillStyle='#111';c.font='700 46px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,32,35)});
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{c1:{value:a},c2:{value:dark?a.clone().multiplyScalar(.22):b},pk:{value:polka?1:0},nr:{value:no}});
+function kitMat(c1,c2,polka,lk){ // tröja, byxor, strumpor och skor ritas efter var på kroppen punkten sitter
+  const m=new T.MeshLambertMaterial({map:folkTex()}),a=lin(c1),b=lin(c2),dark=!lk&&b.r+b.g+b.b<.12,n=lk?11:1+(riders.length*37+10)%98,no=X.canvasTex(64,64,c=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,64,64);c.fillStyle='#111';c.font='700 46px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,32,35)});
+  const vec=c=>{const q=lin(c);return V(q.r,q.g,q.b)},skin=V(1,.93,.88);if(lk){const s=vec(lk.skin),o=vec('#d9a07a');skin.multiply(s).divide(o)}
+  const kit={pt:{value:lk&&!polka?['band','plain','half','hoops','sash'].indexOf(lk.pat):0},kS:{value:lk?vec(lk.shorts):V(.016,.017,.02)},kO:{value:lk?vec(lk.socks):V(.90,.90,.90)},kE:{value:lk?vec(lk.shoes):V(.86,.87,.88)},kH:{value:skin}};
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,kit,{c1:{value:a},c2:{value:dark?a.clone().multiplyScalar(.22):b},pk:{value:polka?1:0},nr:{value:no}});
     sh.vertexShader='attribute vec2 aP;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=aP;vR=position;vRn=normal;');
-    sh.fragmentShader='uniform sampler2D nr;uniform vec3 c1,c2;uniform float pk;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    sh.fragmentShader='uniform sampler2D nr;uniform vec3 c1,c2;uniform vec3 kS,kO,kE,kH;uniform float pk,pt;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
      {vec3 jc=c1;float ax=abs(vR.x);bool arm=vP.x>.005,leg=vP.y>.005;
       if(pk>.5){vec2 g=vec2(atan(vR.x,vR.z)*.17+(arm?vR.y:0.0),vR.y)/.075;g.x+=step(1.0,mod(g.y,2.0))*.5;jc=mix(vec3(.70,.02,.035),vec3(.93),smoothstep(.27,.31,length(fract(g)-.5)));}
-      else{jc=mix(jc,c2,smoothstep(.004,.0,abs(vR.y-1.235+ax*.22)-.022));jc=mix(jc,vec3(.92),smoothstep(.002,.0,abs(vR.y-1.202+ax*.22)-.006));if(arm)jc=mix(jc,c2,smoothstep(.40,.42,vP.x));if(ax>.135&&!arm&&vR.y<1.3)jc=mix(jc,c1*.45,.8);}
+      else if(pt>3.5){if(!arm)jc=mix(jc,c2,smoothstep(.004,.0,abs(vR.x*.8+vR.y-1.22)-.05));}
+      else if(pt>2.5)jc=mix(jc,c2,step(.5,fract(arm?vP.x*2.6:vR.y/.10)));
+      else if(pt>1.5)jc=mix(jc,c2,step(0.0,vR.x));
+      else if(pt<.5){jc=mix(jc,c2,smoothstep(.004,.0,abs(vR.y-1.235+ax*.22)-.022));jc=mix(jc,vec3(.92),smoothstep(.002,.0,abs(vR.y-1.202+ax*.22)-.006));if(arm)jc=mix(jc,c2,smoothstep(.40,.42,vP.x));if(ax>.135&&!arm&&vR.y<1.3)jc=mix(jc,c1*.45,.8);}
       if(vRn.z>.2&&ax<.004&&!arm)jc*=.35; // dragkedja
       if(vRn.z<-.2&&!arm){if(abs(vR.y-1.09)<.003&&ax<.13)jc*=.5;if(ax<.055&&vR.y>.965&&vR.y<1.065)jc=texture2D(nr,vec2(.5-vR.x/.11,(vR.y-.965)/.10)).rgb;} // fickor och nummerlapp
-      float cloth=1.0;vec3 sh2=vec3(.016,.017,.02);
-      if(leg){if(vP.y<.66)diffuseColor.rgb=vP.y>.60?c1*.8:sh2;else if(vP.y>1.885||vR.y<.115)diffuseColor.rgb=vR.y<.022?vec3(.03):vec3(.86,.87,.88);else if(vP.y>1.50)diffuseColor.rgb=vP.y<1.56?c1:vec3(.90);else cloth=0.0;}
+      float cloth=1.0;vec3 sh2=kS;
+      if(leg){if(vP.y<.66)diffuseColor.rgb=vP.y>.60?c1*.8:sh2;else if(vP.y>1.885||vR.y<.115)diffuseColor.rgb=vR.y<.022?vec3(.03):kE;else if(vP.y>1.50)diffuseColor.rgb=vP.y<1.56?c1:kO;else cloth=0.0;}
       else if(arm){if(vP.x<.62)diffuseColor.rgb=jc;else if(vP.x>1.93)diffuseColor.rgb=vP.x>2.25?diffuseColor.rgb*.95:c1*.35+.01;else cloth=0.0;}
       else if(vR.y<1.0)diffuseColor.rgb=mix(sh2,jc,smoothstep(.955,.965,vR.y));
       else if(vR.y<1.485+max(0.0,-vRn.z)*.03)diffuseColor.rgb=jc;else cloth=0.0;
-      if(cloth>.5){float f=sin(vR.y*92.0+sin(vR.x*41.0)*2.2+vR.z*30.0)*sin(vR.x*63.0+vR.y*21.0);diffuseColor.rgb*=1.0+f*.045;}else diffuseColor.rgb*=vec3(1.0,.93,.88);}`)};
+      if(cloth>.5){float f=sin(vR.y*92.0+sin(vR.x*41.0)*2.2+vR.z*30.0)*sin(vR.x*63.0+vR.y*21.0);diffuseColor.rgb*=1.0+f*.045;}else diffuseColor.rgb*=kH;}`)};
   return m}
 const X1=()=>num.v||(num.v={a:V(),b:V(),c:V(),d:V(),e:V(),m:new T.Matrix4(),q:new T.Quaternion(),q2:new T.Quaternion()});
 // vridning som tar viloriktningen (d,p) till målriktningen; p är åt vilket håll leden pekar
 function basis(d,p,out){const t=X1(),y=t.a.copy(d).normalize(),z=t.b.copy(p).addScaledVector(y,-p.dot(y)).normalize(),x=t.c.copy(y).cross(z);return out.setFromRotationMatrix(t.m.makeBasis(x,y,z))}
-function rider(c1,c2,nm,polka){
+// en cyklist till sidan Min cyklist, med egen ritare och utan att störa världen
+function sample(ctx,lk){const x=X,ft=num.ft,fr=num.ftr,n=riders.length;X=ctx;num.ft=ctx.ft;num.ftr=ctx.ft?ctx.renderer:null;
+  try{const R=rider(lk.jersey,lk.detail,null,false,lk);ctx.ft=num.ft;return R}finally{riders.length=n;X=x;num.ft=ft;num.ftr=fr}}
+// lk = egna val från look.js (bara du själv), annars bestäms allt av lagets två färger
+function rider(c1,c2,nm,polka,lk){
   const hx=c=>'#'+new T.Color(c).getHexString(),h1=hx(c1),h2=hx(c2),dk=new T.Color(c2);const g=new T.Group(),bodyG=new T.Group();g.add(bodyG);
   const J=A.fj.rider.J,K=A.fj.keep,rest={};for(const k in J)rest[k]=V(...J[k]);
-  const paint=dk.r+dk.g+dk.b<.45?h1:h2,trim=dk.r+dk.g+dk.b<.45?'#1b1d20':h1;const B=bikeGeo(paint,trim),bm=num.bm||(num.bm=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x4a4f55,shininess:55}));
+  const paint=lk?lk.frame:dk.r+dk.g+dk.b<.45?h1:h2,trim=lk?lk.trim:dk.r+dk.g+dk.b<.45?'#1b1d20':h1;const B=bikeGeo(paint,trim,lk),bm=num.bm||(num.bm=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x4a4f55,shininess:55}));
   const mk=(geo,m,cs=true)=>{const o=new T.Mesh(geo,m);o.castShadow=cs;o.receiveShadow=true;o.userData.noenv=1;bodyG.add(o);return o};
   mk(B.frame,bm);const w1=mk(B.wheel,bm),w2=mk(B.wheel,bm),cr=mk(B.crank,bm);w1.position.set(0,WR,-.41);w2.position.set(0,WR,.585);cr.position.set(0,.275,0);
   // skelettet är platt: varje ben får sin plats och vridning direkt av pose()
-  const bones=K.map(()=>new T.Bone()),bi=Object.fromEntries(K.map((k,i)=>[k,bones[i]])),sk=new T.Skeleton(bones,K.map(k=>new T.Matrix4().makeTranslation(-rest[k].x,-rest[k].y,-rest[k].z))),kit=kitMat(c1,c2,polka);
+  const bones=K.map(()=>new T.Bone()),bi=Object.fromEntries(K.map((k,i)=>[k,bones[i]])),sk=new T.Skeleton(bones,K.map(k=>new T.Matrix4().makeTranslation(-rest[k].x,-rest[k].y,-rest[k].z))),kit=kitMat(c1,c2,polka,lk);
   const root=new T.Group();bodyG.add(root);bones.forEach(b=>{b.scale.setScalar(SC);root.add(b)});
   const lod=bodyGeo().map(geo=>{const m=new T.SkinnedMesh(geo,kit);m.bind(sk,new T.Matrix4());m.frustumCulled=false;m.castShadow=m.receiveShadow=true;bodyG.add(m);return m});lod[1].visible=false;
-  const hm=new T.Mesh(helmetGeo(h1,paint===h1?'#1b1d20':h2),bm);hm.castShadow=true;hm.userData.noenv=1;hm.position.copy(rest.Head).negate().add(V(0,1.592,.012));bi.Head.add(hm);
+  const hm=new T.Mesh(helmetGeo(lk?lk.helmet:h1,lk?(lk.helmet==='#1d2023'?'#6f7a80':'#1b1d20'):paint===h1?'#1b1d20':h2),bm);hm.castShadow=true;hm.userData.noenv=1;hm.position.copy(rest.Head).negate().add(V(0,1.592,.012));bi.Head.add(hm);
   let label=null;if(nm){label=new T.Sprite(new T.SpriteMaterial({map:X.labelTex(nm,'rgba(0,0,0,.55)','#ffffff',256,48,30),depthWrite:false,transparent:true}));label.scale.set(1.6,.3,1);label.position.y=2.05;g.add(label)}
   // viloriktningar
   const dq=(a,b,p)=>basis(rest[b].clone().sub(rest[a]),p,new T.Quaternion()).invert(),RQ={},Z=V(0,0,1);
@@ -386,4 +395,4 @@ function frame(camera,me,rdt,paused){
   if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z)}
   for(const r of riders)r.lod(c.distanceTo(r.g.position));
   cubeStep(c,X.cube.full);X.cube.full=false;X.sky.position.copy(c)}
-return{LIGHT,wants,load,off,begin,ready,rider,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();
+return{LIGHT,wants,load,off,begin,ready,rider,sample,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();

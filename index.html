@@ -94,6 +94,25 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .devs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .devs span{background:#1a2420;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
 
+/* Min cyklist */
+.lookbtn{display:block;margin-top:10px;min-height:48px;padding:6px 20px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.45);font-weight:700}
+.lookcard{display:flex;align-items:center;gap:14px;text-align:left;width:100%;max-width:560px;min-height:64px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:#141d19}.lookcard b{display:block;font-size:17px}.lookcard small{color:var(--mute);font-size:14px;display:block}
+.lkdots{display:inline-flex;flex:none}.lkdots i{width:24px;height:24px;border-radius:50%;border:2px solid #8a968f;margin-left:-8px}.lkdots i:first-child{margin-left:0}
+#look{position:fixed;inset:0;z-index:6;background:var(--bg);display:grid;grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+.lkhead{display:flex;align-items:center;justify-content:space-between;padding:8px 16px}.lkhead h2{margin:0;font-size:28px;line-height:1}#lookX{min-height:46px;padding:0 24px;border:0;border-radius:999px;background:var(--acc);color:#140a05;font-weight:700}
+#lookV{position:relative;overflow:hidden;background:radial-gradient(circle at 50% 45%,#7f9a8d,#33473e 75%);touch-action:pan-y;cursor:grab}#lookV canvas{position:absolute;left:0;top:0;width:100%;height:calc(100% - 56px);display:block}
+#lookL{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;font-weight:600;pointer-events:none}
+.lkview{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(8,13,11,.72)}.lkview button{min-height:44px;padding:0 14px;border:0;border-radius:999px;background:none;font-size:14px;font-weight:600;white-space:nowrap}.lkview button[aria-pressed=true]{background:#f2f5f1;color:#111}
+#lookC{overflow:auto;padding:4px 16px calc(24px + env(safe-area-inset-bottom));overscroll-behavior:contain}#lookC h3{margin:14px 0 8px;font-size:20px;line-height:1.1}
+.lkset{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px}.lkset button{flex:none;display:flex;align-items:center;gap:8px}.lkset .lkdots i{width:18px;height:18px;margin-left:-7px}.lkset .lkdots i:first-child{margin-left:0}
+.lkparts,.lkpats{display:flex;flex-wrap:wrap;gap:8px}.lkset button,.lkparts button,.lkpats button{min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#16201b;font-weight:600;font-size:15px}
+.lkparts button{display:flex;align-items:center;gap:8px}.lkparts i{width:18px;height:18px;border-radius:50%;border:2px solid #8a968f}
+.lkset button[aria-pressed=true],.lkparts button[aria-pressed=true],.lkpats button[aria-pressed=true]{border-color:var(--acc);background:#2a1a12;box-shadow:inset 0 0 0 1px var(--acc)}
+.lkpal{margin-top:10px;padding:12px;border-radius:14px;background:#141d19;border:1px solid var(--line)}.lkpats{margin-top:12px}
+.lksw{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}.lksw>*{height:44px;border-radius:12px;border:2px solid rgba(255,255,255,.28);padding:0}.lksw [aria-pressed=true],.lksw .own.on{outline:3px solid #fff;outline-offset:1px;border-color:#111}
+.lksw .own{position:relative;overflow:hidden;background:conic-gradient(#e33,#ed3,#3c5,#3cd,#35e,#c3d,#e33)}.lksw .own input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+@media (min-width:760px),(orientation:landscape) and (max-height:520px){#look{grid-template:auto minmax(0,1fr)/minmax(0,1fr) minmax(320px,440px)}.lkhead{grid-column:1/-1}}
+
 /* ride */
 #ride{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto auto;background:#000}
 #view{grid-column:1;grid-row:1;position:relative;overflow:hidden}
@@ -312,6 +331,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <h1>Cykla bergen hemma</h1>
       <p>Träna med puls, kadens och RPE, eller tävla mot datorstyrda ryttare som attackerar i backarna. Allt på riktiga stigningar i 3D, byggt av satellitbilder och höjddata.</p>
       <div class="modes" role="group" aria-label="Läge"><button data-m="train">Träna</button><button data-m="race">Tävla</button></div>
+      <button class="lookbtn" data-look="1">🎨 Min cyklist</button>
     </div>
   </div>
   <main>
@@ -343,6 +363,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p></section>
     </div>
     <section><h2>Min utveckling</h2><div id="hist"></div></section>
+    <section><h2>Min cyklist</h2><div id="lookS"></div></section>
     <section>
       <h2>Din profil</h2>
       <div class="prof">
@@ -375,6 +396,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     </section>
     <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade. Människorna i Stockholm: Microsoft Rocketbox (MIT), via rocketbox-threejs. Blad och bark: ez-tree av Daniel Greenheck (MIT).</p>
   </main>
+</div>
+
+<div id="look" class="hide" role="dialog" aria-modal="true" aria-label="Min cyklist">
+  <div class="lkhead"><h2>Min cyklist</h2><button id="lookX">Klar</button></div>
+  <div id="lookV"><div id="lookL">Laddar cyklisten …</div><div class="lkview hide" role="group" aria-label="Visa cyklisten som den ser ut i"><button data-lv="0">Stockholm</button><button data-lv="1">Övriga rutter</button></div></div>
+  <div id="lookC"></div>
 </div>
 
 <div id="ride" class="hide">
@@ -422,10 +449,11 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="gfx.js?v=20261226c"></script>
-<script src="city.js?v=20261226c"></script>
-<script src="velodrome.js?v=20261226c"></script>
-<script src="drone.js?v=20261226c"></script>
-<script src="app.js?v=20261226c"></script>
+<script src="gfx.js?v=20261226d"></script>
+<script src="city.js?v=20261226d"></script>
+<script src="velodrome.js?v=20261226d"></script>
+<script src="drone.js?v=20261226d"></script>
+<script src="look.js?v=20261226d"></script>
+<script src="app.js?v=20261226d"></script>
 </body>
 </html>

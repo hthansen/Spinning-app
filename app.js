@@ -98,7 +98,7 @@ function getRT(){const k=S.rkind,r=ROUTES.find(x=>x.id===S.rroute)||ROUTES[0],du
 function savedTour(){const sv=LS.get('spin-tour',null);if(!sv||!Array.isArray(sv.field)||!sv.gc)return null;
   const gt=sv.gt??sv.rtId==='gt',st=sv.stages||(gt?GT_ORDER:null);if(!st||!st[sv.stage]||st.some(id=>!ROUTES.some(r=>r.id===id)))return null;
   return{sv,rt:{id:'tour',name:gt?'Grand Tour':'Etapplopp',stages:st,fmt:sv.fmt||st.map(kindOf),gt,dur:sv.dur??0}}}
-const DIFFS=[{id:'easy',name:'Lätt',f:.9},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.07}];
+const DIFFS=[{id:'xeasy',name:'Extra lätt',f:.78},{id:'easy',name:'Lätt',f:.9},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.07}];
 const TEAMS=[['#e8202a','#ffffff'],['#1d4fd8','#ffd200'],['#111111','#36c06a'],['#ffd200','#111111'],['#00a7e1','#ffffff'],['#7a1fa2','#ff8ad8']];
 const sur=r=>r.name.split(' ').slice(1).join(' ')||r.name;
 const NAMES=[['Luc Moreau','FR'],['Matteo Rinaldi','IT'],['Jonas Lindqvist','SE'],['Pablo Ibarra','ES'],['Tom de Vries','NL'],['Sam Keller','CH'],['Elia Bassi','IT'],['Yann Rivière','FR'],['Kasper Holm','DK'],['Diego Arroyo','CO'],['Nils Brandt','DE'],['Owen Gale','GB'],

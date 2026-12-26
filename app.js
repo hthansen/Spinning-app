@@ -1137,7 +1137,7 @@ function sideHTML(kind,solo){
   const train=kind==='train';
   return `
   <div class="card"><h4><span>Watt</span><span id="pSrc"></span></h4><div class="big" id="pw">--<small>W</small></div><div class="tgt" id="pwk"></div></div>
-  <div class="${train?'':'mini3'}">
+  <div class="${train?'duo':'mini3'}">
    <div class="card"><h4><span>Puls</span><span id="hrSrc"></span></h4><div class="big" id="hr">--<small>bpm</small></div>${train?'<div class="zones" id="zbar"></div><div class="tgt" id="hrT"></div>':''}</div>
    <div class="card"><h4><span>Kadens</span><span id="cadSrc"></span></h4><div class="big" id="cad">--<small>rpm</small></div>${train?'<div class="gauge"><div class="band" id="cadBand"></div><div class="needle" id="cadNeedle"></div></div><div class="tgt" id="cadT"></div>':''}</div>
   </div>
@@ -1145,7 +1145,7 @@ function sideHTML(kind,solo){
   solo?`<div class="card boardc"><h4><span>Spökcyklisten</span><span id="wheelT"></span></h4><div class="wheel"><div id="wheelB"></div></div></div>
    <div class="card boardc"><h4><span>Dina tider</span><span id="posT"></span></h4><div class="board" id="board"></div></div>`:''}
   <div class="stats4"><div><span>Lutning</span><b id="sGrade">0 %</b></div><div><span>Fart</span><b id="sSpd">0</b></div><div><span>${train?'Distans':'Kvar'}</span><b id="sDist">0</b></div><div><span>Höjd</span><b id="sEle">0</b></div></div>
-  <div class="demo" id="gearBox"><span id="gearL">Demo:</span><button id="easier">Lättare</button><button id="harder">Hårdare</button></div>`;
+  <div class="demo" id="gearBox"><span id="gearL">Demo:</span><button id="easier" aria-label="Lättare"><span class="w">Lättare</span><span class="s">−</span></button><button id="harder" aria-label="Hårdare"><span class="w">Hårdare</span><span class="s">+</span></button></div>`;
 }
 /* ---------- sound: voice + crowd ---------- */
 let AC=null,crowdG=null,svVoice=null,enVoice=null;
@@ -1352,7 +1352,7 @@ async function enterRide(id,kind,course,solo){
   const d=course||routeData[id];const A=await loadWorld(id);
   let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent='Laddar människor och träd …';await GFX.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
-  buildWorld(id,d,A,gfx);
+  buildWorld(id,d,A,gfx);$('ride').classList.toggle('velo',!!W.velo);
   camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();
   return d;
 }
@@ -1642,20 +1642,20 @@ async function startTraining(id){
     commonHud();
     const hr=Math.round(R.hr),p=hr/S.pmax*100,z=zoneOf(p),tz=[zoneOf(s.z[0]+.01),zoneOf(s.z[1]-.01)];
     $('zbar').innerHTML=ZHEX.map((c,k)=>`<div class="${k===z?'on':(k>=tz[0]&&k<=tz[1]?'tg':'')}" style="background:${c}"></div>`).join('');
-    const lo=Math.round(S.pmax*s.z[0]/100),hi=Math.round(S.pmax*s.z[1]/100);$('hrT').textContent=`Mål ${lo}–${hi} bpm · zon ${z+1}`;
+    const lo=Math.round(S.pmax*s.z[0]/100),hi=Math.round(S.pmax*s.z[1]/100);$('hrT').innerHTML=`Mål ${lo}–${hi}<span class="lng"> bpm · zon ${z+1}</span>`;
     const cad=Math.round(R.cad),pc=x=>(x-40)/80*100;$('cadBand').style.left=pc(s.cad[0])+'%';$('cadBand').style.width=(pc(s.cad[1])-pc(s.cad[0]))+'%';$('cadNeedle').style.left=Math.max(0,Math.min(100,pc(cad)))+'%';$('cadT').textContent=`Mål ${s.cad[0]}–${s.cad[1]} rpm`;
     $('rpe').innerHTML=RPEC.map((c,k)=>`<div class="${k+1===s.rpe?'on':''}" style="background:${c}">${k+1}</div>`).join('');$('rpeL').textContent=`RPE ${s.rpe}: ${RPET[s.rpe-1]}`;
     $('sDist').textContent=nf((R.laps*d.total+me.dist)/1000,2)+' km';
     let tip;if(R.cad<30)tip='Trampa igång';else if(s.x4&&p<s.z[0]&&el<Math.min(90,s.sec*.6))tip='Pulsen släpar efter. Kör på känsla, RPE 8, så kommer den';else if(p<s.z[0]-2)tip=s.kind==='easy'?'Lugnt, pulsen får gärna stiga lite':'Öka trycket, pulsen ska upp '+(lo-hr)+' slag';
     else if(p>s.z[1]+2)tip='Släpp lite, du ligger över målzonen';else if(cad<s.cad[0]-3)tip='Snabbare tramptakt, sikta på '+s.cad[0]+'+ rpm';else if(cad>s.cad[1]+3)tip='Lugnare tramptakt, lägg på mer motstånd';else tip=s.kind==='easy'?'Bra, håll det lugnt':'Perfekt, håll det här';
-    if(s.w){const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('hrT').textContent=`Mål ${s.w} W · zon ${z+1}`;
+    if(s.w){const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('hrT').innerHTML=`Mål ${s.w} W<span class="lng"> · zon ${z+1}</span>`;
       tip=R.cad<30?'Trampa igång':p3<s.w*.95?`Öka till ${s.w} W (nu ${Math.round(p3)} W)`:p3>s.w*1.1?`Lite lägre, sikta på ${s.w} W`:`Bra! Håll ${s.w} W`;
       if(S.src!=='demo'&&!fresh('power'))tip='Testet behöver watt från cykeln. '+tip}
     else if(s.kind==='hills'&&!s.hot){const ns=nextSteep(me.dist);if(ns!=null&&R.cad>=30)tip=ns<250?`Brant parti om ${Math.round(ns)} m, gör dig redo!`:`Nästa branta parti om ${nf(ns/1000)} km`;if(ns!=null&&ns<250)sayOnce('st'+Math.round((me.dist+ns)/200),'Brant parti strax, gör dig redo')}
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
-    {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').textContent=`${nf(p3/(S.pkg-8),1)} W/kg · FTP ${S.pftp} W`;$('pSrc').textContent=R.psrc||''}
+    {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').innerHTML=`${nf(p3/(S.pkg-8),1)} W/kg<span class="lng"> · FTP ${S.pftp} W</span>`;$('pSrc').textContent=R.psrc||''}
     crowd(Math.max(0,1-(d.total-me.dist)/1500)**1.5*.22);
     dsTrain(s,p,cad);
     bigHud(s.w?s.w+' W':`${lo}–${hi}`,s.w?'Mål watt':'Mål puls');

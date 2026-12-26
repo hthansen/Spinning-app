@@ -165,7 +165,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:1}
 .mini{position:absolute;right:12px;bottom:12px;width:min(28%,170px);aspect-ratio:1;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.6);background:center/cover;z-index:2}
 .mini svg{width:100%;height:100%;display:block}
-@media (max-width:820px),(orientation:portrait){
+@media (max-width:820px) and (min-height:501px),(orientation:portrait){
   #ride{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto auto auto}
 
   #view{grid-row:1}
@@ -245,7 +245,7 @@ table.res.cmp td,table.res.cmp th{white-space:nowrap;text-align:right;font-varia
 .boardO{position:absolute;right:12px;bottom:12px;z-index:3;width:min(330px,calc(100% - 24px));max-height:calc(100% - 90px);overflow:auto;background:rgba(10,15,13,.92);border:1px solid var(--line);border-radius:14px;padding:8px}
 .jd{display:inline-block;width:11px;height:11px!important;border-radius:3px!important;margin-left:6px;vertical-align:0;background:#ffd200}.jd.g{background:#1fa34a}.jd.p{background:radial-gradient(circle at 50% 50%,#d8202f 35%,#fff 40%)}
 h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
-@media (max-width:820px),(orientation:portrait){
+@media (max-width:820px) and (min-height:501px),(orientation:portrait){
   #gapline{grid-row:4}
   #ride.race #side{grid-template-columns:repeat(3,minmax(0,1fr))}
   #ride.race .mini3{display:contents}
@@ -287,7 +287,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 .bign small{font-size:.35em;margin-left:4px;color:var(--mute)}
 @media (orientation:portrait){.bign{grid-template-columns:repeat(2,1fr)}.bign b{font-size:calc(clamp(44px,21vw,140px)*var(--k,1))}}
 @media (orientation:landscape) and (max-height:500px){
-  #ride{grid-template-columns:minmax(0,1fr) 230px}#side{padding:8px;gap:6px}#profile{height:40px}#gapline{height:52px}
+  #ride{grid-template-columns:minmax(0,1fr) 210px}#side{padding:8px;gap:6px}#profile{height:40px}#gapline{height:52px}
   .iv{display:none}.top{left:8px;right:8px;top:8px}.clock .big{font-size:20px}.card .big{font-size:32px!important}.stats4{gap:6px}.stats4 b{font-size:18px}
   .grade{left:8px;bottom:8px;padding:4px 10px}.grade b{font-size:26px}.grade svg{width:112px;height:27px}.grade span{display:none}
   #sightW{bottom:12px}.draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
@@ -301,6 +301,35 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 @media (max-width:820px) and (orientation:portrait){#ride.drone #side{max-height:30vh}}
 @media (max-width:600px){#wholeb{right:8px;bottom:8px}#ride.drone .grade{left:8px;bottom:8px}#ride.drone .tips{bottom:58px}#ride.drone .draft{bottom:106px}#ride.drone.compact .draft{bottom:58px}}
 @media (orientation:landscape) and (max-height:500px){#wholeb{right:8px;bottom:8px}#ride.drone .tips{bottom:auto}#ride.drone .draft,#ride.drone.compact .draft{bottom:58px}}
+/* träning i stående läge: watt, puls och kadens bredvid varandra i stället för i två våningar */
+.demo .s{display:none}
+@media (max-width:820px) and (min-height:501px),(orientation:portrait){
+  #ride:not(.race) #side{grid-template-columns:repeat(3,minmax(0,1fr))}#ride:not(.race) .duo{display:contents}
+  #ride:not(.race) #side :is(.card.wide,.stats4,.demo,.boardc){grid-column:1/-1}
+}
+/* telefon i stående läge: mer plats åt banan, mindre rutor */
+@media (max-width:600px) and (orientation:portrait){
+  #bottom{padding:4px 8px 5px}#ride #profile{height:42px}.tl{height:7px;margin-top:3px}
+  #ride #side{grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:6px;padding:6px 8px}
+  #ride #side .card{grid-column:span 2;padding:4px 9px 5px;border-radius:10px}#ride #side :is(.card.wide,.card.boardc){grid-column:1/-1}
+  #ride #side .card h4{font-size:12px;line-height:16px}#ride #side .card .big{font-size:32px}#ride #side .card .big small{font-size:14px;margin-left:2px}
+  #ride #side .card .tgt{font-size:12px;line-height:15px;margin-top:1px;white-space:nowrap}.tgt .lng{display:none}
+  .zones{margin-top:3px}.zones div{height:7px}.gauge{height:7px;margin-top:3px}.gauge .needle{top:-3px;height:13px}
+  .card.wide h4{display:none}.rpe{margin-top:2px}.rpe div{height:18px;font-size:12px}.rpelbl{font-size:13px;line-height:17px;margin-top:3px}
+  #ride #side .stats4{grid-column:span 3;gap:4px;grid-template-columns:repeat(3,auto);justify-content:space-between;align-items:center}
+  #ride:not(.velo) .stats4 div:first-child{display:none} /* lutningen står redan i rutan på banan */
+  #ride #side .stats4 div{background:none;border:0;padding:0 2px}#ride #side .stats4 span{font-size:12px;line-height:15px}#ride #side .stats4 b{display:block;font-size:17px;line-height:19px}
+  #ride #side .demo{grid-column:span 3;display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:4px;font-size:12px;line-height:14px;text-align:center}
+  .demo #easier{order:-1}.demo .w{display:none}.demo .s{display:inline;font-size:22px;line-height:1}
+  #ride.velo #side :is(.stats4,.demo){grid-column:1/-1}#ride.velo #side .stats4{grid-template-columns:repeat(4,auto)}
+  #ride .iv{padding:4px 10px 6px}#ride .clock{padding:4px 10px}#ride .iv .nm{font-size:18px}
+  #ride .grade{bottom:46px;padding:4px 9px;border-radius:11px;display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px;max-width:158px}
+  #ride .grade b{font-size:22px;white-space:nowrap}#ride .grade svg{width:72px;height:20px;margin:0}#ride .grade span{font-size:12px;line-height:16px}
+  #ride:not(.velo) .grade span:not(.st){display:none}
+  #ride .draft{bottom:46px;width:112px;padding:3px 9px 6px;border-radius:11px}#ride .draft span{font-size:12px;line-height:16px}#ride .draft b{font-size:20px}#ride .draft .db{height:5px;margin-top:2px}
+  #ride .tips{bottom:8px;padding:4px 14px;font-size:14px}#ride #sightW{bottom:46px}
+  #ride .alert{top:118px;font-size:20px;padding:4px 16px}#ride #view.compact .alert{top:60px}
+}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -422,10 +451,10 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="gfx.js?v=20261226c"></script>
-<script src="city.js?v=20261226c"></script>
-<script src="velodrome.js?v=20261226c"></script>
-<script src="drone.js?v=20261226c"></script>
-<script src="app.js?v=20261226c"></script>
+<script src="gfx.js?v=20261226e"></script>
+<script src="city.js?v=20261226e"></script>
+<script src="velodrome.js?v=20261226e"></script>
+<script src="drone.js?v=20261226e"></script>
+<script src="app.js?v=20261226e"></script>
 </body>
 </html>

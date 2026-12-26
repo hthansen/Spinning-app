@@ -292,6 +292,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   .grade{left:8px;bottom:8px;padding:4px 10px}.grade b{font-size:26px}.grade svg{width:112px;height:27px}.grade span{display:none}
   #sightW{bottom:12px}.draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
 }
+@media (max-width:600px){.ctrl{flex-wrap:nowrap;gap:5px}.ctrl button{min-width:0;flex:1 1 auto;padding:0 5px}}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -350,6 +351,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <p class="note">Rösten använder telefonens inbyggda talsyntes. På iPhone låter den bäst om du laddar ner en engelsk röst (till exempel "Daniel" eller "Arthur") under Inställningar, Hjälpmedel, Uppläst innehåll, Röster.</p>
     </section>
     <section>
+      <h2>Grafik i Stockholm</h2>
+      <div class="goals" id="gfxq"></div>
+      <div id="gfxlS" style="margin-top:14px"><div class="row" id="gfxl"></div></div>
+      <p class="note">Nya människor, träd, cyklister, ljus och väder finns än så länge bara på Stockholmsrundan. Ljuset kan du också byta under passet.</p>
+    </section>
+    <section>
       <h2>Datakälla</h2>
       <div class="goals" id="srcs"></div>
       <div id="bleBox" class="hide">
@@ -358,7 +365,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       </div>
       <p class="note" id="srcnote"></p>
     </section>
-    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
+    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade. Människorna i Stockholm: Microsoft Rocketbox (MIT), via rocketbox-threejs. Blad och bark: ez-tree av Daniel Greenheck (MIT).</p>
   </main>
 </div>
 
@@ -377,6 +384,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <div class="ctrl">
         <button id="bigb" aria-label="Stora siffror">123</button>
         <button id="snd" aria-label="Ljud av eller på">🔊</button>
+        <button id="lightb" class="hide" aria-label="Byt ljus">☀️</button>
         <button id="camb" aria-label="Byt kamera">Kamera</button>
         <button id="cam" aria-label="Byt vy" class="hide">3D</button>
         <button id="spd" aria-label="Spola fram">1×</button>
@@ -405,8 +413,9 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="city.js?v=20261223k"></script>
-<script src="velodrome.js?v=20261223k"></script>
-<script src="app.js?v=20261223k"></script>
+<script src="gfx.js?v=20261226a"></script>
+<script src="city.js?v=20261226a"></script>
+<script src="velodrome.js?v=20261226a"></script>
+<script src="app.js?v=20261226a"></script>
 </body>
 </html>

@@ -23,3 +23,5 @@ Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata
 Etapplopp: `TPROF` bestämmer vilka etapptyper som ingår (blandat, platt, kuperat, berg) och `tourPlan` lägger ut 2 till 21 etapper efter `S.tn`. Vilka rutter en etapptyp kan få styrs av `kindOf`: stadsrutter är platta, MTB och trail är terräng, övrig landsväg är berg. Sätt `kind:'flat'`, `'hill'`, `'mtb'` eller `'mtn'` i `ROUTES` om det inte stämmer. Nya rutter kommer med av sig själva.
 
 Landsvägsrutter utan hus (Cauberg, Annecysjön) byggs med `python tools/vag/build.py <rutt> data` (kräver rasterio, pyarrow, shapely, pillow, numpy och requests).
+
+Ny grafik (`gfx.js`, än så länge bara Stockholm, se `ROUTES_ON`): människor, träd, cyklister, ljus och väder. Ljuslägena ligger i `LIGHT`, kvalitetsnivåerna i `LV`. `S.gfx` är `auto`, `hi`, `lo` eller `off` (den gamla grafiken). Vatten, fönster och blöt väg speglar en liten kubkarta runt cyklisten som ritas om en sida i taget. Modellerna i `data/folk.*` och `data/trad.*` byggs av `tools/folk/build.mjs`. Licenser: `data/LICENSER-grafik.md`.

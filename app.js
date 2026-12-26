@@ -114,7 +114,7 @@ const TYPES={
  all:{n:'Kapten',d:'Stark överallt, slår till sent',kg:[62,70],up:1.015,flat:1.01,sprint:1.5,att:.7,steep:1.5,pull:.8,tt:1.02}};
 const TY=r=>TYPES[r.type]||TYPES.all;
 
-let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T};
+let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T,gfx:'auto',light:'morgon'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('spin-settings')||'{}'))}catch(e){}
 if(S.rtype&&!S.rkind0){const t=S.rtype;S.rkind=t==='tour'?'tour':t.startsWith('tt-')?'tt':'one';S.rroute=t.split('-')[1]||'adh';S.rkind0=1}
 if(S.rkind==='gt'){S.rkind='tour';S.tprof='mtn';S.tn=7}
@@ -538,6 +538,8 @@ function renderSetup(){
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
   $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
   const list=ROUTES.filter(r=>!S.rfilt||typeOf(r)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
@@ -601,6 +603,9 @@ document.addEventListener('click',e=>{
   else if(ds.xr)x4Set(ds.xd,'rpe',+ds.xr);
   else if(ds.s){S.src=ds.s;save();renderSetup()}
   else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(()=>{if(enVoice||'speechSynthesis' in window)speakEn("Hello! I'll be in the car behind you. Let's race.")},150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
+  else if(ds.gq){S.gfx=ds.gq;save();renderSetup()}
+  else if(ds.gl){S.light=ds.gl;save();renderSetup()}
+  else if(b.id==='lightb')nextLight();
   else if(ds.rk){S.rkind=ds.rk;save();renderSetup()}
   else if(ds.ve){const y=b.getBoundingClientRect().top;VELO.pick(ds.ve);save();renderSetup();const n=document.querySelector(`[data-ve="${ds.ve}"]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})}
   else if(ds.vk){S.vip=+ds.vk;save();renderSetup()}
@@ -717,7 +722,7 @@ async function loadWorld(id){
   if(assets[id])return assets[id];if(routeData[id].velo)return assets[id]={};
   const rt=ROUTES.find(r=>r.id===id)||{},city=rt.surf==='city';
   const [dem,odem,img,oimg,cd,mask]=await Promise.all([b64u16(`data/${id}-dem.txt`),b64u16(`data/${id}-outer-dem.txt`),loadImg(`data/${id}-sat.jpg`),loadImg(`data/${id}-outer-sat.jpg`),city?fetch(`data/${id}-city.json`).then(r=>{if(!r.ok)throw Error('city');return r.json()}):null,city||rt.mask?loadImg(`data/${id}-mask.png`):null]);
-  return assets[id]={dem,odem,img,oimg,cd,mask};
+  assets[id]={dem,odem,img,oimg,cd,mask};return assets[id];
 }
 
 /* ---------- 3D world ---------- */
@@ -747,16 +752,17 @@ function terrainMaterial(tex,size,detail){
       diffuseColor.rgb*=mix(det,vec3(1.0),smoothstep(30.0,400.0,dd));`)}}
   return m;
 }
-function buildWorld(id,course,A){
+function buildWorld(id,course,A,gfx){
   const d=routeData[id]; // hela vägen byggs alltid, loppet kan använda en del av den eller flera varv
   setSurf(id);
-  initRenderer();
+  initRenderer();GFX.off(renderer);W.gfx=null;
   if(d.velo){VELO.build(d,S.mode==='race');VELO.resetCam();resize();return}
   scene=new THREE.Scene();
   const horizon=new THREE.Color(0xcfdde6);
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
   camera=new THREE.PerspectiveCamera(60,1,.5,120000);
   // sky dome
+  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:new THREE.Vector3(-.4,.55,.35).normalize()}},
     vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform vec3 sun;varying vec3 vd;void main(){float h=max(vd.y,0.0);vec3 top=vec3(.17,.38,.75),hor=vec3(.81,.87,.91);
@@ -770,7 +776,7 @@ function buildWorld(id,course,A){
   scene.add(new THREE.HemisphereLight(0xdfeeff,0x4a5a40,.62));
   sunL=new THREE.DirectionalLight(0xfff1dc,1.05);sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);
   const sc=sunL.shadow.camera;sc.left=-90;sc.right=90;sc.top=90;sc.bottom=-90;sc.near=1;sc.far=900;sunL.shadow.bias=-.0004;sunL.shadow.normalBias=.6;
-  scene.add(sunL);scene.add(sunL.target);
+  scene.add(sunL);scene.add(sunL.target)}
   const detail=noiseTex();detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.encoding=THREE.LinearEncoding;
   const N=d.N,size=d.size;
   W={...W,d,N,size,dem:new Float32Array(A.dem.length)};
@@ -791,7 +797,7 @@ function buildWorld(id,course,A){
   const tex=new THREE.Texture(A.img);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const geo=new THREE.PlaneGeometry(size,size,N-1,N-1);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,W.dem[i]);geo.computeVertexNormals();
-  const ter=new THREE.Mesh(geo,A.mask?CITY.water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;scene.add(ter);
+  const ter=new THREE.Mesh(geo,A.mask?(gfx?GFX:CITY).water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;ter.userData.noenv=1;scene.add(ter);
   // outer terrain (to the horizon)
   const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
   const og=new THREE.PlaneGeometry(osz,osz,on-1,on-1);og.rotateX(-Math.PI/2);const op=og.attributes.position;
@@ -803,6 +809,7 @@ function buildWorld(id,course,A){
   buildProps(id,d,rh);
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
+  if(gfx)GFX.ready(course);
   resize();
 }
 function terrainH(x,y){
@@ -839,7 +846,8 @@ function buildRoad(d,rh){
     for(let y=0;y<h;y+=128)c.fillRect(w/2-3,y,6,64);});
   rt.wrapT=THREE.RepeatWrapping;rt.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const m=new THREE.MeshLambertMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  const road=new THREE.Mesh(g,m);road.receiveShadow=true;scene.add(road);
+  if(W.gfx)GFX.road(m);
+  const road=new THREE.Mesh(g,m);road.receiveShadow=true;road.userData.noenv=1;scene.add(road);
 }
 // Lerig grusväg eller stig sedd uppifrån; u 0..1 tvärs, v längs (16 m). Tre bilder ritas samtidigt:
 // färg, blöthet (hur mycket himlen speglas) och höjd (spår och stenar)
@@ -992,7 +1000,7 @@ function buildProps(id,d,rh){
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
     place(g,p.s,p.cross>0?-1:1,7.5)});
   if(isDirt())buildWoods(d);
-  if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex});
+  if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex,gfx:W.gfx?GFX:null});
   roadPaint(d,/Italien/.test(R0.where));buildVerge(d);
 }
 // kilometerbågar, flamme rouge, mål och publik. at = visas bara när ryttaren närmar sig (banan kan gå flera varv)
@@ -1010,6 +1018,7 @@ function buildFinish(id,d){
     [-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.4,6,.4),new THREE.MeshLambertMaterial({color:0xd81e2a}));p.position.set(s*6,3,0);g.add(p)});
     const bar=new THREE.Mesh(new THREE.BoxGeometry(12.4,.4,.4),new THREE.MeshLambertMaterial({color:0xd81e2a}));bar.position.y=7.3;g.add(bar);timed(placeAt(g,d,d.total-1000),d.total-1000)}
   makeArch(d,d.total-2,R0.finish,'#111111','#ffd200',1.4);
+  if(W.gfx)return; // GFX ställer ut riktiga människor
   // spectators along the last 2.5 km
   const nS=SURFK==='road'?700:SURFK==='city'?400:SURFK==='gravel'?260:120,prt=(g,y,c)=>{g.translate(0,y,0);const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n*3;i++)a[i]=c[i%3];g.setAttribute('color',new THREE.BufferAttribute(a,3));return g},
     body=mergeGeos([prt(new THREE.CylinderGeometry(.17,.12,.85,6),.42,[.13,.14,.2]),prt(new THREE.CylinderGeometry(.2,.25,.65,7),1.12,[1,1,1]),prt(new THREE.SphereGeometry(.13,8,6),1.6,[1.1,.85,.7])]);
@@ -1083,6 +1092,7 @@ function buildWoods(d){
 /* ---------- 3D cyclists ---------- */
 function polkaTex(){return canvasTex(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#d8202f';for(let y=0;y<4;y++)for(let x=0;x<4;x++){c.beginPath();c.arc(x*32+(y%2?24:8),y*32+16,9,0,7);c.fill()}})}
 function makeRider(c1,c2,name,polka){
+  if(GFX.active)return GFX.rider(c1,c2,name,polka);
   const g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const M=(c,mud=0)=>mud&&isDirt()?new THREE.MeshLambertMaterial({map:muddyTex(c,mud)}):new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta
   const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1,.5),shorts=M(0x151515,.8),skin=M(0xd9a07a),shin=M(0xd9a07a,1.5),frame=M(c2,1.2),black=M(isDirt()?0x2e2014:0x111111),helm=M(c2);
@@ -1115,6 +1125,9 @@ function makeRider(c1,c2,name,polka){
   return R;
 }
 
+// knappen som byter ljus under passet (bara rutter med den nya grafiken)
+function lightBtn(){const L=GFX.LIGHT[GFX.light];$('lightb').textContent=L.i;$('lightb').setAttribute('aria-label','Byt ljus. Nu: '+L.n)}
+function nextLight(){const k=Object.keys(GFX.LIGHT),n=k[(k.indexOf(GFX.light)+1)%k.length];S.light=n;save();toast(GFX.setLight(n).n);lightBtn()}
 /* ---------- ride state (shared) ---------- */
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let R=null,last=0,acc=0,riders3d=[],camPos=null,camLook=null;
@@ -1336,9 +1349,10 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent='Laddar människor och träd …';await GFX.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
-  buildWorld(id,d,A);
-  camPos=null;$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);
+  buildWorld(id,d,A,gfx);
+  camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);
   return d;
 }
 function adjust(dir){if(!R)return;
@@ -1397,7 +1411,7 @@ function loop(now){
   placeCamera(dt);drawFx(rdt);mudSpray(rdt);
   if(W.city||W.sight)CITY.tick(camera.position);if(W.sight)sights()
   if(R.video)syncVideo(now);
-  if(!R.video||!R.video.show)renderer.render(scene,camera);
+  if(!R.video||!R.video.show){if(W.gfx)GFX.frame(camera,R.me,rdt,R.paused);renderer.render(scene,camera)}
   R.hud(now);
   if(R.done&&!R.finished){R.finished=true;crowd(0);R.onDone();return}
   requestAnimationFrame(loop);
@@ -1421,7 +1435,7 @@ function updateRiders3d(now,rdt){
     const n1=routeFrame(d,Math.min(d.total,r.dist+10)),n0=routeFrame(d,Math.max(0,r.dist-10)),k=(n0.tx*n1.ty-n0.ty*n1.tx)/20;
     r.lean=(r.lean||0)+(clamp(-Math.atan(r.v*r.v*k/9.81)*.8,-.45,.45)-(r.lean||0))*Math.min(1,rdt*3);
     v.bodyG.rotation.z=r.lean+Math.sin(v.phase)*(.012+.085*r.st);
-    const cad=r.cad??(r.v>.5?88:0);v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
+    const cad=r.cad??(r.v>.5?88:0);v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
     if(v.label){const dd=camera.position.distanceTo(v.g.position);v.label.visible=dd<60&&dd>(S.cam===3?3:9)&&near.has(r)}
   }
 }
@@ -1463,7 +1477,7 @@ function placeCamera(dt){
   if(!CALM&&S.cam!==2)camera.rotateZ((me.lean||0)*(S.cam===3?.55:.25)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
   // bredare synfält i hög fart
   const fov=(S.cam===3?68:58)+(CALM||S.cam===2?0:clamp((me.v-4)/12,0,1)*17),nf2=camera.fov+(fov-camera.fov)*Math.min(1,dt*1.5);if(Math.abs(nf2-camera.fov)>.02){camera.fov=nf2;camera.updateProjectionMatrix()}
-  sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py);
+  if(W.gfx)GFX.sunAt(px,h,-py);else{sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py)}
   W.sky.position.copy(camera.position);
 }
 /* ---------- fartkänsla: fartstreck och ljud ---------- */
@@ -1727,7 +1741,7 @@ async function runStage(si,tt){
   let ghost=null;const ttId=id+(d.cut?'@'+d.cut:''),TT=tt?ttLoad(ttId):null;
   const gsrc=chal?{name:chal.n,trace:chal.tr,step:chal.s||10,time:chal.t}:(tt&&TT.best&&TT.best.trace?{name:'Personbästa',trace:TT.best.trace,step:5,time:TT.best.time}:null);
   if(gsrc){ghost={name:gsrc.name,team:['#9be7ff','#fff'],dist:0,v:0,lane:Math.min(1.6,laneMax),ghost:true,trace:gsrc.trace,step:gsrc.step,time:gsrc.time,chal:!!chal};
-    ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
+    ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');if(ghost.v3d.ghost)ghost.v3d.ghost();else ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
   ai.forEach(r=>{r.v3d=makeRider(col(r),new THREE.Color(r.team[1]).getHex(),sur(r),r.jer==='p');scene.add(r.v3d.g)});
   R={kind:'race',tt:!!tt,itt,ttId,TT,ghost,trace:[],id,d,me,ai,fmt:disc,J,marks:multi?stageMarks(d,disc):[],all:[me,...ai,...(ghost?[ghost]:[])],speed:1,t:0,hr:S.prest+40,cad:0,effort:0,gear:6,paused:false,events:[],P:0,p3:[],start:Date.now(),rec:[],lead:[0],turns:d.turns||[]};
   R.marks.forEach(m=>addMarkArch(d,m));

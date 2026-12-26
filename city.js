@@ -33,13 +33,16 @@ function water(m,maskImg){
 
 /* ---------- fasader ---------- */
 const TX={};
+// samma ritning en gång till, men bara rutorna: vitt där det är glas (används av GFX för speglingar)
+let GM=null;const gmask=(w,h)=>{if(!X.gfx)return null;const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,w,h);g.fillStyle='#fff';return g};
+const gtex=(g,k)=>{if(!g)return;const t=new T3.CanvasTexture(g.canvas);t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=4;TX['m'+k]=t};
 function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att husets färg bestämmer
   if(TX[kind])return TX[kind];
-  const S=512,q=S/4;
+  const S=512,q=S/4;GM=gmask(S,S);
   const t=X.canvasTex(S,S,(c)=>{
     c.fillStyle='#fff';c.fillRect(0,0,S,S);
     for(let k=0;k<2600;k++){c.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,255,255'},${rnd()*.05})`;c.fillRect(rnd()*S,rnd()*S,2+rnd()*9,2+rnd()*9)}
-    const glass=(x,y,w,h)=>{const g=c.createLinearGradient(x,y,x+w*.6,y+h);const lit=rnd()<.1;const m=kind===4;g.addColorStop(0,lit?'#d9b878':m?'#a9c6d6':'#6f8799');g.addColorStop(.5,lit?'#b98f50':m?'#6f91a5':'#33434f');g.addColorStop(1,m?'#4b6779':'#1f2a33');c.fillStyle=g;c.fillRect(x,y,w,h)};
+    const glass=(x,y,w,h)=>{const g=c.createLinearGradient(x,y,x+w*.6,y+h);const lit=rnd()<.1;const m=kind===4;g.addColorStop(0,lit?'#d9b878':m?'#a9c6d6':'#6f8799');g.addColorStop(.5,lit?'#b98f50':m?'#6f91a5':'#33434f');g.addColorStop(1,m?'#4b6779':'#1f2a33');c.fillStyle=g;c.fillRect(x,y,w,h);if(GM)GM.fillRect(x,y,w,h)};
     if(kind===2){ // tegel
       for(let y=0;y<S;y+=8){c.fillStyle='rgba(60,30,20,.16)';c.fillRect(0,y,S,1.4);for(let x=(y/8%2)*9;x<S;x+=18){c.fillRect(x,y,1.2,8);if(rnd()<.25){c.fillStyle=`rgba(40,10,0,${rnd()*.14})`;c.fillRect(x,y,18,8);c.fillStyle='rgba(60,30,20,.16)'}}}}
     if(kind===1)for(let y=0;y<S;y+=16){c.fillStyle='rgba(50,40,25,.10)';c.fillRect(0,y,S,1.6)} // rusticerad sten
@@ -69,18 +72,19 @@ function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att hus
           if(k===1&&f<3){c.fillStyle='rgba(25,28,30,.85)';c.fillRect(x-20,y+h-20,w+40,3);for(let j=0;j<12;j++)c.fillRect(x-20+j*(w+40)/12,y+h-20,2,24);c.fillStyle='rgba(80,70,60,.8)';c.fillRect(x-22,y+h+3,w+44,6)}}}
       if(f===0||kind===1&&f===2){c.fillStyle='rgba(255,255,255,.6)';c.fillRect(0,f*q,S,6);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(0,f*q+6,S,3)}}
   });
-  t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=8;return TX[kind]=t}
+  gtex(GM,kind);t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=8;return TX[kind]=t}
 function shopTex(){ // gatuplan: skyltfönster, portar och markiser
   if(TX.shop)return TX.shop;const W=1024,H=128,AW=X.id==='stockholm'?['#7d1f1f','#1f3f63','#24513a','#c9a227','#333']:['#8c1d1d','#24513a','#c25b1e','#1f3f63','#e2d8c0'];
+  GM=gmask(W,H);
   const t=X.canvasTex(W,H,c=>{c.fillStyle='#d9d2c4';c.fillRect(0,0,W,H);
     for(let k=0;k<8;k++){const x=k*128;
       if(k%4===2){c.fillStyle='#4a3626';c.fillRect(x+36,22,56,106);c.fillStyle='#2b1f16';c.fillRect(x+63,30,2,98);c.fillStyle='#caa65a';c.fillRect(x+66,76,3,8);c.fillStyle='#6d8291';c.fillRect(x+42,26,44,18);continue}
       const g=c.createLinearGradient(x,30,x+100,120);g.addColorStop(0,'#8fa3ae');g.addColorStop(.4,rnd()<.6?'#c79a55':'#4c5d68');g.addColorStop(1,'#2a343b');
-      c.fillStyle='#2a2a2a';c.fillRect(x+9,30,110,90);c.fillStyle=g;c.fillRect(x+14,35,100,78);c.fillStyle='#2a2a2a';c.fillRect(x+62,35,4,78);
+      c.fillStyle='#2a2a2a';c.fillRect(x+9,30,110,90);c.fillStyle=g;c.fillRect(x+14,35,100,78);if(GM){GM.fillRect(x+14,46,48,67);GM.fillRect(x+66,46,48,67)}c.fillStyle='#2a2a2a';c.fillRect(x+62,35,4,78);
       const a=AW[Math.floor(rnd()*AW.length)];
       if(rnd()<.6){for(let j=0;j<11;j++){c.fillStyle=j%2?'#efe9dc':a;c.fillRect(x+9+j*10,22,10,24)}}else{c.fillStyle=a;c.fillRect(x+9,12,110,18);c.fillStyle='rgba(255,245,220,.9)';for(let j=0;j<6+rnd()*5;j++)c.fillRect(x+26+j*8,17,5,8)}}
     c.fillStyle='rgba(255,255,255,.75)';c.fillRect(0,0,W,6);c.fillStyle='rgba(0,0,0,.3)';c.fillRect(0,6,W,3);c.fillStyle='rgba(60,55,50,.8)';c.fillRect(0,120,W,8)});
-  t.wrapS=T3.RepeatWrapping;t.anisotropy=8;return TX.shop=t}
+  gtex(GM,'shop');t.wrapS=T3.RepeatWrapping;t.anisotropy=8;return TX.shop=t}
 function roofTex(){ // pixel (0,0) är ren yta, används av plana ytor
   if(TX.roof)return TX.roof;const t=X.canvasTex(256,128,(c,W,H)=>{c.fillStyle='#fff';c.fillRect(0,0,W,H);
     for(let x=0;x<W;x+=16){c.fillStyle='rgba(0,0,0,.16)';c.fillRect(x+14,0,2,H)}
@@ -110,6 +114,7 @@ function buildings(C){
     const base=dv.getUint16(o+6,true)/10-X.hmin,h=dv.getUint16(o+8,true)/10,mh=dv.getUint16(o+10,true)/10,rh=dv.getUint16(o+12,true)/10;o+=14;
     const hid=k=>B[o+(k>>3)]>>(k&7)&1,po=o+((n+7)>>3),P=[];let ar=0,cx=0,cy=0;
     for(let k=0;k<n;k++)P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);
+    if(X.gfx)X.gfx.footprint(P);
     const H=[];for(let k=0;k<n;k++)H.push(hid(k));o=po+n*4;
     for(let k=0;k<n;k++){const a=P[k],b=P[(k+1)%n],z=a[0]*b[1]-b[0]*a[1];ar+=z;cx+=(a[0]+b[0])*z;cy+=(a[1]+b[1])*z}cx/=3*ar;cy/=3*ar;ar/=2;
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];
@@ -136,7 +141,7 @@ function buildings(C){
     else{const pr=sh===3?[[1,0],[.02,1]]:sh===4?[[1,0],[.97,.25],[.87,.5],[.66,.75],[.4,.92],[.03,1]]:[[1,0],[1.13,.15],[1.08,.32],[.75,.5],[.32,.68],[.1,.85],[.02,1]];
       const at=f=>P.map(p=>[cx+(p[0]-cx)*f,cy+(p[1]-cy)*f]);for(let k=0;k+1<pr.length;k++)ring(at(pr[k][0]),y1+rh*pr[k][1],at(pr[k+1][0]),y1+rh*pr[k+1][1])}
   }
-  const M={};const mat=m=>M[m]||(M[m]=new T3.MeshLambertMaterial({vertexColors:true,side:m==='r'?T3.DoubleSide:T3.FrontSide,map:m==='s'?shopTex():m==='r'?roofTex():facade(m)}));
+  const M={};const mat=m=>{if(M[m])return M[m];const t=new T3.MeshLambertMaterial({vertexColors:true,side:m==='r'?T3.DoubleSide:T3.FrontSide,map:m==='s'?shopTex():m==='r'?roofTex():facade(m)});if(X.gfx&&m!=='r')X.gfx.glass(t,TX['m'+(m==='s'?'shop':m)],m==='s');return M[m]=t};
   for(const t of tiles.values()){const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(t.p,3));g.setAttribute('normal',new T3.Float32BufferAttribute(t.n,3));g.setAttribute('uv',new T3.Float32BufferAttribute(t.u,2));g.setAttribute('color',new T3.Float32BufferAttribute(t.c,3));
     const m=new T3.Mesh(g,mat(t.m));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;X.scene.add(m)}
 }
@@ -144,7 +149,7 @@ function buildings(C){
 /* ---------- träd ---------- */
 const paint=(geo,col)=>{const n=geo.attributes.position.count,a=new Float32Array(n*3),C=lin(col);for(let i=0;i<n;i++){a[i*3]=C.r;a[i*3+1]=C.g;a[i*3+2]=C.b}geo.setAttribute('color',new T3.BufferAttribute(a,3));return geo};
 function trees(C){
-  const b=b64(C.t),q=new Int16Array(b.buffer),by=new Map(),TS=350;
+  const b=b64(C.t),q=new Int16Array(b.buffer),by=new Map(),TS=350;if(X.gfx){X.gfx.X.br=C.br;X.gfx.trees(q);return}
   for(let i=0;i<q.length;i+=2){const x=q[i]/5,y=q[i+1]/5,k=Math.floor(x/TS)+','+Math.floor(y/TS);if(!by.has(k))by.set(k,[]);by.get(k).push([x,y])}
   const tr=new T3.CylinderGeometry(.17,.28,3.4,5);tr.translate(0,1.7,0);const bl=(r,x,y,z)=>{const g=new T3.IcosahedronGeometry(r,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const s=1+.13*Math.sin(p.getX(i)*5.1+p.getY(i)*3.7+p.getZ(i)*4.3);p.setXYZ(i,p.getX(i)*s,p.getY(i)*s*1.08,p.getZ(i)*s)}const N=g.attributes.normal;for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i)+r*.15,d=p.getZ(i),l=Math.hypot(a,b,d);N.setXYZ(i,a/l,b/l,d/l)}g.translate(x,y,z);return g};
   const geo=X.mergeGeos([paint(tr.toNonIndexed(),0x5a4634),paint(bl(2.5,0,5.9,0),0x9ab070),paint(bl(1.8,1.4,4.7,.7),0x86a05c),paint(bl(1.7,-1.2,4.9,-.9),0xa6ba7c)]);

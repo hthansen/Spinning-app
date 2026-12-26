@@ -304,8 +304,23 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 /* träning i stående läge: watt, puls och kadens bredvid varandra i stället för i två våningar */
 .demo .s{display:none}
 @media (max-width:820px) and (min-height:501px),(orientation:portrait){
-  #ride:not(.race) #side{grid-template-columns:repeat(3,minmax(0,1fr))}#ride:not(.race) .duo{display:contents}
-  #ride:not(.race) #side :is(.card.wide,.stats4,.demo,.boardc){grid-column:1/-1}
+  #ride:not(.race) #side{grid-template-columns:repeat(3,minmax(0,1fr))}#ride:not(.race) :is(.duo,.mini3){display:contents}
+  #ride:not(.race) :is(.card.wide,.card.boardc,.stats4,.demo){grid-column:1/-1}
+}
+/* telefon, stående och liggande: stigningen och nästa kilometer på en rad */
+@media (max-width:600px),(orientation:landscape) and (max-height:500px){
+  #ride .grade{padding:4px 9px;border-radius:11px;display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px;max-width:158px}
+  #ride .grade b{font-size:22px;white-space:nowrap}#ride .grade svg{width:72px;height:20px;margin:0}#ride .grade span{font-size:12px;line-height:16px}
+  #ride.drone .grade{padding:4px 9px;gap:0 8px;align-content:center}#ride.drone .grade b{font-size:22px}
+  #ride.velo .grade span{display:block}#ride:not(.velo) .grade span:not(.st){display:none}
+}
+/* telefon i liggande läge: sidospalten får plats utan att rullas i loppen */
+@media (orientation:landscape) and (max-height:500px){
+  #ride{grid-template-columns:minmax(0,1fr) 200px}#ride #side{padding:6px;gap:5px}#ride .mini3,#ride .stats4{gap:5px}
+  #ride #side .card{padding:3px 8px 4px;border-radius:10px}#ride #side .card h4{font-size:12px;line-height:15px}#ride #side .card h4 span+span{font-size:11px}
+  #ride #side .card .big{font-size:28px!important}#ride #side .card .big small{font-size:13px;margin-left:2px}#ride #side .card .tgt{font-size:12px;line-height:14px;margin-top:0}
+  #ride .stats4 div{padding:1px 8px 2px;border-radius:9px}#ride .stats4 span{font-size:11px;line-height:14px}#ride .stats4 b{display:block;font-size:17px;line-height:18px;white-space:nowrap}
+  #ride .draft{width:112px;padding:3px 9px 6px;border-radius:11px}#ride .draft b{font-size:20px}
 }
 /* telefon i stående läge: mer plats åt banan, mindre rutor */
 @media (max-width:600px) and (orientation:portrait){
@@ -323,11 +338,9 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   .demo #easier{order:-1}.demo .w{display:none}.demo .s{display:inline;font-size:22px;line-height:1}
   #ride.velo #side :is(.stats4,.demo){grid-column:1/-1}#ride.velo #side .stats4{grid-template-columns:repeat(4,auto)}
   #ride .iv{padding:4px 10px 6px}#ride .clock{padding:4px 10px}#ride .iv .nm{font-size:18px}
-  #ride .grade{bottom:46px;padding:4px 9px;border-radius:11px;display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px;max-width:158px}
-  #ride .grade b{font-size:22px;white-space:nowrap}#ride .grade svg{width:72px;height:20px;margin:0}#ride .grade span{font-size:12px;line-height:16px}
-  #ride:not(.velo) .grade span:not(.st){display:none}
-  #ride .draft{bottom:46px;width:112px;padding:3px 9px 6px;border-radius:11px}#ride .draft span{font-size:12px;line-height:16px}#ride .draft b{font-size:20px}#ride .draft .db{height:5px;margin-top:2px}
-  #ride .tips{bottom:8px;padding:4px 14px;font-size:14px}#ride #sightW{bottom:46px}
+  #ride .grade,#ride #sightW,#ride .draft{bottom:46px}
+  #ride .draft{width:112px;padding:3px 9px 6px;border-radius:11px}#ride .draft span{font-size:12px;line-height:16px}#ride .draft b{font-size:20px}#ride .draft .db{height:5px;margin-top:2px}
+  #ride .tips{bottom:8px;padding:4px 14px;font-size:14px}
   #ride .alert{top:118px;font-size:20px;padding:4px 16px}#ride #view.compact .alert{top:60px}
 }
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
@@ -385,7 +398,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <section>
       <h2>Röst under passet</h2>
       <div class="goals" id="voices"></div>
-      <p class="note">Rösten använder telefonens inbyggda talsyntes. På iPhone låter den bäst om du laddar ner en engelsk röst (till exempel "Daniel" eller "Arthur") under Inställningar, Hjälpmedel, Uppläst innehåll, Röster.</p>
+      <div id="evs"></div>
+      <p class="note">Rösten är telefonens egen talsyntes, så den låter bara så bra som rösterna du har i telefonen. På iPhone: Inställningar, Hjälpmedel, Uppläst innehåll, Röster, Engelska. Ladda ner till exempel "Daniel (Förbättrad)" eller "Malcolm (Premium)". Ladda sedan om appen och välj rösten här ovanför.</p>
     </section>
     <section>
       <h2>Grafik i Stockholm</h2>
@@ -451,10 +465,10 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="gfx.js?v=20261226e"></script>
-<script src="city.js?v=20261226e"></script>
-<script src="velodrome.js?v=20261226e"></script>
-<script src="drone.js?v=20261226e"></script>
-<script src="app.js?v=20261226e"></script>
+<script src="gfx.js?v=20261226f"></script>
+<script src="city.js?v=20261226f"></script>
+<script src="velodrome.js?v=20261226f"></script>
+<script src="drone.js?v=20261226f"></script>
+<script src="app.js?v=20261226f"></script>
 </body>
 </html>

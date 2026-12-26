@@ -46,15 +46,20 @@ const SKY=`uniform vec3 uSunD,uHor,uTop,uGlow,uCc;uniform float uCl,uT,uLin,uRai
 /* ---------- laddning ---------- */
 const num={};
 async function load(){
-  if(A)return A;const j=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r}),img=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u});
+  if(A&&A.tj)return A;const j=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r}),img=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u});
   const[fj,fb,fi,tj,tb,ti]=await Promise.all([j('data/folk.json').then(r=>r.json()),j('data/folk.bin').then(r=>r.arrayBuffer()),img('data/folk.webp'),j('data/trad.json').then(r=>r.json()),j('data/trad.bin').then(r=>r.arrayBuffer()),img('data/trad.webp')]);
   return A={fj,fb,fi,tj,tb,ti}}
-const wants=(id,S)=>ROUTES_ON.includes(id)&&S.gfx!=='off';
+// velodromen (hall.js) behöver bara människorna, inga träd
+async function loadFolk(){
+  if(A)return A;const g=async u=>{const r=await fetch(u);if(!r.ok)throw Error(u);return r},fi=new Image();
+  const[fj,fb]=await Promise.all([g('data/folk.json').then(r=>r.json()),g('data/folk.bin').then(r=>r.arrayBuffer()),new Promise((r,x)=>{fi.onload=r;fi.onerror=x;fi.src='data/folk.webp'})]);
+  return A=A||{fj,fb,fi}}
+const wants=(id,S)=>(id==='velodrom'||ROUTES_ON.includes(id))&&S.gfx!=='off';
 
 /* ---------- kvalitet ---------- */
 const LV=[{pr:1.75,sh:2048,sr:75,env:4,R:115,pn:210,pr2:46},{pr:1.4,sh:1024,sr:58,env:4,R:85,pn:130,pr2:30},{pr:1.05,sh:1024,sr:44,env:8,R:58,pn:70,pr2:18}];
 const perf={t:0,n:0,skip:0};
-function setLevel(n){lvl=clamp(n,0,2);if(!active)return;const L=LV[lvl],r=X.renderer;r.setPixelRatio(Math.min(L.pr,devicePixelRatio));X.resize();
+function setLevel(n){lvl=clamp(n,0,2);if(!active)return;const L=LV[lvl],r=X.renderer;r.setPixelRatio(Math.min(L.pr,devicePixelRatio));X.resize();if(X.hall){X.fillAt=null;return X.hall.level(lvl)}
   const s=X.sun.shadow;if(s.mapSize.x!==L.sh){s.mapSize.set(L.sh,L.sh);if(s.map){s.map.dispose();s.map=null}}const c=s.camera;c.left=c.bottom=-L.sr;c.right=c.top=L.sr;c.near=1;c.far=900;c.updateProjectionMatrix();U.uR.value=L.R;X.fillAt=null;X.cube.full=true}
 // Auto: mäter bildfrekvensen och går ner ett steg när telefonen inte hinner med
 function measure(rdt,paused){if(!auto||paused||document.hidden||lvl>1)return;if(perf.skip>0){perf.skip-=rdt;return}perf.t+=rdt;perf.n++;if(perf.t<4)return;
@@ -64,18 +69,20 @@ function measure(rdt,paused){if(!auto||paused||document.hidden||lvl>1)return;if(
 function off(renderer){ // tillbaka till den gamla grafiken
   if(!active)return;active=false;cur=null;renderer.toneMappingExposure=1.05;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
   // släpp grafikminnet, annars växer det för varje pass
-  if(X){X.cube.rts.forEach(t=>t.dispose());if(X.sun.shadow.map)X.sun.shadow.map.dispose();X.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();for(const m of o.material?[].concat(o.material):[]){if(m.map)m.map.dispose();m.dispose()}})}
+  if(X){if(X.hall)X.hall.free();else X.cube.rts.forEach(t=>t.dispose());if(X.sun.shadow.map)X.sun.shadow.map.dispose();X.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.skeleton)o.skeleton.dispose();if(o.geometry)o.geometry.dispose();for(const m of o.material?[].concat(o.material):[]){if(m.map)m.map.dispose();if(m.userData.nr)m.userData.nr.dispose();m.dispose()}});
+    if(X.people)X.people.at.dispose()}
   riders.length=0;X=null}
-function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,routeFrame,resize}
-  T=window.THREE;X=ctx;active=true;seed=77;riders.length=0;
-  for(const k of['uSunD','uSunC','uHor','uTop','uGlow','uCc','uCam'])U[k].value=V();
-  const r=X.renderer;r.shadowMap.type=T.PCFShadowMap;
+function noise(){
   if(!num.noise){ // mjukt brus som upprepas utan skarv, används av himmel, vatten och väg
     const n=256,a=new Float32Array(n*n);let amp=1,sum=0;for(let f=4;f<=64;f*=2){const g=Array.from({length:f*f},rnd);for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*f,v=y/n*f,i=Math.floor(u),j=Math.floor(v),s=t=>t*t*(3-2*t),fu=s(u-i),fv=s(v-j),q=(p,o)=>g[(o%f)*f+p%f];
         a[y*n+x]+=amp*lerp(lerp(q(i,j),q(i+1,j),fu),lerp(q(i,j+1),q(i+1,j+1),fu),fv)}sum+=amp;amp*=.55}
     const b=new Uint8Array(n*n*4);let lo=9,hi=0;for(const v of a){lo=Math.min(lo,v);hi=Math.max(hi,v)}for(let i=0;i<n*n;i++){const v=(a[i]-lo)/(hi-lo)*255;b[i*4]=v;b[i*4+1]=(a[(i+77*n+31)%(n*n)]-lo)/(hi-lo)*255;b[i*4+2]=v;b[i*4+3]=255}
     const t=new T.DataTexture(b,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;num.noise=t;
-    const px=new Uint8Array([90,110,130,255]),fc=new T.CubeTexture(Array.from({length:6},()=>new T.DataTexture(px,1,1)));fc.needsUpdate=true;num.noEnv=fc}
+    const px=new Uint8Array([90,110,130,255]),fc=new T.CubeTexture(Array.from({length:6},()=>new T.DataTexture(px,1,1)));fc.needsUpdate=true;num.noEnv=fc}}
+function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,routeFrame,resize}
+  T=window.THREE;X=ctx;active=true;seed=77;riders.length=0;
+  for(const k of['uSunD','uSunC','uHor','uTop','uGlow','uCc','uCam'])U[k].value=V();
+  const r=X.renderer;r.shadowMap.type=T.PCFShadowMap;noise();
   U.uNoise.value=num.noise;
   X.scene.fog=new T.FogExp2(0xffffff,.0002);
   const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:U,vertexShader:'varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
@@ -85,9 +92,13 @@ function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,
   X.sun=new T.DirectionalLight(0xffffff,1);X.sun.castShadow=true;X.sun.shadow.bias=-.0006;X.sun.shadow.normalBias=.05;X.sun.shadow.radius=1.6;X.scene.add(X.sun);X.scene.add(X.sun.target);
   // speglingar: en liten kubkarta runt cyklisten, en sida i taget
   const rts=[0,1,2].map(()=>new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})),cc=new T.CubeCamera(1,120000,rts[0]);cc.children.forEach(c=>{c.layers.set(1);c.up.copy(c.up)});X.scene.add(cc);X.cube={rts,cc,k:0,full:true,solo:true};U.uEnv.value=U.uEnv0.value=rts[0].texture;
-  const S=X.S;auto=S.gfx!=='hi'&&S.gfx!=='lo';let l=0;if(auto)try{l=+(localStorage.getItem('spin-gfxl')||0)}catch(e){}lvl=S.gfx==='hi'?0:S.gfx==='lo'?2:l;perf.t=perf.n=0;perf.skip=6;
-  cur=null;pick(S.light);applyLight();
+  quality(X.S);
+  cur=null;pick(X.S.light);applyLight();
   return X}
+function quality(S){auto=S.gfx!=='hi'&&S.gfx!=='lo';let l=0;if(auto)try{l=+(localStorage.getItem('spin-gfxl')||0)}catch(e){}lvl=S.gfx==='hi'?0:S.gfx==='lo'?2:l;perf.t=perf.n=0;perf.skip=6}
+// Velodromen bygger sin egen värld i hall.js men delar cyklister, människor, brus och kvalitetsnivåer
+function hall(ctx){T=window.THREE;X=ctx;active=true;cur=null;seed=77;riders.length=0;U.uCam.value=V();noise();U.uNoise.value=num.noise;X.renderer.shadowMap.type=T.PCFShadowMap;quality(X.S);return X}
+function hallFrame(camera,rdt,paused){if(!active)return;measure(rdt,paused);U.uT.value=performance.now()/1000%3600;U.uCam.value.copy(camera.position);for(const r of riders)r.lod(camera.position.distanceTo(r.g.position))}
 const pick=k=>setLight(k==='slump'||!k?Object.keys(LIGHT)[Math.floor(Math.random()*5)]:k,true);
 // när allt annat är byggt
 function ready(course){
@@ -211,7 +222,9 @@ function buildPeople(c){
   // resten av staden: små grupper som tittar och folk som promenerar
   for(let s=20;s<c.total-300;s+=9+rnd()*16){const side=rnd()<.5?-1:1;if(rnd()<.45){add(s,side,3.95+rnd()*.7,1,1);continue}
     const n=1+Math.floor(rnd()*rnd()*5);for(let k=0;k<n;k++)add(s+k*(.75+rnd()*.35),side,3.95+rnd()*1.1,[0,0,4,4,2,3][Math.floor(rnd()*6)])}
-  const cell=new Map();for(const p of L){const k=Math.floor(p.x/40)+','+Math.floor(p.y/40);(cell.get(k)||cell.set(k,[]).get(k)).push(p)}
+  crowd(L)}
+function crowd(L){
+  const J=A.fj,cell=new Map();for(const p of L){const k=Math.floor(p.x/40)+','+Math.floor(p.y/40);(cell.get(k)||cell.set(k,[]).get(k)).push(p)}
   // rörelserna ligger i en bild: en rad per ögonblick, tre bildpunkter per ben
   const B=J.keep.length,w=B*3,src=new Int16Array(A.fb,J.anim,w*4*J.rows),hf=new Uint16Array(src.length);for(let i=0;i<src.length;i++)hf[i]=T.DataUtils.toHalfFloat(src[i]*J.ascale);
   const at=new T.DataTexture(hf,w,J.rows,T.RGBAFormat,T.HalfFloatType);at.minFilter=at.magFilter=T.NearestFilter;at.needsUpdate=true;
@@ -220,21 +233,22 @@ function buildPeople(c){
    mat4 bs(float r){return bm(aJ.x,r)*aW.x+bm(aJ.y,r)*aW.y+bm(aJ.z,r)*aW.z+bm(aJ.w,r)*aW.w;}
    mat4 sM;float tri,dirS;void skin(){float f=fract(uT/iA.z+iP)*iA.y,a=floor(f);sM=bs(iA.x+a)*(1.0-fract(f))+bs(iA.x+mod(a+1.0,iA.y))*fract(f);float q=mod(uT*iA.w/14.0+iP*2.0,2.0);dirS=iA.w>0.0&&q>1.0?-1.0:1.0;tri=iA.w>0.0?(q>1.0?2.0-q:q)*14.0-7.0:0.0;}
    vec3 turn(vec3 v){return vec3(v.x*dirS,v.y,v.z*dirS);}\n`;
-  const mat=new T.MeshLambertMaterial({map:tex,alphaTest:.4,side:T.DoubleSide});mat.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.uniforms.aT={value:at};sh.vertexShader=sk+sh.vertexShader.replace('#include <beginnormal_vertex>','skin();vec3 objectNormal=turn(mat3(sM)*normal);').replace('#include <begin_vertex>','vec3 transformed=turn((sM*vec4(position,1.0)).xyz);transformed.z+=tri;')};
+  const mat=new T.MeshLambertMaterial({map:tex,alphaTest:.4,side:T.DoubleSide});mat.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.uniforms.aT={value:at};sh.vertexShader=sk+sh.vertexShader.replace('#include <beginnormal_vertex>','skin();vec3 objectNormal=turn(mat3(sM)*normal);').replace('#include <begin_vertex>','vec3 transformed=turn((sM*vec4(position,1.0)).xyz);transformed.z+=tri;'+(X.hall?'\nvY=position.y;':''));if(X.hall)X.hall.folk(sh)};
   const dm=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});dm.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.uniforms.aT={value:at};sh.vertexShader=sk+sh.vertexShader.replace('#include <begin_vertex>','skin();vec3 transformed=turn((sM*vec4(position,1.0)).xyz);transformed.z+=tri;')};
   const CAP=48,sets=J.folk.map(f=>f.lods.map((g,l)=>{const{b}=geoOf(A.fb,g,J.scale);b.setAttribute('aJ',new T.BufferAttribute(new Uint8Array(A.fb,g.j,g.n*4),4));b.setAttribute('aW',new T.BufferAttribute(new Uint8Array(A.fb,g.w,g.n*4),4,true));
     const iA=new T.InstancedBufferAttribute(new Float32Array(CAP*4),4),iP=new T.InstancedBufferAttribute(new Float32Array(CAP),1);b.setAttribute('iA',iA);b.setAttribute('iP',iP);
     const I=new T.InstancedMesh(b,mat,CAP);I.count=0;I.visible=false;I.frustumCulled=false;I.castShadow=l===0;I.receiveShadow=true;I.customDepthMaterial=dm;X.scene.add(I);return{I,iA,iP}}));
   const cr=[];let r=0;for(const c of J.clips){cr.push(r);r+=c.f}
-  X.people={L,cell,sets,cr,CAP}}
+  X.people={L,cell,sets,cr,CAP,at}}
 function folkTex(){if(num.ft&&num.ftr===X.renderer)return num.ft;const t=new T.Texture(A.fi);t.flipY=false;t.encoding=T.sRGBEncoding;t.anisotropy=4;t.needsUpdate=true;num.ftr=X.renderer;return num.ft=t}
-function fillPeople(cx,cy){
-  const F=X.people;if(!F)return;const J=A.fj,R=175,L=LV[lvl],M=_m(),Q=_q(),Y=V(0,1,0),P=V(),Sc=V(),hit=[];
+function fillPeople(cx,cy,R=175,near){ // near(p) = om personen ska ha full detalj; svarar med hur långt bort alla är utställda
+  const F=X.people;if(!F)return;const J=A.fj,L=LV[lvl],M=_m(),Q=_q(),Y=V(0,1,0),P=V(),Sc=V(),hit=[];num.c=num.c||new T.Color();
   for(let i=Math.floor((cx-R)/40);i<=Math.floor((cx+R)/40);i++)for(let j=Math.floor((cy-R)/40);j<=Math.floor((cy+R)/40);j++)for(const p of F.cell.get(i+','+j)||[]){const d=Math.hypot(p.x-cx,p.y-cy);if(d<R)hit.push([d,p])}
   hit.sort((a,b)=>a[0]-b[0]);for(const s of F.sets)for(const l of s)l.I.count=0;
-  for(let n=0;n<Math.min(L.pn,hit.length);n++){const[d,p]=hit[n],f=J.folk[p.k],o=F.sets[p.k][d<L.pr2?0:1],i=o.I.count;if(i>=F.CAP)continue;o.I.count++;
-    M.compose(P.set(p.x,p.h,-p.y),Q.setFromAxisAngle(Y,p.hd),Sc.setScalar(p.s));o.I.setMatrixAt(i,M);const c=J.clips[p.clip],T0=f.cl[p.clip];o.iA.setXYZW(i,f.row+F.cr[p.clip],c.f,T0*(.92+p.ph*.16),p.clip===1?.72:0);o.iP.setX(i,p.ph)}
-  for(const s of F.sets)for(const l of s){l.I.visible=l.I.count>0;l.I.instanceMatrix.needsUpdate=l.iA.needsUpdate=l.iP.needsUpdate=true}}
+  for(let n=0;n<Math.min(L.pn,hit.length);n++){const[d,p]=hit[n],f=J.folk[p.k],o=F.sets[p.k][(near?near(p):d<L.pr2)?0:1],i=o.I.count;if(i>=F.CAP)continue;o.I.count++;
+    M.compose(P.set(p.x,p.h,-p.y),Q.setFromAxisAngle(Y,p.hd),Sc.setScalar(p.s));o.I.setMatrixAt(i,M);const c=J.clips[p.clip],T0=f.cl[p.clip];o.iA.setXYZW(i,f.row+F.cr[p.clip],c.f,T0*(.92+p.ph*.16),p.clip===1?.72:0);o.iP.setX(i,p.ph);if(p.c)o.I.setColorAt(i,num.c.setRGB(...p.c))}
+  for(const s of F.sets)for(const l of s){l.I.visible=l.I.count>0;l.I.instanceMatrix.needsUpdate=l.iA.needsUpdate=l.iP.needsUpdate=true;if(l.I.instanceColor)l.I.instanceColor.needsUpdate=true}
+  return hit.length>L.pn?hit[L.pn][0]:R}
 
 /* ---------- lyktornas sken och regn ---------- */
 function buildGlow(){const d=X.d,p=[];for(let s=12;s<d.total-12;s+=32)for(const side of[-1,1]){const f=X.routeFrame(d,s+side*4);p.push(f.x-f.ty*4.7*side,f.h+5.05,-(f.y+f.tx*4.7*side))}
@@ -263,17 +277,18 @@ function bikeGeo(paint,trim,lk){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:
   // styre med bock och reglage
   curve([[-.20,.905,.50],[-.1,.908,.505],[0,.905,.50],[.1,.908,.505],[.20,.905,.50]],.013,K);
   for(const s of[-1,1]){curve([[s*.20,.905,.50],[s*.205,.905,.55],[s*.208,.87,.60],[s*.212,.80,.595],[s*.214,.775,.55],[s*.215,.772,.49]],.014,tape,16);
-    tube([s*.205,.90,.565],[s*.205,.935,.635],.017,.015,K);tube([s*.205,.925,.635],[s*.21,.81,.655],.007,.005,'#8b9095')}
+    if(X.hall)continue;tube([s*.205,.90,.565],[s*.205,.935,.635],.017,.015,K);tube([s*.205,.925,.635],[s*.21,.81,.655],.007,.005,'#8b9095')}
   // sadel, flaskor, dator
   const sd=new T.SphereGeometry(1,14,8);sd.scale(.068,.022,.075);add(sd,seat,at(0,.942,-.215));tube([0,.940,-.24],[0,.944,-.04],.045,.019,seat,1);
-  tube([0,.40,.075],[0,.55,.185],.034,.034,trim);tube([0,.55,.185],[0,.572,.20],.018,.018,'#e9e9e6');tube([0,.42,-.03],[0,.58,-.062],.033,.033,'#e9e9e6');
+  if(!X.hall){tube([0,.40,.075],[0,.55,.185],.034,.034,trim);tube([0,.55,.185],[0,.572,.20],.018,.018,'#e9e9e6');tube([0,.42,-.03],[0,.58,-.062],.033,.033,'#e9e9e6')}
   add(new T.BoxGeometry(.05,.012,.075),'#0c0d0e',at(0,.925,.56,-.25));
-  for(let k=0;k<4;k++)add(new T.CylinderGeometry(.052-k*.008,.052-k*.008,.004,18),'#8d9296',at(.022+k*.007,WR,-.41,0,0,Math.PI/2));
-  tube([.028,.375,.02],[.028,.387,-.41],.0035,.0035,'#6c7175',1,4);tube([.028,.178,.02],[.028,.262,-.405],.0035,.0035,'#6c7175',1,4);tube([.026,WR,-.41],[.03,.24,-.385],.012,.008,K);
+  for(let k=0;k<(X.hall?1:4);k++)add(new T.CylinderGeometry((X.hall?.034:.052)-k*.008,.052-k*.008,.004,18),'#8d9296',at(.022+k*.007,WR,-.41,0,0,Math.PI/2));
+  const cy=X.hall?.015:0;tube([.028,.375,.02],[.028,.387-cy,-.41],.0035,.0035,'#6c7175',1,4);tube([.028,.178,.02],[.028,.262+cy*2.6,-.405],.0035,.0035,'#6c7175',1,4);if(!X.hall)tube([.026,WR,-.41],[.03,.24,-.385],.012,.008,K);
   const frame=X.mergeGeos(parts.splice(0));
   add(new T.TorusGeometry(WR-.013,.0135,7,40),'#141414',at(0,0,0,0,Math.PI/2));
   {const g=new T.CylinderGeometry(WR-.022,WR-.022,.022,40,1,true);add(g,rim||'#1c1f22',at(0,0,0,0,0,Math.PI/2));for(const s of[-1,1])add(new T.RingGeometry(WR-.075,WR-.02,40,1),rim||(trim==='#222222'||trim==='#000000'?'#24272b':'#202327'),at(s*.011,0,0,0,s*Math.PI/2))}
-  for(let k=0;k<16;k++){const a=k/16*6.283,s=k%2?1:-1;tube([s*.022,0,0],[0,Math.cos(a)*(WR-.07),Math.sin(a)*(WR-.07)],.0016,.0016,'#a9adb0',1,3)}
+  if(X.hall)for(const s of[-1,1]){const g=new T.ConeGeometry(WR-.03,.016,40,1,true);add(g,rim||'#15171a',at(s*.019,0,0,0,0,-s*Math.PI/2));for(let k=0;k<3;k++)add(new T.RingGeometry(.15,.215,8,1,k*2.094,.8),k?'#8d9499':'#e4e7e8',at(s*.0225,0,0,0,s*Math.PI/2))}
+  else for(let k=0;k<16;k++){const a=k/16*6.283,s=k%2?1:-1;tube([s*.022,0,0],[0,Math.cos(a)*(WR-.07),Math.sin(a)*(WR-.07)],.0016,.0016,'#a9adb0',1,3)}
   for(let k=0;k<3;k++){const a=k*2.094;add(new T.BoxGeometry(.0235,.03,.06),'#dfe2e4',at(0,Math.cos(a)*(WR-.048),Math.sin(a)*(WR-.048),a+Math.PI/2))} // dekaler så att hjulen syns snurra
   add(new T.CylinderGeometry(.018,.018,.06,10),'#33373b',at(0,0,0,0,0,Math.PI/2));const wheel=X.mergeGeos(parts.splice(0));
   add(new T.TorusGeometry(.093,.006,5,30),'#aeb3b7',at(.03,0,0,0,Math.PI/2));add(new T.CylinderGeometry(.02,.02,.10,10),K,at(0,0,0,0,0,Math.PI/2));for(let k=0;k<4;k++){const a=k*1.571+.78;tube([.03,0,0],[.03,Math.cos(a)*.09,Math.sin(a)*.09],.009,.006,K)}
@@ -300,6 +315,7 @@ function kitMat(c1,c2,polka,lk){ // tröja, byxor, strumpor och skor ritas efter
   const m=new T.MeshLambertMaterial({map:folkTex()}),a=lin(c1),b=lin(c2),dark=!lk&&b.r+b.g+b.b<.12,n=lk?11:1+(riders.length*37+10)%98,no=X.canvasTex(64,64,c=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,64,64);c.fillStyle='#111';c.font='700 46px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,32,35)});
   const vec=c=>{const q=lin(c);return V(q.r,q.g,q.b)},skin=V(1,.93,.88);if(lk){const s=vec(lk.skin),o=vec('#d9a07a');skin.multiply(s).divide(o)}
   const kit={pt:{value:lk&&!polka?['band','plain','half','hoops','sash'].indexOf(lk.pat):0},kS:{value:lk?vec(lk.shorts):V(.016,.017,.02)},kO:{value:lk?vec(lk.socks):V(.90,.90,.90)},kE:{value:lk?vec(lk.shoes):V(.86,.87,.88)},kH:{value:skin}};
+  m.userData.nr=no;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,kit,{c1:{value:a},c2:{value:dark?a.clone().multiplyScalar(.22):b},pk:{value:polka?1:0},nr:{value:no}});
     sh.vertexShader='attribute vec2 aP;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=aP;vR=position;vRn=normal;');
     sh.fragmentShader='uniform sampler2D nr;uniform vec3 c1,c2;uniform vec3 kS,kO,kE,kH;uniform float pk,pt;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -395,4 +411,4 @@ function frame(camera,me,rdt,paused){
   if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z)}
   for(const r of riders)r.lod(c.distanceTo(r.g.position));
   cubeStep(c,X.cube.full);X.cube.full=false;X.sky.position.copy(c)}
-return{LIGHT,wants,load,off,begin,ready,rider,sample,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();
+return{hall,hallFrame,loadFolk,crowd,fillPeople,bikeGeo,lin,U,LV,get A(){return A},LIGHT,wants,load,off,begin,ready,rider,sample,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();

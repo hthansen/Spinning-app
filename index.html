@@ -377,13 +377,14 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <section>
       <h2>Röst under passet</h2>
       <div class="goals" id="voices"></div>
-      <p class="note">Rösten använder telefonens inbyggda talsyntes. På iPhone låter den bäst om du laddar ner en engelsk röst (till exempel "Daniel" eller "Arthur") under Inställningar, Hjälpmedel, Uppläst innehåll, Röster.</p>
+      <div id="evs"></div>
+      <p class="note">Rösten är telefonens egen talsyntes, så den låter bara så bra som rösterna du har i telefonen. På iPhone: Inställningar, Hjälpmedel, Uppläst innehåll, Röster, Engelska. Ladda ner till exempel "Daniel (Förbättrad)" eller "Malcolm (Premium)". Ladda sedan om appen och välj rösten här ovanför.</p>
     </section>
     <section>
-      <h2>Grafik i Stockholm</h2>
+      <h2>Grafik i Stockholm och velodromen</h2>
       <div class="goals" id="gfxq"></div>
       <div id="gfxlS" style="margin-top:14px"><div class="row" id="gfxl"></div></div>
-      <p class="note">Nya människor, träd, cyklister, ljus och väder finns än så länge bara på Stockholmsrundan. Ljuset kan du också byta under passet.</p>
+      <p class="note">Nya människor, träd, cyklister, ljus och väder finns än så länge på Stockholmsrundan och i velodromen. Ljuset gäller Stockholm och går också att byta under passet.</p>
     </section>
     <section>
       <h2>Datakälla</h2>
@@ -400,7 +401,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 
 <div id="look" class="hide" role="dialog" aria-modal="true" aria-label="Min cyklist">
   <div class="lkhead"><h2>Min cyklist</h2><button id="lookX">Klar</button></div>
-  <div id="lookV"><div id="lookL">Laddar cyklisten …</div><div class="lkview hide" role="group" aria-label="Visa cyklisten som den ser ut i"><button data-lv="0">Stockholm</button><button data-lv="1">Övriga rutter</button></div></div>
+  <div id="lookV"><div id="lookL">Laddar cyklisten …</div><div class="lkview hide" role="group" aria-label="Visa cyklisten som den ser ut i"><button data-lv="0">Stockholm och velodrom</button><button data-lv="1">Övriga rutter</button></div></div>
   <div id="lookC"></div>
 </div>
 
@@ -449,11 +450,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="gfx.js?v=20261226d"></script>
-<script src="city.js?v=20261226d"></script>
-<script src="velodrome.js?v=20261226d"></script>
-<script src="drone.js?v=20261226d"></script>
-<script src="look.js?v=20261226d"></script>
-<script src="app.js?v=20261226d"></script>
+<script src="gfx.js?v=20261226j"></script>
+<script src="city.js?v=20261226j"></script>
+<script src="hall.js?v=20261226j"></script>
+<script src="velodrome.js?v=20261226j"></script>
+<script src="drone.js?v=20261226j"></script>
+<script src="look.js?v=20261226j"></script>
+<script src="app.js?v=20261226j"></script>
 </body>
 </html>

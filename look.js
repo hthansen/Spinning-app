@@ -72,7 +72,7 @@ function stage(){
   new ResizeObserver(size).observe(el);size();
   let px=null;el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;px=e.clientX;V.held=true;el.setPointerCapture(e.pointerId)});
   el.addEventListener('pointermove',e=>{if(px!=null){turn.rotation.y+=(e.clientX-px)*.011;px=e.clientX}});for(const k of['pointerup','pointercancel'])el.addEventListener(k,()=>px=null)}
-function free(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.skeleton)m.skeleton.dispose();for(const q of m.material?[].concat(m.material):[]){if(q.map&&q.map!==V.ctx.ft)q.map.dispose();q.dispose()}})}
+function free(o){o.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.skeleton)m.skeleton.dispose();for(const q of m.material?[].concat(m.material):[]){if(q.map&&q.map!==V.ctx.ft)q.map.dispose();if(q.userData.nr)q.userData.nr.dispose();q.dispose()}})}
 let nice=null; // null = laddar, true/false = om den nya modellen gick att hämta
 function rebuild(){dirty=false;const l=get(),old=V.rider;V.rider=!std&&nice?GFX.sample(V.ctx,l):X.rider(l);V.turn.add(V.rider.g);V.rider.pose(V.ph);
   // rita den nya innan den gamla släpps, annars måste grafikprogrammen byggas om för varje färg
@@ -82,7 +82,7 @@ function loop(t){if(!open)return;requestAnimationFrame(loop);const dt=Math.min(.
 function show(){if(open)return;open=true;back=document.activeElement;$('look').classList.remove('hide');document.body.style.overflow='hidden';std=X.S.gfx==='off';ui();
   try{if(!V)stage()}catch(e){V=null;$('lookL').textContent='3D-bilden kunde inte visas, men färgerna sparas.'} // valen fungerar ändå
   if(V){V.t=0;dirty=true;requestAnimationFrame(loop);const done=ok=>{nice=ok;dirty=true;$('lookL').classList.add('hide');document.querySelector('.lkview').classList.toggle('hide',!ok);if(!ok){std=true;if(open)keep(ui)}};
-    if(nice!==true)GFX.load().then(()=>done(true),()=>done(false))}
+    if(nice!==true)GFX.loadFolk().then(()=>done(true),()=>done(false))}
   $('lookX').focus({preventScroll:true})}
 function hide(){if(!open)return;open=false;$('look').classList.add('hide');document.body.style.overflow='';X.changed();const b=back&&back.isConnected?back:document.querySelector('[data-look]');if(b)b.focus({preventScroll:true})}
 function init(ctx){X=ctx;$('look').addEventListener('click',e=>{const b=e.target.closest('button');if(b)click(b)});

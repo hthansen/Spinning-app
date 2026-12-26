@@ -42,6 +42,7 @@ const GOALS=[
  {id:'x4',name:'Norsk 4×4',d:'Det norska testet: fyra block på 4 minuter nära max. Kör det som test, eller bygg upp dig dit steg för steg.',z:5},
  {id:'climb',name:'Backstyrka',d:'Låg kadens och tungt tryck, som i en riktig backe.',z:3},
  {id:'hills',name:'Backintervaller',d:'Hårt i zon 4 på rutternas brantaste partier, lugnt däremellan.',z:4},
+ {id:'hrcal',name:'Kalibrera puls',d:'15 min: lugnt, medel och hårt. Skriv in vad cykeln visar när pulsen planat ut, så lär sig appen din puls och räknar fram FTP.',z:3},
  {id:'ftp',name:'FTP-test',d:'Rampstest: +20 W varje minut tills du inte orkar. Kräver watt från cykeln.',z:5}
 ];
 // 4×4 och vägen dit: n block på w minuter med r minuter lugnt emellan. Sista steget är testet.
@@ -145,6 +146,9 @@ function buildPlan(goal,dur){
   else if(goal==='ftp'){P.length=0;P.push(seg('Uppvärmning',6,[55,65],3,[85,95],'easy'));const w0=Math.max(60,Math.round(S.pftp*.45/10)*10);
     for(let i=0;i<30;i++){const w=w0+i*20,f=w/S.pftp;const s1=seg(`Steg ${i+1}: ${w} W`,1,[Math.min(94,Math.round(48+f*40)),Math.min(100,Math.round(55+f*40))],Math.min(10,Math.max(3,Math.round(2+f*6))),[85,100],'ramp');s1.w=w;P.push(s1)}
     P.push(seg('Nedvarvning',6,[50,62],2,[85,95],'easy'));return P}
+  else if(goal==='hrcal'){P.length=0;P.push(seg('Uppvärmning',3,[55,65],3,[85,95],'easy'));
+    [['Lugnt',[58,66],3],['Medel',[68,77],5],['Hårt',[78,87],7]].forEach(([n,z,r],i)=>{const c=seg(`Steg ${i+1} av 3: ${n}`,4,z,r,[85,95],'cal');c.calN=i;P.push(c)});
+    P.push(seg('Nedvarvning',3,[50,62],2,[85,95],'easy'));return P}
   else if(goal==='x4'){const L=X4[x4Lvl(S.x4)];P[0]=seg('Uppvärmning',10,[55,70],3,[85,95],'easy');
     for(let i=0;i<L.n;i++){P.push({...seg(`Block ${i+1}/${L.n}`,L.w,L.z,8,[85,100]),x4:true});if(i<L.n-1)P.push(seg('Aktiv vila',L.r,[60,70],3,[80,95],'easy'))}
     P.push(seg('Nedvarvning',5,[50,62],2,[85,95],'easy'));return P}
@@ -183,10 +187,12 @@ function hrLine(){const c=S.hrcal||[];if(c.length<2)return null;const hs=c.map(x
 function hrWatt(hr){const L=hrLine();const base=L?Math.max(S.pftp*.2,Math.min(S.pftp*1.4,L.a*hr+L.b)):S.pftp*hrShape(hr);return base*(1+(S.hrk||0)/100)}
 function hrCalApply(){const L=hrLine(),c=S.hrcal||[];if(!c.length)return;
   S.pftp=Math.max(80,Math.min(500,Math.round((L?L.a*lthr()+L.b:c.reduce((a,[hr,w])=>a+w/hrShape(hr),0)/c.length)/5)*5));S.hrk=0;save()}
-function hrCalOpen(){if(!R||!hrMode()||fresh('power'))return;const hr=Math.round(R.hrm?R.hrm.hs:R.hr);if(!fresh('hr')){toast('Ingen puls just nu, anslut pulsbandet först.');return}
-  const box=$('hrcal');box.classList.remove('hide');$('hrcalHr').textContent=hr;box.dataset.hr=hr;const i=$('hrcalW');i.value='';i.focus()}
+function hrCalOpen(hrIn,title){if(!R)return;const test=hrIn!=null;if(!test&&(!hrMode()||fresh('power')))return;
+  const hr=Math.round(test?hrIn:R.hrm?R.hrm.hs:R.hr);if(S.src!=='demo'&&!fresh('hr')){toast('Ingen puls just nu, anslut pulsbandet först.');return}
+  const box=$('hrcal');box.classList.remove('hide');box.classList.toggle('big',test);$('hrcalT').textContent=title||'Vad visar cykeln för watt?';$('hrcalHr').textContent=hr;box.dataset.hr=hr;box.dataset.test=test?1:'';$('hrcalX').textContent=test?'Hoppa över':'Avbryt';$('hrcalSub').textContent=test?'Skriv in watten som cykeln visar nu.':'Håll jämnt en stund innan du skriver.';const i=$('hrcalW');i.value='';i.focus()}
 function hrCalSave(){const box=$('hrcal'),w=Math.round(+$('hrcalW').value),hr=+box.dataset.hr;box.classList.add('hide');
-  if(!(w>=30&&w<=800)||!(hr>S.prest))return;const c=S.hrcal=(S.hrcal||[]);c.push([hr,w]);if(c.length>8)c.shift();hrCalApply();
+  if(!(w>=30&&w<=800)||!(hr>S.prest))return;
+  if(box.dataset.test){(R.calPts=R.calPts||[]).push([hr,w]);toast(`Sparat: ${hr} slag = ${w} W.`);return}const c=S.hrcal=(S.hrcal||[]);c.push([hr,w]);if(c.length>8)c.shift();hrCalApply();
   toast(`Sparat: ${hr} slag = ${w} W. ${hrLine()?'Appen följer nu din egen kurva.':'Mät gärna en gång till vid en annan ansträngning, minst 12 slag ifrån.'} FTP uppskattad till ${S.pftp} W.`)}
 document.addEventListener('click',e=>{const c=e.target.closest('.card');if(c&&c.querySelector('#pw'))hrCalOpen()});
 $('hrcalW').addEventListener('keydown',e=>{if(e.key==='Enter')hrCalSave()});
@@ -262,6 +268,7 @@ function routeFit0(r,goal,dur,d){
   let why=r.loop?(cover>=1?`Du hinner ett helt varv och fortsätter på nästa.`:`Du hinner cirka ${Math.round(cover*100)} % av varvet (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`):cover>=1?`Du hinner upp, sedan rullar du vidare från dalen igen.`:`Du kommer cirka ${Math.round(cover*100)} % upp (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`;
   const longR=d.total>17000,steepR=r.steep>=7.6;
   if(goal==='ftp')why='Rutten är bara kuliss, testet styrs av watt. Välj den du gillar.';
+  else if(goal==='hrcal')why='Rutten är bara kuliss. Platt är bäst, då är det lättare att hålla jämnt.'+(r.steep<=2?' Den här är platt.':'');
   else if(goal==='hills')why+=steepR?' Många branta partier, perfekt för backintervaller.':' Färre riktigt branta partier, intervallerna blir kortare.';
   else if(goal==='vo2'||goal==='x4'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
   else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
@@ -540,12 +547,12 @@ function renderSetup(){
   const plan=buildPlan(S.goal,S.dur),tot=plan.reduce((a,s)=>a+s.sec,0);
   $('planbar').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.55:1}"></div>`).join('');
   const work=plan.filter(s=>s.kind!=='easy');
-  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4');
+  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4'||S.goal==='hrcal');
   $('x4box').classList.toggle('hide',S.goal!=='x4');
   if(S.goal==='x4'){const l=x4Lvl(S.x4),la=x4Last(),nx=la?x4Next(la):-1,done=new Set(getLog().filter(e=>e.goal==='x4'&&!isTest(e)&&x4Done(e)).map(e=>x4Lvl(e.lvl)));
     $('x4steps').innerHTML=X4.map((L,i)=>`<button class="chip" data-x4="${i}" aria-pressed="${i===l}">${i===X4T?'Test: 4×4 min':`${i+1}: ${x4Dose(i)}`}${i===nx?' · nästa':done.has(i)?' ✓':''}</button>`).join('');
     $('x4note').textContent=(la?'Appen föreslår nästa steg efter hur det gick senast. Du kan alltid välja ett annat.':'Kör testet direkt om du är van vid hårda intervaller. Annars börja på steg 1, så föreslår appen när det är dags att gå vidare.')+' Pulsmålen utgår från maxpulsen i din profil. Passet är hårt: har du hjärtbesvär eller är osäker, prata med läkare först.'}
-  $('planlbl').innerHTML=S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
+  $('planlbl').innerHTML=S.goal==='hrcal'?`<span>Tre steg på 4 min: lugnt, medel, hårt. Håll jämnt; när pulsen planat ut frågar appen vad cykeln visar för watt.</span><span>15 min</span>`:S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
     S.goal==='hills'?`<span>Zon 4 på partier över ca 7,5 %, zon 2 däremellan · RPE 7 i backarna</span><span>${Math.round(tot/60)} min</span>`:
     S.goal==='x4'?`<span>${x4Dose(x4Lvl(S.x4))} på ${Math.round(S.pmax*work[0].z[0]/100)}–${Math.round(S.pmax*work[0].z[1]/100)} slag (${work[0].z[0]}–${work[0].z[1]} % av maxpuls) · RPE 8 · ${X4[x4Lvl(S.x4)].r} min lugnt emellan</span><span>${Math.round(tot/60)} min</span>`:
     `<span>${work.length>1?work.length+' block':work[0].name} · ${work[0].z[0]}–${work[0].z[1]} % av maxpuls · RPE ${work[0].rpe}</span><span>${Math.round(tot/60)} min</span>`;
@@ -636,6 +643,7 @@ document.addEventListener('click',e=>{
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
   else if(ds.ftplv){S.pftp=+ds.ftplv;save();const fh=LS.get('spin-ftp',[]);fh.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',fh);renderSetup();toast('FTP satt till '+S.pftp+' W. Gör FTP-testet när du har watt från en cykel för ett exakt värde.')}
+  else if(b.id==='calGo'){S.mode='train';S.goal='hrcal';save();const f=ROUTES.find(r=>r.id==='annecy')?'annecy':ROUTES[0].id;startTraining(f)}
   else if(b.id==='hrcalClr'){S.hrcal=[];save();renderSetup()}
   else if(b.id==='hrcalOk')hrCalSave();
   else if(b.id==='hrcalX')$('hrcal').classList.add('hide');
@@ -1678,6 +1686,10 @@ async function startTraining(id){
     const inp=playerInputs(dt,s.w||hrPower(tHr,90),tHr,(s.cad[0]+s.cad[1])/2);R.P=inp.P;R.psrc=inp.src;me.cad=R.cad;
     if(R.ramp){const el=R.cur().el;if(el>12&&R.P<s.w*.88)R.failT+=dt;else R.failT=Math.max(0,R.failT-dt*.5);if(R.failT>12)R.endRamp()}
     if(!R.ftpRes&&s.kind==='easy'&&si===R.plan.length-1&&S.goal==='ftp')R.endRamp();
+    if(s.kind==='cal'){const c=R.cur(),W=R.calWin=(R.calWin&&R.calWin.si===si)?R.calWin:Object.assign([],{si});W.push([c.el,R.hr]);while(W.length&&W[0][0]<c.el-30)W.shift();
+      const hs=W.map(x=>x[1]),flat=c.el>=120&&W.length>5&&W[W.length-1][0]-W[0][0]>=25&&Math.max(...hs)-Math.min(...hs)<=4;
+      if(!(R.calAsk||{})[si]&&(flat||c.left<=20)){(R.calAsk=R.calAsk||{})[si]=1;const hr=hs.reduce((a,b)=>a+b,0)/hs.length;
+        hrCalOpen(hr,`${s.name.replace(': ',', ')}. Vad visar cykeln för watt?`);sayOnce('cal'+si,'Pulsen har planat ut. Läs av watten på cykeln och skriv in den');ds('cal'+si,"Heart rate is steady. Read the watts on the bike and type them in.",0,3)}}
     const g=gradeAt(d,me.dist);stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);
     if(me.dist>=d.total&&d.velo){me.dist-=d.total;R.laps++}
     if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast(ROUTES.find(r=>r.id===R.id)?.loop?'Varvet klart! Vi kör ett till.':'Toppen! Vi tar en runda till från dalen.')}
@@ -1706,6 +1718,7 @@ async function startTraining(id){
       if(S.src!=='demo'&&!fresh('power'))tip='Testet behöver watt från cykeln. '+tip}
     else if(s.kind==='hills'&&!s.hot){const ns=nextSteep(me.dist);if(ns!=null&&R.cad>=30)tip=ns<250?`Brant parti om ${Math.round(ns)} m, gör dig redo!`:`Nästa branta parti om ${nf(ns/1000)} km`;if(ns!=null&&ns<250)sayOnce('st'+Math.round((me.dist+ns)/200),'Brant parti strax, gör dig redo')}
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
+    if(s.kind==='cal')tip=(R.calAsk||{})[i]?'Fortsätt jämnt till nästa steg':`Håll jämn ansträngning, RPE ${s.rpe}. Appen frågar när pulsen planat ut`;
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
     {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').innerHTML=`${nf(p3/(S.pkg-8),1)} W/kg<span class="lng"> · FTP ${S.pftp} W</span>`;$('pSrc').textContent=R.psrc||''}
@@ -1723,11 +1736,15 @@ function trainSummary(){
   // 4×4 där ett block eller en vila hoppats över räknas som avbrutet, annars går testerna inte att jämföra
   const cut=R.goal==='x4'&&R.sk.some(k=>k>=R.plan[0].sec&&k<R.total-R.plan[R.plan.length-1].sec);
   const E=logSession(cut||R.aborted&&!R.ftpRes&&R.t<R.total-R.plan[R.plan.length-1].sec) /* att hoppa över nedvarvningen är inte att avbryta */;
-  const ftpBox=R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'';
+  let calBox='';if(R.goal==='hrcal'){const pts=R.calPts||[];
+    if(pts.length){S.hrcal=pts.slice();hrCalApply();
+      calBox=`<div class="ftpres"><span>Din puls är kalibrerad</span><b>FTP cirka ${S.pftp} W</b><small>${pts.map(([hr,w])=>`${hr} slag = ${w} W`).join(' · ')}${hrLine()?' · appen följer din egen kurva':' · gör testet igen med fler steg för en egen kurva'}. Sparat i profilen.</small></div>`}
+    else calBox='<p class="note">Inga watt skrevs in, så inget sparades. Gör testet igen och skriv in vad cykeln visar i varje steg.</p>'}
+  const ftpBox=calBox+(R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'');
   speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:dsName("Session done{H}. One more in the bank. Great work today."));
   if(E&&E.goal==='x4'&&!isTest(E)){S.x4=x4Next(E);save()}
   const L=R.log,hrs=L.hr,secs=Math.max(1,hrs.length);
-  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
+  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':R.goal==='hrcal'?'Kalibrering klar':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
   <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf((R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
   <div><span>Snittpuls</span><b>${ST.avgHr||'–'}</b></div><div><span>Maxpuls</span><b>${ST.maxHr||'–'}</b></div><div><span>I målzon</span><b>${Math.round(L.inZone/secs*100)} %</b></div></div>
   ${L.zone.map((s,k)=>`<div class="zrow"><span>Zon ${k+1}</span><div style="width:${Math.max(1,s/secs*100)}%;background:${ZHEX[k]}"></div><span>${fmt(s)}</span></div>`).join('')}

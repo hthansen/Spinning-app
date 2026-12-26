@@ -1,9 +1,9 @@
-/* Den nya grafiken, först bara i Stockholm: riktiga människor, träd och cyklister, ljus och väder.
+/* Den nya grafiken i städerna: riktiga människor, träd och cyklister, ljus och väder.
    Modellerna ligger i data/folk.* och data/trad.* och byggs av tools/folk. app.js anropar begin/ready när världen byggs,
    rider i stället för den gamla cyklisten och frame varje bildruta. Allt annat i appen ser ut som förut när GFX.active är falskt. */
 const GFX=(()=>{
 let T=window.THREE,X=null,A=null,active=false,lvl=0,auto=false;
-const ROUTES_ON=['stockholm'];
+const ROUTES_ON=['stockholm','kobenhavn','oslo','sydney'];
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),lin=c=>new T.Color(c).convertSRGBToLinear(),lerp=(a,b,t)=>a+(b-a)*t,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
 
@@ -18,7 +18,7 @@ const LIGHT={
 const KEYS=['si','hi','fog','cl','night','wet','rain','exp'],COLS=['hor','top','glow','sun','sky','gnd','cc'];
 let cur=null,tgt=null,name='dag';
 const U={uSunD:{value:null},uSunC:{value:null},uHor:{value:null},uTop:{value:null},uGlow:{value:null},uCc:{value:null},uCl:{value:.4},uNight:{value:0},uWet:{value:0},uRain:{value:0},uT:{value:0},uLin:{value:0},uEnv:{value:null},uEnv0:{value:null},uMix:{value:1},uQ:{value:1},uD:{value:null},uN:{value:null},uNoise:{value:null},uCam:{value:null},uR:{value:110}};
-const dirOf=l=>{const a=l.az*Math.PI/180,e=l.el*Math.PI/180;return V(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e))}; // öst = +x, norr = -z
+const dirOf=l=>{const a=(X&&X.d&&X.d.lat0<0?180-l.az:l.az)*Math.PI/180,e=l.el*Math.PI/180;return V(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e))}; // öst = +x, norr = -z. Söder om ekvatorn går solen över norr
 const flat=l=>({...l,d:dirOf(l).toArray()});
 function setLight(k,now){name=LIGHT[k]?k:'dag';tgt=flat(LIGHT[name]);if(now||!cur){cur=JSON.parse(JSON.stringify(tgt));if(active)applyLight()}return LIGHT[name]}
 function applyLight(){
@@ -70,7 +70,7 @@ function off(renderer){ // tillbaka till den gamla grafiken
   if(!active)return;active=false;cur=null;renderer.toneMappingExposure=1.05;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
   // släpp grafikminnet, annars växer det för varje pass
   if(X){if(X.hall)X.hall.free();else X.cube.rts.forEach(t=>t.dispose());if(X.sun.shadow.map)X.sun.shadow.map.dispose();X.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.skeleton)o.skeleton.dispose();if(o.geometry)o.geometry.dispose();for(const m of o.material?[].concat(o.material):[]){if(m.map)m.map.dispose();if(m.userData.nr)m.userData.nr.dispose();m.dispose()}});
-    if(X.people)X.people.at.dispose()}
+    if(X.people)X.people.at.dispose();for(const t of X.masks||[])if(t)t.dispose()}
   riders.length=0;X=null}
 function noise(){
   if(!num.noise){ // mjukt brus som upprepas utan skarv, används av himmel, vatten och väg
@@ -113,7 +113,7 @@ const hook=(m,key,frag,vert)=>{const prev=m.onBeforeCompile;m.customProgramCache
     if(!/varying vec3 vWp/.test(sh.vertexShader))sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     if(vert)sh.vertexShader=vert(sh.vertexShader);sh.fragmentShader=(GLSL_U+frag(sh.fragmentShader,sh)).replace(/\bcameraPosition\b/g,'uCam')};return m};
 function water(m,maskImg){
-  const t=new T.Texture(maskImg);t.format=T.RedFormat;t.needsUpdate=true;t.generateMipmaps=true;t.anisotropy=8;
+  const t=new T.Texture(maskImg);t.format=T.RedFormat;t.needsUpdate=true;t.generateMipmaps=true;t.anisotropy=8;(X.masks=X.masks||[]).push(t);
   return hook(m,'vatten',(f,sh)=>{sh.uniforms.wMask={value:t};return'uniform sampler2D wMask;\n'+f.replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.TERR).replace('#include <output_fragment>',`#include <output_fragment>
     float wm=smoothstep(.42,.58,texture2D(wMask,vUv).r);
     gl_FragColor.rgb*=1.0-uWet*.28*(1.0-wm);
@@ -121,14 +121,14 @@ function water(m,maskImg){
       vec2 a=texture2D(uNoise,p*.021+vec2(uT*.010,uT*.006)).rg,b=texture2D(uNoise,p*.067-vec2(uT*.015,-uT*.012)).rg,c=texture2D(uNoise,p*.23+vec2(-uT*.03,uT*.024)).rg;
       vec2 rp=((a-.5)*.9+(b-.5)*.7+(c-.5)*(.5+uRain*.9)/(1.0+far*.02))*(.34/(1.0+far*.0025));
       vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.03+.97*pow(1.0-max(dot(-vd,nn),0.0),4.2);
-      vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)+.07;
+      vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)+.07;rd=normalize(rd);
       vec3 env=envAt(rd,1.0+uRain*1.5);
       vec3 wc=mix(vec3(.010,.045,.060)+pow(uHor,vec3(2.2))*.05,env*.88,min(.80,fr));
-      wc+=uSunC*pow(max(dot(rd,uSunD),0.0),260.0)*2.2*(1.0-uRain);
+      wc+=uSunC*pow(max(dot(rd,uSunD),0.0),260.0)*(.06+2.14*exp(-far*.002))*(1.0-uRain); // uppifrån (drönarvyn) får solblänket inte bli en vit fläck
       gl_FragColor.rgb=mix(gl_FragColor.rgb,wc,wm);}`)})}
 // Slumptalet per ruta räknas en gång per hus (flat) och tonas bort när rutorna blir mindre än några bildpunkter, annars blinkar de
 // glasrutor: speglar gatan och himlen, tända rum på kvällen. mask = var i fasadbilden det är glas
-function glass(m,mask,shop,kind){
+function glass(m,mask,shop,kind){(X.masks=X.masks||[]).push(mask);
   return hook(m,shop?'butik':'glas'+kind,(f,sh)=>{sh.uniforms.gMask={value:mask};return'uniform sampler2D gMask;flat varying float vHus;vec3 WNRM=vec3(0.0),TXC=vec3(0.0);\n'+MARK.FACH+f.replace('#include <map_fragment>',MARK.facade(kind,shop)).replace(MARK.AFTER,MARK.AFTER+'\nnormal=normalize(normal+WNRM);').replace('#include <output_fragment>',`#include <output_fragment>
     if(gm>.02){vec3 vd=normalize(vWp-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);
       vec2 cu=gUv*vec2(${shop?'16.0,1.0':'4.0,4.0'}),cell=floor(cu),cw=(abs(uX)+abs(uY))*vec2(${shop?'16.0,1.0':'4.0,4.0'});float h=fract(sin(dot(cell,vec2(12.9898,78.233))+vHus)*43758.5),nara=1.0-smoothstep(.18,.45,max(cw.x,cw.y));
@@ -162,8 +162,13 @@ const LEAF=`vec4 tc=texture2D(map,vUv);vec2 q=vUv*2048.0;float ld=max(0.0,.5*log
   float la=tc.a*(1.0+ld*.22);la=clamp((la-.5)/max(fwidth(la),.0001)+.5,0.0,1.0);if(la<.02)discard;
   vec3 tl=tc.rgb/max(tc.a,.05);tl=pow(tl,vec3(2.2));diffuseColor.rgb*=tl;`;
 function trees(q){ // Int16 par (x,y)/5 från stadens data
-  const L=[];for(let i=0;i<q.length;i+=2){const x=q[i]/5,y=q[i+1]/5,h=X.terrainH(x,y)-.12,r=rnd(),park=x>900&&y<-150;L.push({x,y,h,k:park?(r<.45?1:r<.75?0:2):(r<.72?0:r<.9?1:2),s:.82+rnd()*.42,sy:.9+rnd()*.28,a:rnd()*6.283,c:[.86+rnd()*.3,.9+rnd()*.24,.8+rnd()*.24]})}
+  const G=new Map(),gk=(x,y)=>Math.floor(x/50)*1e4+Math.floor(y/50),near=(x,y)=>G.get(gk(x,y))||0; // tätt med träd = park, där blandas sorterna
+  for(let i=0;i<q.length;i+=2){const k=gk(q[i]/5,q[i+1]/5);G.set(k,(G.get(k)||0)+1)}
+  const TC=X.id==='sydney'?[.95,.88,.95]:[1,1,1]; // dovare grönt i Sydney
+  const L=[];for(let i=0;i<q.length;i+=2){const x=q[i]/5,y=q[i+1]/5,h=X.terrainH(x,y)-.12,r=rnd(),park=X.id==='stockholm'?x>900&&y<-150:near(x,y)>13;L.push({x,y,h,k:park?(r<.45?1:r<.75?0:2):(r<.72?0:r<.9?1:2),s:.82+rnd()*.42,sy:.9+rnd()*.28,a:rnd()*6.283,c:[(.86+rnd()*.3)*TC[0],(.9+rnd()*.24)*TC[1],(.8+rnd()*.24)*TC[2]]})}
   X.treeL=L}
+// enstaka träd med egen färg
+function tree(x,y,k,s,c){(X.treeL=X.treeL||[]).push({x,y,h:X.terrainH(x,y)-.12,k,s,sy:1,a:rnd()*6.283,c})}
 function geoOf(buf,g,scale){const b=new T.BufferGeometry(),p=new Int16Array(buf,g.p,g.n*4),nr=new Int8Array(buf,g.nr,g.n*4);
   b.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:g.n*3},(_,i)=>p[(i/3|0)*4+i%3]*scale),3));
   b.setAttribute('normal',new T.BufferAttribute(Float32Array.from({length:g.n*3},(_,i)=>nr[(i/3|0)*4+i%3]/127),3));
@@ -175,7 +180,7 @@ function buildField(){
   const near=J.kinds.map(g=>{const{b,p,nr}=geoOf(A.tb,g,J.scale);b.setAttribute('aF',new T.BufferAttribute(Float32Array.from({length:g.n},(_,i)=>p[i*4+3]?1:0),1));b.setAttribute('aO',new T.BufferAttribute(Float32Array.from({length:g.n},(_,i)=>nr[i*4+3]/127),1));
     const m=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,alphaToCoverage:true});
     m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);sh.vertexShader='attribute float aF,aO;uniform float uT,uR,uRain;uniform vec3 uCam;varying float vF,vO,vD;varying vec3 vWn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+sway+'vF=aF;vO=aO;vWn=normalize((instanceMatrix*vec4(objectNormal,0.0)).xyz);vD=smoothstep(uR,uR-14.0,distance(uCam.xz,(modelMatrix*instanceMatrix[3]).xz));');
-      sh.fragmentShader='uniform vec3 uSunD,uSunC,uHor;varying float vF,vO,vD;varying vec3 vWn;\n'+sh.fragmentShader.replace('#include <map_fragment>',FADE+'if(ign>=vD)discard;'+LEAF+'diffuseColor.rgb*=vO;')
+      sh.fragmentShader='uniform vec3 uSunD,uSunC,uHor;varying float vF,vO,vD;varying vec3 vWn;\n'+sh.fragmentShader.replace('#include <map_fragment>',FADE+'if(ign>=vD)discard;'+LEAF+'diffuseColor.rgb*=vO;').replace('#include <color_fragment>','diffuseColor.rgb*=mix(vec3(1.0),vColor,vF);')
         .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;')
         // ljuset lyser igenom bladen när solen står bakom kronan
         .replace('#include <output_fragment>','{vec3 vd=normalize(vViewPosition);vec3 sd=normalize((viewMatrix*vec4(uSunD,0.0)).xyz);float th=pow(max(dot(-vd,sd),0.0),3.0)*.6+.14*max(0.0,.4-dot(normal,sd));outgoingLight+=vF*diffuseColor.rgb*vec3(.95,1.0,.42)*uSunC*th*(.35+.65*vO);}\n#include <output_fragment>').replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.a=la;')};
@@ -216,9 +221,9 @@ function buildPeople(c){
   // avstånd till närmaste väg, även när rundan korsar sig själv
   const clear=(x,y)=>{let m=99;const a=Math.floor(x/12),b=Math.floor(y/12);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const k of rg.get(i+','+j)||[]){const n=Math.min(d.x.length-1,k+1),ux=d.x[n]-d.x[k],uy=d.y[n]-d.y[k],l=ux*ux+uy*uy||1,t=clamp(((x-d.x[k])*ux+(y-d.y[k])*uy)/l,0,1);m=Math.min(m,Math.hypot(d.x[k]+ux*t-x,d.y[k]+uy*t-y))}return m};
   const last=[],who=()=>{let k;do k=Math.floor(rnd()*J.folk.length);while(last.includes(k));last.push(k);if(last.length>7)last.shift();return k}; // aldrig samma person två gånger tätt intill
-  const bridge=s=>(X.br||[]).some(([a,b])=>s>a*10-25&&s<b*10+25);
+  const bridge=s=>[...(X.br||[]),...(X.dk||[])].some(([a,b])=>s>a*10-25&&s<b*10+25);
   const add=(s,side,o,clip,face)=>{if(s<4||s>c.total-3)return;const f=X.routeFrame(c,s),x=f.x-f.ty*o*side,y=f.y+f.tx*o*side;if(hit(x,y)||clear(x,y)<3.75)return;
-    const wh=X.walk(x,y),h=wh!=null?wh:X.terrainH(x,y);if(wh==null&&(bridge(s)||Math.abs(h-f.h)>.55))return;
+    const wh=X.walk(x,y),h=wh!=null?wh:X.terrainH(x,y);if(Math.abs(h-f.h)>4)return;if(wh==null&&(bridge(s)||Math.abs(h-f.h)>.55))return;
     // vänd mot vägen, gående följer trottoaren
     const nx=f.ty*side,ny=-f.tx*side,hd=face==null?Math.atan2(nx,-ny)+(rnd()-.5)*.7:Math.atan2(f.tx,-f.ty);
     if(clip===1){const a=X.routeFrame(c,Math.max(0,s-16)),b=X.routeFrame(c,Math.min(c.total,s+16));if(a.tx*b.tx+a.ty*b.ty<.9993||bridge(s))clip=0}
@@ -418,4 +423,4 @@ function frame(camera,me,rdt,paused){
     for(const m of X.det||[]){const b=m.geometry.boundingSphere,e=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius;m.visible=e<LV[lvl].dt;m.castShadow=e<60}}
   for(const r of riders)r.lod(c.distanceTo(r.g.position));
   cubeStep(c,X.cube.full);X.cube.full=false;X.sky.position.copy(c)}
-return{hall,hallFrame,loadFolk,crowd,fillPeople,bikeGeo,lin,U,LV,get A(){return A},LIGHT,wants,load,off,begin,ready,rider,sample,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();
+return{hall,hallFrame,loadFolk,crowd,fillPeople,bikeGeo,lin,U,LV,get A(){return A},LIGHT,wants,load,off,begin,ready,rider,sample,water,glass,road,trees,tree,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();

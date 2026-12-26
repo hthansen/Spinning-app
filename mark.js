@@ -1,4 +1,4 @@
-/* Mark, väg och trottoarer med fototexturer (Stockholm). Används bara av gfx.js.
+/* Mark, väg och trottoarer med fototexturer (städerna). Används bara av gfx.js.
    data/mark.webp  = färgvariation, 0.5 är medel   data/markh.webp = höjd. Sju lager à 512x512, se tools/mark/build.py */
 const MARK=(()=>{
 let T,X,U,img=null,tex=null;
@@ -29,11 +29,11 @@ float lin1(float d,float w,float aa){return 1.0-smoothstep(w-aa,w+aa,abs(d));}
 // terrängen: satellitbilden säger om det är gräs eller hårdgjort, fototexturerna ger ytan nära kameran
 const TERR=`{float gd=length(vWp-cameraPosition),gk=1.0-smoothstep(70.0,420.0,gd);
   if(gk>.003){vec2 gp=vec2(vWp.x,-vWp.z);vec3 sc=textureLod(map,vUv,2.6).rgb;float lu=dot(sc,vec3(.3,.6,.1))+.002;
-   float gr=smoothstep(.02,.16,(sc.g-.5*(sc.r+sc.b))/lu+(texture2D(uNoise,gp*.043).r-.5)*.10),sand=smoothstep(.13,.24,lu+(texture2D(uNoise,gp*.021).r-.5)*.08)*(1.0-gr);
+   float gr=smoothstep(.02,.16,(sc.g-.5*(sc.r+sc.b))/lu+(texture2D(uNoise,gp*.043).r-.5)*.10),sand=smoothstep(.17,.205,lu+(texture2D(uNoise,gp*.021).r-.5)*.04)*(1.0-gr); // ljusa hårda ytor: stenlagda torg och kajer
    vec3 ga=da(3.0,gp/2.6)*mix(vec3(.080,.125,.034),vec3(.115,.150,.050),texture2D(uNoise,gp*.017).r)*(.80+.55*texture2D(uNoise,gp*.006).r);
-   vec3 as=da(0.0,gp/3.2)*vec3(.105,.106,.110)*(.85+.3*texture2D(uNoise,gp*.03).r),sa=da(4.0,gp/2.2)*vec3(.250,.225,.190);
+   vec3 as=max(da(0.0,gp/3.2),vec3(.80-.35*smoothstep(.55,.72,texture2D(uNoise,gp*.05).r)))*vec3(.105,.106,.110)*(.85+.3*texture2D(uNoise,gp*.03).r),sa=dt(1.0,gp/3.0)*vec3(.250,.238,.216)*(.80+.34*texture2D(uNoise,gp*.05).r);
    vec3 gc=mix(mix(as,sa,sand),ga,gr);diffuseColor.rgb=mix(diffuseColor.rgb,mix(gc,gc*(sc/lu*.5+.5)*clamp(lu/.16,.75,1.25),.5),gk*.92);
-   float gn=1.0-smoothstep(12.0,60.0,gd);if(gn>.01){vec2 n=mix(mix(nt(0.0,gp/3.2),nt(4.0,gp/2.2),sand),nt(3.0,gp/2.6),gr)*gn;normal=normalize(normal+mat3(viewMatrix)*vec3(n.x,0.0,-n.y));}}}`;
+   float gn=1.0-smoothstep(12.0,60.0,gd);if(gn>.01){vec2 n=mix(mix(nt(0.0,gp/3.2),nt(1.0,gp/3.0),sand),nt(3.0,gp/2.6),gr)*gn;normal=normalize(normal+mat3(viewMatrix)*vec3(n.x,0.0,-n.y));}}}`;
 const ROAD=`float rs=vUv.y*8.0,rl=(vUv.x-.5)*10.4,rd=length(vWp-cameraPosition);{
    vec2 gp=vec2(vWp.x,-vWp.z);float aa=max(fwidth(rl),.004),as=max(fwidth(rs),.004),n1=texture2D(uNoise,gp*.05).r,n2=texture2D(uNoise,gp*.31).r;
    vec3 c=max(dt(0.0,gp/3.0),vec3(.74-.40*smoothstep(.58,.72,n1)))*vec3(.088,.089,.093)*(.82+.36*n1); // sprickorna syns bara fläckvis
@@ -83,9 +83,11 @@ const VAR='varying vec3 vRt;varying float vK,vWl;\n';
 
 /* ---------- vägbana och trottoarer ---------- */
 const old=(x,y)=>{const la=X.d.lat0+y/111320,lo=X.d.lon0+x/(111320*Math.cos(X.d.lat0*Math.PI/180));return la>59.3224&&la<59.3277&&lo>18.0655&&lo<18.0752}; // Gamla stans gränder: gatsten
+const COB={kobenhavn:[[6290,6460],[7010,7480]],oslo:[[4960,5300]]}; // Amalienborg och Nyhavn, Karl Johans gate: gatsten, meter längs rundan
+const cob=(x,y,s)=>X.id==='stockholm'?old(x,y):(COB[X.id]||[]).some(([a,b])=>s>a&&s<b);
 function roadGeo(pts){ // pts: [x,y,h,tx,ty,s] från app.js. Spara dem: trottoarerna byggs när husen finns
   X.pts=pts;const v=[],uv=[],rt=[],k=[],idx=[];
-  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx,c=old(x,y)?1:0;for(const[o,dh]of[[-HALF,0],[0,.035],[HALF,0]]){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(.5+o/10.4,s/8);rt.push(nx,0,-ny);k.push(c,0)}
+  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx,c=cob(x,y,s)?1:0;for(const[o,dh]of[[-HALF,0],[0,.035],[HALF,0]]){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(.5+o/10.4,s/8);rt.push(nx,0,-ny);k.push(c,0)}
     if(i<pts.length-1)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;idx.push(a,b,a+1,a+1,b,b+1)}});
   return geo(v,uv,rt,k,idx)}
 function geo(v,uv,rt,k,idx){const g=new T.BufferGeometry();for(const[n,a,s]of[['position',v,3],['uv',uv,2],['aRt',rt,3],['aK',k,2]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(idx);g.computeVertexNormals();return g}
@@ -98,13 +100,13 @@ function near(){const P=X.pts,G=new Map(),C=12;P.forEach((p,i)=>{const k=Math.fl
   return(x,y)=>{let b=-1,m=400;const a=Math.floor(x/C),c=Math.floor(y/C);for(let i=a-1;i<=a+1;i++)for(let j=c-1;j<=c+1;j++)for(const k of G.get(i*1e4+j)||[]){const q=(P[k][0]-x)**2+(P[k][1]-y)**2;if(q<m){m=q;b=k}}return b}}
 function walks(polys){
   const P=X.pts,n=P.length,ray=segments(polys),nr=near(),F=[0,.02,.25,.5,.75,1],W=[[],[]],v=[],uv=[],rt=[],k=[],idx=[];
-  const bridge=s=>(X.br||[]).some(([a,b])=>s>a*10-15&&s<b*10+15);
+  const inn=(L,s,m)=>(L||[]).some(([a,b])=>s>a*10-m&&s<b*10+m),up=P.map(([x,y,h,,,s])=>inn(X.dk,s,0)&&h-X.terrainH(x,y)>1.2),bridge=(s,i)=>inn(X.br,s,15)||up.slice(Math.max(0,i-5),i+6).some(Boolean);
   for(const side of[-1,1]){const w=W[side<0?0:1];
-    P.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty*side,ny=tx*side,br=bridge(s);let d=br?99:ray(x+nx*1.5,y+ny*1.5,nx,ny,21)+1.5,hit=d<22.4;if(hit&&d<HALF+.5)d=HALF+.5;let o=hit?d+.3:br?5.25:5.7;
+    P.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty*side,ny=tx*side,br=bridge(s,i);let d=br?99:ray(x+nx*1.5,y+ny*1.5,nx,ny,21)+1.5,hit=d<22.4;if(hit&&d<HALF+.5)d=HALF+.5;let o=hit?d+.3:br?5.25:5.7;
       // i en innerkurva får bandet inte vika sig, och det slutar där en annan del av rundan ligger närmare
-      const a=P[Math.max(0,i-2)],b=P[Math.min(n-1,i+2)],cv=(a[3]*b[4]-a[4]*b[3])*side/(STEP*4);if(cv>1e-4)o=Math.min(o,.85/cv);
-      for(let q=HALF+.6;q<o;q+=1){const m=nr(x+nx*q,y+ny*q);if(m>=0&&Math.abs(m-i)*STEP>q+22&&Math.abs(m-i)*STEP<X.d.total-q-22){o=Math.max(HALF+.02,q-1);hit=false;break}}
-      w.push({x,y,h,nx,ny,o:Math.max(o,HALF+.02),cap:hit||br?99:o<5.69?o:99,d:hit?d:99,br,s,c:old(x,y)?1:0})});
+      const e=br?7:2,a=P[Math.max(0,i-e)],b=P[Math.min(n-1,i+e)],cv=(a[3]*b[4]-a[4]*b[3])*side/(STEP*2*e);if(cv>1e-4)o=Math.min(o,.85/cv);
+      for(let q=HALF+.6;q<o;q+=1){const m=nr(x+nx*q,y+ny*q);if(m>=0&&Math.abs(P[m][2]-h)<4&&Math.abs(m-i)*STEP>q+22&&Math.abs(m-i)*STEP<X.d.total-q-22){o=Math.max(HALF+.02,q-1);hit=false;break}}
+      w.push({x,y,h,nx,ny,o:Math.max(o,HALF+.02),cap:hit||br?99:o<5.69?o:99,d:hit?d:99,br,s,c:cob(x,y,s)?1:0})});
     // där husraden tar slut smalnar trottoaren av mjukt i stället för att sluta tvärt
     const hit=w.map(p=>p.d<90?1:0),o0=w.map(p=>p.o),h0=hit.slice();w.forEach((p,i)=>{if(h0[i]||p.br)return;for(let e=-10;e<=10;e++)if(h0[i+e]){const l=Math.abs(e);p.o=Math.max(p.o,Math.min(p.cap,o0[i+e]-l*1.5));hit[i]=Math.max(hit[i],1-l/11)}});
     w.forEach((p,i)=>{p.H=F.map(f=>{const o=HALF+(p.o-HALF)*f,top=p.h+.05+KERB;if(f===0||p.br)return top;const t=X.terrainH(p.x+p.nx*o,p.y+p.ny*o)+.07,q=o-HALF;return Math.max(t,top-Math.min((.30-.20*hit[i])*q,Math.max(0,top-t)*Math.min(1,q/(2+2*hit[i]))))})});

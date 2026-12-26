@@ -18,8 +18,9 @@ function water(m,maskImg){
     sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='uniform sampler2D wMask;uniform float uT;varying vec3 vWp;\n'+sh.fragmentShader.replace('#include <output_fragment>',`#include <output_fragment>
       float wm=smoothstep(.42,.58,texture2D(wMask,vUv).r);
+      wm*=smoothstep(.80,.95,inverseTransformDirection(normal,viewMatrix).y); // branta stränder och holmar är inte vatten
       if(wm>0.0){
-        vec3 vd=vWp-cameraPosition;float far=length(vd);vd/=far;
+        vec3 vd=vWp+viewMatrix[3].xyz*mat3(viewMatrix);float far=length(vd);vd/=far; // three fyller inte i cameraPosition för Lambert-material
         vec2 p=vWp.xz;float n1=texture2D(dTex,p*.031+vec2(uT*.011,uT*.007)).r,n2=texture2D(dTex,p*.083-vec2(uT*.017,-uT*.013)).r,n3=texture2D(dTex,p*.0061+uT*.002).r;
         vec2 rp=vec2(n1-n2,n2-n3)*(1.6/(1.0+far*.004));
         vec3 nn=normalize(vec3(rp.x,1.0,rp.y));
@@ -75,7 +76,26 @@ function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att hus
   gtex(GM,kind);t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=8;return TX[kind]=t}
 // skarpare gatuplan med 16 olika lokaler. Markiserna är riktig geometri, SHOP säger vilka lokaler som har en
 let SHOP=[];
-function shopHD(AW){const U=16,W=256*U,H=292,names=['BAGERI','KAFÉ','BOKHANDEL','BLOMMOR','FRISÖR','OPTIK','KONDITORI','VINBAR','ANTIKT','CYKLAR','SKOMAKARE','DELIKATESS','RESTAURANG','GARN','URMAKARE','GALLERI'];SHOP=[];let ni=0;
+const SIGNS={ // namn och vad som står i fönstret
+ stockholm:['BAGERI:bröd','KAFÉ:bord','BOKHANDEL:bok','BLOMMOR:blom','FRISÖR:frisör','OPTIK:optik','KONDITORI:bröd','VINBAR:flaska','ANTIKT:konst','CYKLAR:cykel','SKOMAKARE:sko','DELIKATESS:flaska'],
+ kobenhavn:['BAGERI:bröd','CAFÉ:bord','BOGHANDEL:bok','BLOMSTER:blom','FRISØR:frisör','OPTIK:optik','KONDITORI:bröd','VINBAR:flaska','ANTIK:konst','CYKLER:cykel','TØJ:kläder','DELIKATESSER:flaska'],
+ oslo:['BAKERI:bröd','KAFÉ:bord','BOKHANDEL:bok','BLOMSTER:blom','FRISØR:frisör','OPTIKER:optik','KONDITORI:bröd','VINBAR:flaska','ANTIKK:konst','SYKLER:cykel','KLÆR:kläder','GALLERI:konst'],
+ sydney:['BAKERY:bröd','COFFEE:bord','BOOKS:bok','FLORIST:blom','BARBER:frisör','OPTICIAN:optik','PATISSERIE:bröd','WINE BAR:flaska','ANTIQUES:konst','BICYCLES:cykel','SURF WEAR:kläder','GALLERY:konst']};
+// varorna i ett skyltfönster: x,y är övre vänstra hörnet, 104 x 202 bildpunkter
+function goods(c,k,x,y){
+  const R=(a,b,w,h,f)=>{c.fillStyle=f;c.fillRect(x+a,y+b,w,h)},E=(a,b,rx,ry,f)=>{c.fillStyle=f;c.beginPath();c.ellipse(x+a,y+b,rx,ry,0,0,7);c.fill()},hsl=(h,s,l)=>`hsl(${h},${s}%,${l}%)`,pick=a=>a[Math.floor(rnd()*a.length)],shelf=b=>{R(0,b,104,5,'rgba(235,225,205,.75)');R(0,b+5,104,7,'rgba(0,0,0,.35)')},line=(p,w,f)=>{c.strokeStyle=f;c.lineWidth=w;c.beginPath();p.forEach(([a,b],i)=>i?c.lineTo(x+a,y+b):c.moveTo(x+a,y+b));c.stroke()};
+  if(k==='bröd'){for(const b of[92,136,180]){shelf(b);for(let j=0;j<5;j++){const w=8+rnd()*3,z=6+rnd()*5;E(12+j*20,b-z*.8,w,z,hsl(26+rnd()*12,60,34+rnd()*22));E(10+j*20,b-z*1.1,w*.6,z*.35,'rgba(255,230,170,.35)')}}}
+  else if(k==='flaska'){for(const b of[88,136,184]){shelf(b);for(let j=0;j<9;j++){const h=26+rnd()*8,f=pick(['#1f3a22','#3a1518','#6b5a1c','#20302e','#8a6a2a']);R(5+j*11,b-h,7,h,f);R(7+j*11,b-h-7,3,8,f);R(5+j*11,b-h*.6,7,h*.3,'#e6dcc2')}}}
+  else if(k==='blom'){R(0,186,104,16,'rgba(40,30,22,.6)');for(let j=0;j<5;j++){const a=12+j*20,h=46+rnd()*60;R(a-8,162,16,30,pick(['#8b9096','#6d7a80','#a9713f']));for(let q=0;q<12;q++)E(a+(rnd()-.5)*22,162-rnd()*h,6,5,hsl(95+rnd()*30,38,22+rnd()*16));const hu=pick([350,45,285,18,55,330]);for(let q=0;q<10;q++)E(a+(rnd()-.5)*24,156-rnd()*h,3.6,3.6,hsl(hu+rnd()*14,72,58+rnd()*20))}}
+  else if(k==='kläder'||k==='sko'){if(k==='sko'){for(const b of[96,140,184]){shelf(b);for(let j=0;j<4;j++){const f=pick(['#5a3420','#2a2320','#8a5a30','#7d2a22','#d8cfc0']);R(8+j*25,b-13,7,12,f);E(17+j*25,b-4,9,4.5,f)}}}
+    else for(const a of[28,76]){const f=hsl(rnd()*360,30+rnd()*25,34+rnd()*30),g=pick(['#26303d','#3a3430','#6b6257']);E(a,46,7,9,'#d9cfc0');R(a-3,54,6,8,'#d9cfc0');c.fillStyle=f;c.beginPath();c.moveTo(x+a-17,y+64);c.lineTo(x+a+17,y+64);c.lineTo(x+a+13,y+122);c.lineTo(x+a-13,y+122);c.fill();R(a-21,66,7,48,f);R(a+14,66,7,48,f);R(a-12,122,11,64,g);R(a+1,122,11,64,g);E(a,190,18,4,'#2a2a2a')}}
+  else if(k==='bord'){R(0,60,104,50,'rgba(60,42,28,.5)');for(const a of[26,78]){E(a,118,20,5,'#e9e2d2');R(a-2,120,4,62,'#2a2623');E(a,184,12,3,'#2a2623');E(a-6,113,4,4,'#f7f4ec');E(a+7,112,3,5,'#b5472e');for(const q of[-1,1]){R(a+q*22-5,96,5,40,'#5a3a22');R(a+q*22-7,134,13,5,'#6b4527');R(a+q*22-6,138,3,46,'#4a2f1c');R(a+q*22+3,138,3,46,'#4a2f1c')}}for(const a of[26,78]){line([[a,0],[a,44]],1.5,'#1a1a1a');E(a,48,9,6,'#ffe3a4')}}
+  else if(k==='konst'){R(0,0,104,202,'rgba(226,218,202,.55)');for(const[a,b,w,h]of[[10,42,36,46],[56,34,38,60],[14,104,34,30],[58,108,32,40]]){R(a-3,b-3,w+6,h+6,pick(['#8a6a2c','#2a2521','#c8b48a']));R(a,b,w,h,hsl(rnd()*360,28,62));E(a+w*.5,b+h*.6,w*.3,h*.22,hsl(rnd()*360,45,40));R(a,b+h*.72,w,h*.28,hsl(rnd()*360,30,34))}R(16,168,26,34,'#cfc6b4');E(29,160,9,12,'#6f4a34')}
+  else if(k==='cykel'){for(const[b,f]of[[76,pick(['#c8262c','#2a6f8c'])],[170,pick(['#e0a82e','#2f6b4a','#e9e4d8'])]]){for(const a of[26,78]){c.strokeStyle='#15171a';c.lineWidth=4;c.beginPath();c.arc(x+a,y+b,20,0,7);c.stroke();c.strokeStyle='rgba(200,205,210,.5)';c.lineWidth=1;for(let q=0;q<6;q++){const r=q*.52;line([[a-18*Math.cos(r),b-18*Math.sin(r)],[a+18*Math.cos(r),b+18*Math.sin(r)]],1,'rgba(205,210,214,.55)')}}line([[26,b],[40,b-28],[70,b-28],[50,b],[26,b]],4,f);line([[50,b],[38,b-34]],4,f);line([[78,b],[68,b-38],[78,b-40]],4,f);line([[32,b-35],[45,b-35]],5,'#1b1b1b')}}
+  else if(k==='optik'){for(const b of[70,104,138,172]){shelf(b);for(let j=0;j<4;j++){const f=pick(['#1b1b1b','#5a3420','#24476b','#7d2a22']);for(const q of[-1,1]){c.strokeStyle=f;c.lineWidth=2.4;c.beginPath();c.arc(x+14+j*25+q*5.5,y+b-9,4.6,0,7);c.stroke()}}}}
+  else if(k==='frisör'){R(0,30,104,172,'rgba(214,206,190,.4)');for(const a of[28,78]){R(a-15,46,30,56,'#c9b37a');R(a-12,49,24,50,'#9fb6c0');line([[a-9,92],[a+7,54]],5,'rgba(255,255,255,.35)');R(a-13,138,26,10,'#7d1f1f');R(a-11,108,22,32,'#8f2a2a');R(a-2,148,4,34,'#b8bcc0');E(a,184,13,4,'#b8bcc0')}}
+  else{R(0,88,104,4,'rgba(20,18,16,.55)');R(0,164,104,38,'rgba(20,18,16,.55)');for(const b of[88,164])for(let j=0;j<11;j++){const h=24+rnd()*22;R(4+j*9,b-h,7+rnd()*2,h,hsl(rnd()*360,18+rnd()*40,28+rnd()*42))}}}
+function shopHD(AW){const U=16,W=256*U,H=292,names=SIGNS[X.id]||SIGNS.stockholm;SHOP=[];let ni=0;
   const m=document.createElement('canvas');m.width=W/2;m.height=H/2;const g=m.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.scale(.5,.5);GM=g;
   const t=X.canvasTex(W,H,c=>{c.fillStyle='#dcd6c9';c.fillRect(0,0,W,H);
     for(let k=0;k<U;k++){const x=k*256,col=AW[Math.floor(rnd()*AW.length)],door=k%4===2,awn=!door&&rnd()<.45;SHOP.push(awn?col:null);
@@ -85,14 +105,13 @@ function shopHD(AW){const U=16,W=256*U,H=292,names=['BAGERI','KAFÉ','BOKHANDEL'
         c.fillStyle='#6d8291';c.fillRect(x+82,50,92,44);g.fillRect(x+82,50,92,44);c.fillStyle='rgba(0,0,0,.45)';c.fillRect(x+127,98,3,194);
         for(const dx of[84,134])for(const[y,h]of[[108,70],[190,80]]){c.fillStyle='rgba(0,0,0,.28)';c.fillRect(x+dx,y,38,h);c.fillStyle='rgba(255,255,255,.10)';c.fillRect(x+dx+4,y+4,34,h-4)}
         c.fillStyle='#caa65a';c.fillRect(x+134,186,4,18);continue}
-      c.fillStyle='#22262a';c.fillRect(x+16,56,224,214);
+      c.fillStyle='#22262a';c.fillRect(x+16,56,224,214);const[sign,kind]=names[ni++%names.length].split(':');
       for(const[a,w]of[[22,104],[130,104]]){ // skyltfönster med varor och ljus där inne
         const q=c.createLinearGradient(0,60,0,264);q.addColorStop(0,'#5b5247');q.addColorStop(.5,'#8a7450');q.addColorStop(1,'#3a3733');c.fillStyle=q;c.fillRect(x+a,62,w,202);g.fillRect(x+a,62,w,202);
-        c.fillStyle='rgba(20,18,16,.55)';c.fillRect(x+a,150,w,4);c.fillRect(x+a,226,w,38);
-        for(const y of[150,226])for(let j=0;j<7;j++){const h=12+rnd()*34;c.fillStyle=`hsl(${rnd()*360},${18+rnd()*40}%,${28+rnd()*42}%)`;c.fillRect(x+a+5+j*w/7.4,y-h,6+rnd()*7,h)}
+        goods(c,kind,x+a,62);
         for(let j=0;j<3;j++){const z=c.createRadialGradient(x+a+20+j*32,74,1,x+a+20+j*32,74,20);z.addColorStop(0,'rgba(255,232,180,.95)');z.addColorStop(1,'rgba(255,220,150,0)');c.fillStyle=z;c.fillRect(x+a+j*32,62,40,34)}}
       c.fillStyle='#8f8a80';c.fillRect(x+12,268,232,24);
-      c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x+14,50,228,5);c.fillStyle=col;c.fillRect(x+14,20,228,31);c.fillStyle='rgba(255,246,224,.95)';c.font='600 25px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[ni++%names.length],x+128,37)}
+      c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x+14,50,228,5);c.fillStyle=col;c.fillRect(x+14,20,228,31);const L=lin(col);c.fillStyle=L.r*.3+L.g*.6+L.b*.1>.35?'#2a2622':'rgba(255,246,224,.95)';c.font='600 25px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(sign,x+128,37,216)}
     c.fillStyle='rgba(255,255,255,.75)';c.fillRect(0,0,W,10);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,10,W,4);c.fillStyle='rgba(70,66,62,.85)';c.fillRect(0,H-7,W,7)});
   gtex(GM,'shop');t.wrapS=T3.RepeatWrapping;t.anisotropy=8;return t}
 function shopTex(){ // gatuplan: skyltfönster, portar och markiser
@@ -147,6 +166,8 @@ function buildings(C){
   const rank=overlaps(pre);
   // utstickande delar på husen närmast vägen: lister, sockel, markiser, balkonger, stuprör
   const RG=new Set();if(X.gfx)for(let i=0;i<X.d.x.length;i++){const a=Math.floor(X.d.x[i]/20),b=Math.floor(X.d.y[i]/20);for(let u=-2;u<3;u++)for(let v=-2;v<3;v++)if(u*u+v*v<7)RG.add((a+u)*1e4+b+v)}
+  // ligger gatan högre än husets grund (branta kvarter) flyttas bottenvåningen upp till trottoaren
+  const lift=(P,base,h)=>{let n=0,z=0;for(const p of P){const q=nearXY(p[0],p[1]);if(q.d<24){n++;z+=X.routeFrame(X.d,q.s).h}}if(!n)return 0;z=z/n-base;return z>.5&&h-z>6?z:0};
   const nearRoute=P=>P.some(p=>RG.has(Math.floor(p[0]/20)*1e4+Math.floor(p[1]/20))),O2=[.01,.99];
   const at=(a,b,L,t,out,y)=>[a[0]+(b[0]-a[0])*t/L+(b[1]-a[1])/L*out,y,-(a[1]+(b[1]-a[1])*t/L-(b[0]-a[0])/L*out)];
   const slab=(D,a,b,L,t0,t1,o0,o1,ya,yb,c,ends)=>{const p=(t,o,y)=>at(a,b,L,t,o,y);
@@ -170,16 +191,16 @@ function buildings(C){
     for(let k=0;k<n;k++){const a=P[k],b=P[(k+1)%n],z=a[0]*b[1]-b[0]*a[1];ar+=z;cx+=(a[0]+b[0])*z;cy+=(a[1]+b[1])*z}cx/=3*ar;cy/=3*ar;ar/=2;
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];
     // väggar
-    const shop=lod===0&&!mh&&h>9&&sty!==3&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,g0=shop?base+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:base+mh))/fl)),v0=shop?0:(y0-(base+mh))/fl/4,off=Math.floor(rnd()*4)/4;
-    const det=X.gfx&&lod===0&&nearRoute(P),DT=det?bin(cx,cy,'d'):0,BA=det?bin(cx,cy,'b'):0;const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
+    const shop=lod===0&&!mh&&h>9&&sty!==3&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,det=X.gfx&&lod===0&&nearRoute(P),bb=base+(det&&!mh?lift(P,base,h):0),g0=shop?bb+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:bb+mh))/fl)),v0=shop?0:(y0-(bb+mh))/fl/4,off=Math.floor(rnd()*4)/4;
+    const DT=det?bin(cx,cy,'d'):0,BA=det?bin(cx,cy,'b'):0;const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
     for(let k=0;k<n;k++){if(H[k])continue;const a=P[k],b=P[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.25)continue;
       const nb=blind||L<1.8?0:Math.max(1,Math.round(L/bay)),u0=nb?off:.02,u1=nb?off+nb/4:.02;
       if(y1>g0)quad(W,V(a,g0),V(b,g0),V(b,y1),V(a,y1),[u0,nb?v0:.02],[u1,nb?v0:.02],[u1,nb?ns/4:.02],[u0,nb?ns/4:.02],wc,.96);
-      if(shop){const SU=X.gfx?16:8,k0=Math.floor(rnd()*SU),ks=k0/SU,m=Math.max(1,Math.round(L/3.6))/SU;if(det)awnings(DT,a,b,L,g0,k0,Math.round(m*SU));quad(SW,V(a,y0),V(b,y0),V(b,g0),V(a,g0),[ks,0],[ks+m,0],[ks+m,1],[ks,1],sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4))}
+      if(shop){const SU=X.gfx?16:8,k0=Math.floor(rnd()*SU),ks=k0/SU,m=Math.max(1,Math.round(L/3.6))/SU;if(det)awnings(DT,a,b,L,g0,k0,Math.round(m*SU));if(bb>base)quad(W,V(a,y0),V(b,y0),V(b,bb-1.5),V(a,bb-1.5),O2,O2,O2,O2,wc);quad(SW,V(a,bb-1.5),V(b,bb-1.5),V(b,g0),V(a,g0),[ks,0],[ks+m,0],[ks+m,1],[ks,1],sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4))}
       if(det&&L>1.6){const G=[.92,.90,.86],z=(c,q)=>({r:c.r*q+(1-q)*.8,g:c.g*q+(1-q)*.78,b:c.b*q+(1-q)*.72}),lt=z(wc,.72);
         if(y1-g0>2.4&&sty!==4&&sty!==6){ledge(DT,a,b,L,y1-.16,.36,.16,lt);ledge(DT,a,b,L,y1-.42,.20,.26,lt)}
-        if(shop)ledge(DT,a,b,L,g0-.10,.16,.24,z(wc,.45));else if(!mh&&y1-y0>4)ledge(DT,a,b,L,y0,.07,2.25,{r:.23,g:.22,b:.21});
-        if(sty===1&&nb&&ns>1)balconies(BA,DT,a,b,L,nb,Math.round(off*4),shop?g0:base+mh,(y1-(shop?g0:base+mh))/ns,ns);
+        if(shop)ledge(DT,a,b,L,g0-.10,.16,.24,z(wc,.45));else if(!mh&&y1-y0>4)ledge(DT,a,b,L,y0,.07,2.25+bb-base,{r:.23,g:.22,b:.21});
+        if(sty===1&&nb&&ns>1)balconies(BA,DT,a,b,L,nb,Math.round(off*4),shop?g0:bb+mh,(y1-(shop?g0:bb+mh))/ns,ns);
         if(L>9&&y1-g0>6&&sty!==4&&sty!==6)pipe(DT,a,b,L,y0,y1-.4)}}
     // tak
     const cap=(Q,y,col=rc,k=1)=>{const f=T3.ShapeUtils.triangulateShape(Q.map(p=>new T3.Vector2(p[0],p[1])),[]);for(const t of f)for(const j of t){R.p.push(Q[j][0],y,-Q[j][1]);R.n.push(0,1,0);R.u.push(...O);R.c.push(col.r*k,col.g*k,col.b*k)}};
@@ -206,7 +227,7 @@ function buildings(C){
 /* ---------- träd ---------- */
 const paint=(geo,col)=>{const n=geo.attributes.position.count,a=new Float32Array(n*3),C=lin(col);for(let i=0;i<n;i++){a[i*3]=C.r;a[i*3+1]=C.g;a[i*3+2]=C.b}geo.setAttribute('color',new T3.BufferAttribute(a,3));return geo};
 function trees(C){
-  const b=b64(C.t),q=new Int16Array(b.buffer),by=new Map(),TS=350;if(X.gfx){X.gfx.X.br=C.br;X.gfx.trees(q);return}
+  const b=b64(C.t),q=new Int16Array(b.buffer),by=new Map(),TS=350;if(X.gfx){X.gfx.X.br=C.br;if(C.dk)X.gfx.X.dk=[C.dk.slice(0,2),C.dk.slice(2)];X.gfx.trees(q);return}
   for(let i=0;i<q.length;i+=2){const x=q[i]/5,y=q[i+1]/5,k=Math.floor(x/TS)+','+Math.floor(y/TS);if(!by.has(k))by.set(k,[]);by.get(k).push([x,y])}
   const tr=new T3.CylinderGeometry(.17,.28,3.4,5);tr.translate(0,1.7,0);const bl=(r,x,y,z)=>{const g=new T3.IcosahedronGeometry(r,1),p=g.attributes.position;for(let i=0;i<p.count;i++){const s=1+.13*Math.sin(p.getX(i)*5.1+p.getY(i)*3.7+p.getZ(i)*4.3);p.setXYZ(i,p.getX(i)*s,p.getY(i)*s*1.08,p.getZ(i)*s)}const N=g.attributes.normal;for(let i=0;i<p.count;i++){const a=p.getX(i),b=p.getY(i)+r*.15,d=p.getZ(i),l=Math.hypot(a,b,d);N.setXYZ(i,a/l,b/l,d/l)}g.translate(x,y,z);return g};
   const geo=X.mergeGeos([paint(tr.toNonIndexed(),0x5a4634),paint(bl(2.5,0,5.9,0),0x9ab070),paint(bl(1.8,1.4,4.7,.7),0x86a05c),paint(bl(1.7,-1.2,4.9,-.9),0xa6ba7c)]);
@@ -374,11 +395,13 @@ sydney(){
   // marinens grå fartyg vid Garden Island
   for(const[a,b,L]of[[-33.8625,151.2262,130],[-33.8600,151.2275,110]]){const g=new T3.Group(),c=lam(0x8b969c);add(g,hullGeo(L,L*.13,7),c,0,-.5);add(g,box(L*.4,6,L*.1),c,-4,9);add(g,box(L*.14,7,L*.08),c,L*.1,14);beam(g,c,[L*.06,16,0],[L*.06,31,0],.9);add(g,cyl(.5,.7,7,8),c,L*.33,8).rotation.z=1.3;boat(g,a,b,1.35)}
   // palmer längs Farm Cove och Circular Quay
-  const palm=(x,y,h)=>{const g=new T3.Group(),t=lam(0x8a7256),l=lam(0x5f8f3f,{side:T3.DoubleSide});add(g,cyl(.22,.34,h,7),t,0,h/2);const p=[];for(let k=0;k<11;k++){const a=k/11*6.283,c=Math.cos(a),s=Math.sin(a),q=(r,yy,w)=>[c*r-s*w,h+yy,s*r+c*w];p.push(...q(0,0,-.15),...q(1.6,.7,-.45),...q(1.6,.7,.45),...q(1.6,.7,-.45),...q(3.4,-.9,0),...q(1.6,.7,.45))}mesh(g,p,l);bake(g);g.position.set(x,X.terrainH(x,y)-.1,-y);X.scene.add(g)};
+  const palm=(x,y,h)=>{const g=new T3.Group(),t=lam(0x8a7256),l=lam(0x5f8f3f,{side:T3.DoubleSide});add(g,cyl(.22,.34,h,X.gfx?10:7),t,0,h/2);const p=[];if(X.gfx)for(let k=0;k<20;k++){ // blad med småblad på båda sidor, de undre hänger mer
+    const a=k*2.4,c=Math.cos(a),s=Math.sin(a),up=1.9-k*.12,q=(r,y,w)=>[c*r-s*w,h+y,s*r+c*w],Y=t=>up*t*1.5-(2.1+k*.04)*t*t,N=13;for(let i=0;i<N;i++){const u=(i+.6)/N,r=3.7*u,w=.85*Math.sin(Math.PI*Math.min(1,u*.86+.12))+.12;for(const e of[-1,1])p.push(...q(r-.10,Y(u),0),...q(r+.16,Y(u+.04),0),...q(r+.5,Y(u)-.28*w-.05,e*w))}}
+  else for(let k=0;k<11;k++){const a=k/11*6.283,c=Math.cos(a),s=Math.sin(a),q=(r,yy,w)=>[c*r-s*w,h+yy,s*r+c*w];p.push(...q(0,0,-.15),...q(1.6,.7,-.45),...q(1.6,.7,.45),...q(1.6,.7,-.45),...q(3.4,-.9,0),...q(1.6,.7,.45))}mesh(g,p,l);bake(g);g.position.set(x,X.terrainH(x,y)-.1,-y);X.scene.add(g)};
   for(let s=D.total-1750;s<D.total-250;s+=32){const f=F(s),o=(s/32|0)%2?9:-9,x=f.x-f.ty*o,y=f.y+f.tx*o;if(X.terrainH(x,y)+hm>1.4&&nearXY(x,y).d>7)palm(x,y,8+rnd()*5)}
   for(let s=560;s<730;s+=22){const f=F(s),o=8.5,x=f.x-f.ty*o,y=f.y+f.tx*o;if(nearXY(x,y).d>7)palm(x,y,9+rnd()*3)}
   // jakarandor i lila
-  for(const[a,b]of[[-33.85905,151.20905],[-33.85960,151.20885],[-33.85790,151.20890],[-33.86950,151.21400],[-33.86900,151.21560],[-33.86800,151.21790],[-33.84560,151.20960],[-33.84400,151.20800],[-33.84790,151.21420],[-33.86080,151.20380]]){const f=near(a,b),r=F(f.s),x=r.x-r.ty*9*f.side,y=r.y+r.tx*9*f.side;if(nearXY(x,y).d<7.5)continue;const g=new T3.Group();add(g,cyl(.2,.35,3.6,6),lam(0x5a4a3c),0,1.8);for(const[q,h,z,r2]of[[0,6,0,2.9],[1.9,5,.8,2.1],[-1.6,5.2,-1,2.2]])add(g,new T3.IcosahedronGeometry(r2,1),lam(0x8f6fc4),q,h,z);bake(g);g.position.set(x,X.terrainH(x,y)-.1,-y);X.scene.add(g)}
+  for(const[a,b]of[[-33.85905,151.20905],[-33.85960,151.20885],[-33.85790,151.20890],[-33.86950,151.21400],[-33.86900,151.21560],[-33.86800,151.21790],[-33.84560,151.20960],[-33.84400,151.20800],[-33.84790,151.21420],[-33.86080,151.20380]]){const f=near(a,b),r=F(f.s),x=r.x-r.ty*9*f.side,y=r.y+r.tx*9*f.side;if(nearXY(x,y).d<7.5)continue;if(X.gfx){X.gfx.tree(x,y,0,.95,[3.4,1.15,13]);continue}const g=new T3.Group();add(g,cyl(.2,.35,3.6,6),lam(0x5a4a3c),0,1.8);for(const[q,h,z,r2]of[[0,6,0,2.9],[1.9,5,.8,2.1],[-1.6,5.2,-1,2.2]])add(g,new T3.IcosahedronGeometry(r2,1),lam(0x8f6fc4),q,h,z);bake(g);g.position.set(x,X.terrainH(x,y)-.1,-y);X.scene.add(g)}
   // spårvagnar på George Street
   for(const[a,b]of[[-33.87080,151.20700],[-33.86900,151.20715]])along(tram(0xb3202a,0xf2efe6,30),near(a,b),7.4);
   for(const[a,b]of[[-33.86165,151.21080],[-33.85960,151.20870],[-33.87330,151.20690],[-33.86700,151.21190],[-33.86960,151.21260],[-33.85850,151.21440]])pole('au',a,b);
@@ -560,7 +583,7 @@ kobenhavn(){
     for(const[x1,y1,x2,y2,b,h]of FR.nyhavn||[]){const L=Math.hypot(x2-x1,y2-y1),mx=(x1+x2)/2,my=(y1+y2)/2,q=nearXY(mx,my),rf=X.routeFrame(X.d,q.s);if(q.d<30&&(rf.x-mx)*(y2-y1)-(rf.y-my)*(x2-x1)<0)continue; // väggar bort från gatan
       const g=wallAt(x1,y1,x2,y2,b),k=i++;const a=add(g,box(L*.86,.12,2.6),lam(cl[k%5]),0,3.5,1.2);a.rotation.x=.3;add(g,box(L*.86,.5,.08),lam(k%5===2?0xb3202a:0xf2eee2),0,2.98,2.42);
       if(L>5.5){const s=sign(nm[k%8],Math.min(L*.8,7),.85,k%2?'#1d2a33':'#f4efe2',k%2?'#f1cf73':'#7d1f1f');s.position.set(0,4.5,.14);g.add(s)}
-      for(let q=-L/2+1.4;q<L/2-1;q+=2.6){add(g,cyl(.45,.45,.06,8),white,q,.75,2.6);add(g,cyl(.05,.05,.75,5),lam(0x333333),q,.37,2.6);for(const o of[-.75,.75])add(g,box(.4,.85,.4),lam(0x8a5a34),q+o,.42,2.6)}
+      for(let q=-L/2+1.4;q<L/2-1;q+=2.6){add(g,cyl(.45,.45,.06,8),white,q,.75,2.6);add(g,cyl(.05,.05,.75,5),lam(0x333333),q,.37,2.6);for(const o of[-.75,.75]){if(!X.gfx){add(g,box(.4,.85,.4),lam(0x8a5a34),q+o,.42,2.6);continue}const c=lam(0x8a5a34),y=.12;add(g,box(.42,.05,.42),c,q+o,.45+y,2.6);for(const h of[.62,.76,.9])add(g,box(.03,.08,.42),c,q+o*1.27,h+y,2.6);for(const a of[-.18,.18])for(const e of[-.18,.18]){const L=a*o>0?.95:.45;add(g,box(.035,L,.035),c,q+o+a,L/2+y,2.6+e)}}}
       add(g,box(L+.1,.35,.4),white,0,h-4.7,.12);bake(g)}}
   {const g=new T3.Group(),m=lam(0x2d3236);add(g,cyl(3,3.2,.8,16),stone,0,.4);beam(g,m,[-.4,.8,0],[.8,7.4,0],.26);beam(g,m,[-.9,6.6,-1.3],[2,6.2,1.3],.2);const r=add(g,new T3.TorusGeometry(.6,.12,6,14),m,.95,8);r.rotation.y=.4;const c=add(g,new T3.TorusGeometry(2.4,.28,6,16,Math.PI),m,-.4,3.2);c.rotation.z=Math.PI+.15;toRoad(g,near(55.6805,12.5879),13)}
   // Den lille havfrue på sin sten i vattnet

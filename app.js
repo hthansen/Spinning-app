@@ -767,7 +767,7 @@ function buildWorld(id,course,A,gfx){
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
   camera=new THREE.PerspectiveCamera(60,1,.5,120000);
   // sky dome
-  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
+  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,id,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:new THREE.Vector3(-.4,.55,.35).normalize()}},
     vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform vec3 sun;varying vec3 vd;void main(){float h=max(vd.y,0.0);vec3 top=vec3(.17,.38,.75),hor=vec3(.81,.87,.91);

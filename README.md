@@ -31,3 +31,5 @@ Ny grafik (`gfx.js`, än så länge bara Stockholm, se `ROUTES_ON`): människor,
 Mark och hus i samma läge: `mark.js` ritar väg, kantsten, trottoarer fram till husväggen, gatsten i Gamla stan och fasadernas fönsterdjup med sju fototexturer (`data/mark.webp`, `data/markh.webp`, byggda av `tools/mark/build.py`). Lister, markiser, balkonger och stuprör byggs i `city.js` för husen närmast vägen.
 
 Drönarvyn (`drone.js`): kvarvarande rutt som blått band, körd del i grått, du som orange pil, kilometerskyltar och mål. Kameran räknar ut läget (`fit`) så att vägen närmast framåt får plats mellan rutorna. Hela rutten visas några sekunder först och med knappen `Hela rutten`. Gäller alla rutter utom velodromen, som har sin egen kamera.
+
+Min cyklist (`look.js`): färger och mönster på din egen ryttare och cykel. Valen ligger i `S.look`, går via `LOOK.get()` till `myRider` och gäller både den gamla cyklisten (`stdRider`) och den nya (`GFX.rider`). Ledartröjor i etapplopp går före den egna tröjan. Lagkamraten har samma lagfärger. Nya delar läggs till i `DEF` och `PARTS`.

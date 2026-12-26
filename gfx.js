@@ -17,7 +17,7 @@ const LIGHT={
  regn:{n:'Regn',i:'🌧️',az:200,el:40,hor:[.60,.65,.69],top:[.40,.45,.51],glow:[.7,.72,.75],sun:[.85,.92,1],si:.22,sky:[.78,.86,.96],gnd:[.36,.37,.38],hi:.84,fog:.0021,cl:1,cc:[.62,.66,.70],night:.62,wet:1,rain:1,exp:1.02}};
 const KEYS=['si','hi','fog','cl','night','wet','rain','exp'],COLS=['hor','top','glow','sun','sky','gnd','cc'];
 let cur=null,tgt=null,name='dag';
-const U={uSunD:{value:null},uSunC:{value:null},uHor:{value:null},uTop:{value:null},uGlow:{value:null},uCc:{value:null},uCl:{value:.4},uNight:{value:0},uWet:{value:0},uRain:{value:0},uT:{value:0},uLin:{value:0},uEnv:{value:null},uEnv0:{value:null},uMix:{value:1},uNoise:{value:null},uCam:{value:null},uR:{value:110}};
+const U={uSunD:{value:null},uSunC:{value:null},uHor:{value:null},uTop:{value:null},uGlow:{value:null},uCc:{value:null},uCl:{value:.4},uNight:{value:0},uWet:{value:0},uRain:{value:0},uT:{value:0},uLin:{value:0},uEnv:{value:null},uEnv0:{value:null},uMix:{value:1},uQ:{value:1},uD:{value:null},uN:{value:null},uNoise:{value:null},uCam:{value:null},uR:{value:110}};
 const dirOf=l=>{const a=l.az*Math.PI/180,e=l.el*Math.PI/180;return V(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e))}; // öst = +x, norr = -z
 const flat=l=>({...l,d:dirOf(l).toArray()});
 function setLight(k,now){name=LIGHT[k]?k:'dag';tgt=flat(LIGHT[name]);if(now||!cur){cur=JSON.parse(JSON.stringify(tgt));if(active)applyLight()}return LIGHT[name]}
@@ -47,15 +47,15 @@ const SKY=`uniform vec3 uSunD,uHor,uTop,uGlow,uCc;uniform float uCl,uT,uLin,uRai
 const num={};
 async function load(){
   if(A)return A;const j=u=>fetch(u).then(r=>{if(!r.ok)throw Error(u);return r}),img=u=>new Promise((r,x)=>{const i=new Image();i.onload=()=>r(i);i.onerror=x;i.src=u});
-  const[fj,fb,fi,tj,tb,ti]=await Promise.all([j('data/folk.json').then(r=>r.json()),j('data/folk.bin').then(r=>r.arrayBuffer()),img('data/folk.webp'),j('data/trad.json').then(r=>r.json()),j('data/trad.bin').then(r=>r.arrayBuffer()),img('data/trad.webp')]);
+  const[fj,fb,fi,tj,tb,ti]=await Promise.all([j('data/folk.json').then(r=>r.json()),j('data/folk.bin').then(r=>r.arrayBuffer()),img('data/folk.webp'),j('data/trad.json').then(r=>r.json()),j('data/trad.bin').then(r=>r.arrayBuffer()),img('data/trad.webp'),MARK.load()]);
   return A={fj,fb,fi,tj,tb,ti}}
 const wants=(id,S)=>ROUTES_ON.includes(id)&&S.gfx!=='off';
 
 /* ---------- kvalitet ---------- */
-const LV=[{pr:1.75,sh:2048,sr:75,env:4,R:115,pn:210,pr2:46},{pr:1.4,sh:1024,sr:58,env:4,R:85,pn:130,pr2:30},{pr:1.05,sh:1024,sr:44,env:8,R:58,pn:70,pr2:18}];
+const LV=[{pr:1.75,sh:2048,sr:75,env:6,R:115,dt:300,pn:210,pr2:46},{pr:1.4,sh:1024,sr:58,env:6,R:85,dt:190,pn:130,pr2:30},{pr:1.05,sh:1024,sr:44,env:8,R:58,dt:110,pn:70,pr2:18}];
 const perf={t:0,n:0,skip:0};
 function setLevel(n){lvl=clamp(n,0,2);if(!active)return;const L=LV[lvl],r=X.renderer;r.setPixelRatio(Math.min(L.pr,devicePixelRatio));X.resize();
-  const s=X.sun.shadow;if(s.mapSize.x!==L.sh){s.mapSize.set(L.sh,L.sh);if(s.map){s.map.dispose();s.map=null}}const c=s.camera;c.left=c.bottom=-L.sr;c.right=c.top=L.sr;c.near=1;c.far=900;c.updateProjectionMatrix();U.uR.value=L.R;X.fillAt=null;X.cube.full=true}
+  const s=X.sun.shadow;if(s.mapSize.x!==L.sh){s.mapSize.set(L.sh,L.sh);if(s.map){s.map.dispose();s.map=null}}const c=s.camera;c.left=c.bottom=-L.sr;c.right=c.top=L.sr;c.near=1;c.far=900;c.updateProjectionMatrix();U.uR.value=L.R;U.uQ.value=lvl>1?0:1;X.fillAt=null;X.cube.full=true}
 // Auto: mäter bildfrekvensen och går ner ett steg när telefonen inte hinner med
 function measure(rdt,paused){if(!auto||paused||document.hidden||lvl>1)return;if(perf.skip>0){perf.skip-=rdt;return}perf.t+=rdt;perf.n++;if(perf.t<4)return;
   const f=perf.n/perf.t;perf.t=perf.n=0;if(f<40){setLevel(lvl+1);perf.skip=3;try{localStorage.setItem('spin-gfxl',lvl)}catch(e){}}}
@@ -76,7 +76,7 @@ function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,
     const b=new Uint8Array(n*n*4);let lo=9,hi=0;for(const v of a){lo=Math.min(lo,v);hi=Math.max(hi,v)}for(let i=0;i<n*n;i++){const v=(a[i]-lo)/(hi-lo)*255;b[i*4]=v;b[i*4+1]=(a[(i+77*n+31)%(n*n)]-lo)/(hi-lo)*255;b[i*4+2]=v;b[i*4+3]=255}
     const t=new T.DataTexture(b,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;num.noise=t;
     const px=new Uint8Array([90,110,130,255]),fc=new T.CubeTexture(Array.from({length:6},()=>new T.DataTexture(px,1,1)));fc.needsUpdate=true;num.noEnv=fc}
-  U.uNoise.value=num.noise;
+  U.uNoise.value=num.noise;MARK.begin(T,X,U);
   X.scene.fog=new T.FogExp2(0xffffff,.0002);
   const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:U,vertexShader:'varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:SKY+'varying vec3 vd;void main(){vec3 c=skyCol(normalize(vd));if(uLin>.5)c=pow(c,vec3(2.2));gl_FragColor=vec4(c,1.0);}'});
@@ -91,18 +91,19 @@ function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,
 const pick=k=>setLight(k==='slump'||!k?Object.keys(LIGHT)[Math.floor(Math.random()*5)]:k,true);
 // när allt annat är byggt
 function ready(course){
-  X.course=course;buildField();buildPeople(course);buildGlow();buildRain();
+  X.course=course;walks();buildField();buildPeople(course);buildGlow();buildRain();
   X.scene.traverse(o=>{if(o.isLight||o===X.sky||(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!o.userData.noenv))o.layers.enable(1)});
   setLevel(lvl)}
 
 /* ---------- material som speglar ---------- */
-const GLSL_U='uniform samplerCube uEnv,uEnv0;uniform float uMix;uniform sampler2D uNoise;uniform vec3 uSunD,uSunC,uHor;uniform float uNight,uWet,uRain,uT;varying vec3 vWp;\nvec3 envAt(vec3 d,float l){return mix(textureLod(uEnv0,d,l).rgb,textureLod(uEnv,d,l).rgb,uMix);}\n';
+// three fyller inte i cameraPosition för Lambert-material, så kamerans plats kommer i uCam
+const GLSL_U='uniform vec3 uCam;uniform samplerCube uEnv,uEnv0;uniform float uMix;uniform sampler2D uNoise;uniform vec3 uSunD,uSunC,uHor;uniform float uNight,uWet,uRain,uT;varying vec3 vWp;\nvec3 envAt(vec3 d,float l){return mix(textureLod(uEnv0,d,l).rgb,textureLod(uEnv,d,l).rgb,uMix);}\n'+MARK.GLSL;
 const hook=(m,key,frag,vert)=>{const prev=m.onBeforeCompile;m.customProgramCacheKey=()=>'gfx-'+key;m.onBeforeCompile=(sh,r)=>{prev&&prev(sh,r);Object.assign(sh.uniforms,U);
     if(!/varying vec3 vWp/.test(sh.vertexShader))sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    if(vert)sh.vertexShader=vert(sh.vertexShader);sh.fragmentShader=GLSL_U+frag(sh.fragmentShader,sh)};return m};
+    if(vert)sh.vertexShader=vert(sh.vertexShader);sh.fragmentShader=(GLSL_U+frag(sh.fragmentShader,sh)).replace(/\bcameraPosition\b/g,'uCam')};return m};
 function water(m,maskImg){
   const t=new T.Texture(maskImg);t.format=T.RedFormat;t.needsUpdate=true;t.generateMipmaps=true;t.anisotropy=8;
-  return hook(m,'vatten',(f,sh)=>{sh.uniforms.wMask={value:t};return'uniform sampler2D wMask;\n'+f.replace('#include <output_fragment>',`#include <output_fragment>
+  return hook(m,'vatten',(f,sh)=>{sh.uniforms.wMask={value:t};return'uniform sampler2D wMask;\n'+f.replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.TERR).replace('#include <output_fragment>',`#include <output_fragment>
     float wm=smoothstep(.42,.58,texture2D(wMask,vUv).r);
     gl_FragColor.rgb*=1.0-uWet*.28*(1.0-wm);
     if(wm>0.0){vec3 vd=vWp-cameraPosition;float far=length(vd);vd/=far;vec2 p=vWp.xz;
@@ -116,20 +117,19 @@ function water(m,maskImg){
       gl_FragColor.rgb=mix(gl_FragColor.rgb,wc,wm);}`)})}
 // Slumptalet per ruta räknas en gång per hus (flat) och tonas bort när rutorna blir mindre än några bildpunkter, annars blinkar de
 // glasrutor: speglar gatan och himlen, tända rum på kvällen. mask = var i fasadbilden det är glas
-function glass(m,mask,shop){
-  return hook(m,shop?'butik':'glas',(f,sh)=>{sh.uniforms.gMask={value:mask};return'uniform sampler2D gMask;flat varying float vHus;\n'+f.replace('#include <output_fragment>',`#include <output_fragment>
-    float gm=texture2D(gMask,vUv).r;
+function glass(m,mask,shop,kind){
+  return hook(m,shop?'butik':'glas'+kind,(f,sh)=>{sh.uniforms.gMask={value:mask};return'uniform sampler2D gMask;flat varying float vHus;vec3 WNRM=vec3(0.0),TXC=vec3(0.0);\n'+MARK.FACH+f.replace('#include <map_fragment>',MARK.facade(kind,shop)).replace(MARK.AFTER,MARK.AFTER+'\nnormal=normalize(normal+WNRM);').replace('#include <output_fragment>',`#include <output_fragment>
     if(gm>.02){vec3 vd=normalize(vWp-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);
-      vec2 cu=vUv*vec2(${shop?'8.0,1.0':'4.0,4.0'}),cell=floor(cu),cw=fwidth(cu);float h=fract(sin(dot(cell,vec2(12.9898,78.233))+vHus)*43758.5),nara=1.0-smoothstep(.18,.45,max(cw.x,cw.y));
+      vec2 cu=gUv*vec2(${shop?'16.0,1.0':'4.0,4.0'}),cell=floor(cu),cw=(abs(uX)+abs(uY))*vec2(${shop?'16.0,1.0':'4.0,4.0'});float h=fract(sin(dot(cell,vec2(12.9898,78.233))+vHus)*43758.5),nara=1.0-smoothstep(.18,.45,max(cw.x,cw.y));
       vec3 rn=normalize(wn+(vec3(fract(h*7.1),fract(h*13.7),fract(h*29.3))-.5)*.05*nara);vec3 rd=reflect(vd,rn);
-      float fr=.16+.84*pow(1.0-max(dot(-vd,wn),0.0),3.0);vec3 env=envAt(rd,.6);
-      vec3 g=mix(gl_FragColor.rgb*.75,env*.95,fr*.85)+uSunC*pow(max(dot(rd,uSunD),0.0),240.0)*1.6;
-      float on=mix(${shop?'.88':'.40'},step(${shop?'.12':'.60'},h),nara)*uNight;g=mix(g,vec3(.95,.50,.17)*(.75+.5*mix(.5,fract(h*17.0),nara)),on*(${shop?'.75':'.35+.45*mix(.5,fract(h*5.3),nara)'}));
+      float fr=${shop?'.07+.75*pow(1.0-max(dot(-vd,wn),0.0),4.0)':'.16+.80*pow(1.0-max(dot(-vd,wn),0.0),3.0)'};vec3 env=envAt(rd,.6);
+      vec3 g=mix(gl_FragColor.rgb*.75,env*.95,fr*.85)+uSunC*pow(max(dot(rd,uSunD),0.0),240.0)*1.6*step(.75,shd);
+      float on=mix(${shop?'.88':'.40'},step(${shop?'.12':'.60'},h),nara)*uNight;g=mix(g,${shop?'(TXC*vec3(1.75,1.20,.68)+vec3(.10,.055,.02))':'vec3(.95,.50,.17)'}*(.75+.5*mix(.5,fract(h*17.0),nara)),on*(${shop?'.75':'.35+.45*mix(.5,fract(h*5.3),nara)'}));
       gl_FragColor.rgb=mix(gl_FragColor.rgb,g,gm);}
-    gl_FragColor.rgb*=1.0-uWet*.12;`)},v=>'flat varying float vHus;\n'+v.replace('#include <project_vertex>','#include <project_vertex>\nvHus=dot(floor(color.rgb*40.0+.5),vec3(3.77,9.13,5.31));'))}
+    gl_FragColor.rgb*=1.0-uWet*.12;`)},v=>'flat varying float vHus;\n'+MARK.FACV(v).replace('#include <project_vertex>','#include <project_vertex>\nvHus=dot(floor(color.rgb*40.0+.5),vec3(3.77,9.13,5.31));'))}
 // gatan: blöt i regn med spegelblanka fläckar, ljuspölar under lyktorna (stolpar var 32:a meter)
 function road(m){
-  return hook(m,'gata',f=>f.replace('#include <output_fragment>',`#include <output_fragment>
+  return hook(m,'gata',f=>MARK.VAR+f.replace('#include <map_fragment>','').replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.ROAD).replace('#include <output_fragment>',`#include <output_fragment>
     {float s=vUv.y*8.0,lat=(vUv.x-.5)*10.4;
      vec3 pool=vec3(0.0);for(int k=0;k<2;k++){float sd=k==0?-1.0:1.0;float ds=mod(s-12.0-sd*4.0+16.0,32.0)-16.0,dl=lat-sd*-4.7;pool+=vec3(1.0,.70,.38)*exp(-(ds*ds+dl*dl)/22.0);}
      gl_FragColor.rgb+=diffuseColor.rgb*pool*uNight*1.1;
@@ -137,7 +137,13 @@ function road(m){
       float pd=smoothstep(.50,.74,n)*uWet;vec2 rp=(texture2D(uNoise,vWp.xz*.9+uT*.35).rg-.5)*(.03+.10*uRain)*(1.0-.4*pd);
       vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.04+.96*pow(1.0-max(dot(-vd,nn),0.0),4.0);vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)*.8+.02;
       gl_FragColor.rgb*=mix(1.0,mix(.60,.42,pd),uWet);
-      vec3 env=mix(envAt(rd,3.6)*.55,envAt(rd,1.6)*.80,pd);gl_FragColor.rgb=mix(gl_FragColor.rgb,env,min(.62,fr*(.5+.5*pd))*uWet);}}`))}
+      vec3 env=mix(envAt(rd,3.6)*.55,envAt(rd,1.6)*.80,pd);gl_FragColor.rgb=mix(gl_FragColor.rgb,env,min(.62,fr*(.5+.5*pd))*uWet);}}`),MARK.VTX)}
+// trottoarer från kantstenen fram till husväggen
+function walks(){
+  const m=hook(new T.MeshLambertMaterial({map:num.noise}),'trottoar',f=>MARK.VAR+f.replace('#include <map_fragment>','').replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.WALK).replace('#include <output_fragment>',`#include <output_fragment>
+    {float ds=mod(vUv.y+vRt.y-12.0+16.0,32.0)-16.0;gl_FragColor.rgb+=diffuseColor.rgb*vec3(1.0,.70,.38)*exp(-(ds*ds+(vUv.x-1.3)*(vUv.x-1.3))/16.0)*uNight*1.1;gl_FragColor.rgb*=1.0-.38*uWet;
+     if(uWet>.01){vec3 vd=normalize(vWp-cameraPosition);float fr=.03+.6*pow(1.0-max(-vd.y,0.0),4.0);gl_FragColor.rgb=mix(gl_FragColor.rgb,envAt(vec3(vd.x,abs(vd.y)+.05,vd.z),3.4)*.6,fr*uWet*.6);}}`),MARK.VTX);
+  const o=new T.Mesh(MARK.walks(X.foot||[]),m);o.receiveShadow=true;o.userData.noenv=1;X.scene.add(o)}
 
 /* ---------- träd ---------- */
 const FADE='float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));';
@@ -201,7 +207,7 @@ function buildPeople(c){
   const last=[],who=()=>{let k;do k=Math.floor(rnd()*J.folk.length);while(last.includes(k));last.push(k);if(last.length>7)last.shift();return k}; // aldrig samma person två gånger tätt intill
   const bridge=s=>(X.br||[]).some(([a,b])=>s>a*10-25&&s<b*10+25);
   const add=(s,side,o,clip,face)=>{if(s<4||s>c.total-3)return;const f=X.routeFrame(c,s),x=f.x-f.ty*o*side,y=f.y+f.tx*o*side;if(hit(x,y)||clear(x,y)<3.75)return;
-    const h=o<5.15?f.h+.05-Math.max(0,o-4.4)*.31:X.terrainH(x,y);if(o>=5.15&&(bridge(s)||Math.abs(h-f.h)>.55))return;
+    const wh=X.walk(x,y),h=wh!=null?wh:X.terrainH(x,y);if(wh==null&&(bridge(s)||Math.abs(h-f.h)>.55))return;
     // vänd mot vägen, gående följer trottoaren
     const nx=f.ty*side,ny=-f.tx*side,hd=face==null?Math.atan2(nx,-ny)+(rnd()-.5)*.7:Math.atan2(f.tx,-f.ty);
     if(clip===1){const a=X.routeFrame(c,Math.max(0,s-16)),b=X.routeFrame(c,Math.min(c.total,s+16));if(a.tx*b.tx+a.ty*b.ty<.9993||bridge(s))clip=0}
@@ -375,15 +381,16 @@ function cubeStep(cam,all){
   const[old,now,work]=C.rts;U.uMix.value=all?1:C.k/N;
   if(all||C.k%E===0){
     if(all||!C.k)C.cc.position.set(cam.x,Math.max(cam.y,2.5),cam.z);C.cc.updateMatrixWorld();
-    const rt=r.getRenderTarget(),tm=r.toneMapping,au=r.shadowMap.autoUpdate,fc=X.scene.fog.color.clone();U.uEnv.value=U.uEnv0.value=num.noEnv;U.uLin.value=1;X.sky.position.copy(C.cc.position);X.scene.fog.color.setRGB(...cur.hor.map(v=>v**2.2));r.toneMapping=T.NoToneMapping;if(!all)r.shadowMap.autoUpdate=false;
+    const rt=r.getRenderTarget(),tm=r.toneMapping,au=r.shadowMap.autoUpdate,fc=X.scene.fog.color.clone();U.uEnv.value=U.uEnv0.value=num.noEnv;U.uLin.value=1;U.uCam.value.copy(C.cc.position);X.sky.position.copy(C.cc.position);X.scene.fog.color.setRGB(...cur.hor.map(v=>v**2.2));r.toneMapping=T.NoToneMapping;if(!all)r.shadowMap.autoUpdate=false;
     for(const f of all?SIDES:[SIDES[C.k/E]]){r.setRenderTarget(all?now:work,f);r.render(X.scene,C.cc.children[f]);r.shadowMap.autoUpdate=false}
-    r.setRenderTarget(rt);r.toneMapping=tm;r.shadowMap.autoUpdate=au;X.scene.fog.color.copy(fc);U.uLin.value=0}
+    r.setRenderTarget(rt);r.toneMapping=tm;r.shadowMap.autoUpdate=au;X.scene.fog.color.copy(fc);U.uLin.value=0;U.uCam.value.copy(cam)}
   if(all){C.k=0;C.solo=true}else C.k++;
   U.uEnv.value=now.texture;U.uEnv0.value=(C.solo?now:old).texture}
 function frame(camera,me,rdt,paused){
   if(!active)return;measure(rdt,paused);U.uT.value=performance.now()/1000%3600;const c=camera.position;U.uCam.value.copy(c);
   if(cur&&tgt){let ch=false;const k=1-Math.exp(-rdt*1.6);for(const q of KEYS){const d=tgt[q]-cur[q];if(Math.abs(d)>1e-5){cur[q]+=d*k;ch=true}}for(const q of[...COLS,'d'])for(let i=0;i<3;i++)cur[q][i]+=(tgt[q][i]-cur[q][i])*k;if(ch||X.cube.full)applyLight()}
-  if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z)}
+  if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z);
+    for(const m of X.det||[]){const b=m.geometry.boundingSphere,e=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius;m.visible=e<LV[lvl].dt;m.castShadow=e<60}}
   for(const r of riders)r.lod(c.distanceTo(r.g.position));
   cubeStep(c,X.cube.full);X.cube.full=false;X.sky.position.copy(c)}
 return{LIGHT,wants,load,off,begin,ready,rider,water,glass,road,trees,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();

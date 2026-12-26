@@ -27,3 +27,5 @@ Landsvägsrutter utan hus (Cauberg, Annecysjön) byggs med `python tools/vag/bui
 Ny grafik (`gfx.js`, än så länge bara Stockholm, se `ROUTES_ON`): människor, träd, cyklister, ljus och väder. Ljuslägena ligger i `LIGHT`, kvalitetsnivåerna i `LV`. `S.gfx` är `auto`, `hi`, `lo` eller `off` (den gamla grafiken). Vatten, fönster och blöt väg speglar en liten kubkarta runt cyklisten som ritas om en sida i taget. Modellerna i `data/folk.*` och `data/trad.*` byggs av `tools/folk/build.mjs`. Licenser: `data/LICENSER-grafik.md`.
 
 Mark och hus i samma läge: `mark.js` ritar väg, kantsten, trottoarer fram till husväggen, gatsten i Gamla stan och fasadernas fönsterdjup med sju fototexturer (`data/mark.webp`, `data/markh.webp`, byggda av `tools/mark/build.py`). Lister, markiser, balkonger och stuprör byggs i `city.js` för husen närmast vägen.
+
+Drönarvyn (`drone.js`): kvarvarande rutt som blått band, körd del i grått, du som orange pil, kilometerskyltar och mål. Kameran räknar ut läget (`fit`) så att vägen närmast framåt får plats mellan rutorna. Hela rutten visas några sekunder först och med knappen `Hela rutten`. Gäller alla rutter utom velodromen, som har sin egen kamera.

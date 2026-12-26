@@ -755,7 +755,7 @@ function terrainMaterial(tex,size,detail){
 function buildWorld(id,course,A,gfx){
   const d=routeData[id]; // hela vägen byggs alltid, loppet kan använda en del av den eller flera varv
   setSurf(id);
-  initRenderer();GFX.off(renderer);W.gfx=null;
+  initRenderer();GFX.off(renderer);W.gfx=null;W.velo=false;DRONE.clear();
   if(d.velo){VELO.build(d,S.mode==='race');VELO.resetCam();resize();return}
   scene=new THREE.Scene();
   const horizon=new THREE.Color(0xcfdde6);
@@ -810,6 +810,7 @@ function buildWorld(id,course,A,gfx){
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
   if(gfx)GFX.ready(course);
+  DRONE.build({scene,d:course,h:W.rh,loop:!!(ROUTES.find(r=>r.id===id)||{}).loop,trail:SURFK==='trail',$,lerpArr,gradeAt,routeFrame,terrainH,CALM});
   resize();
 }
 function terrainH(x,y){
@@ -1352,7 +1353,7 @@ async function enterRide(id,kind,course,solo){
   let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent='Laddar människor och träd …';await GFX.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
   buildWorld(id,d,A,gfx);
-  camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);
+  camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();
   return d;
 }
 function adjust(dir){if(!R)return;
@@ -1411,7 +1412,7 @@ function loop(now){
   placeCamera(dt);drawFx(rdt);mudSpray(rdt);
   if(W.city||W.sight)CITY.tick(camera.position);if(W.sight)sights()
   if(R.video)syncVideo(now);
-  if(!R.video||!R.video.show){if(W.gfx)GFX.frame(camera,R.me,rdt,R.paused);renderer.render(scene,camera)}
+  if(!R.video||!R.video.show){if(W.gfx)GFX.frame(camera,R.me,rdt,R.paused);if(inDrone())DRONE.render(renderer,scene,camera,R);else renderer.render(scene,camera)}
   R.hud(now);
   if(R.done&&!R.finished){R.finished=true;crowd(0);R.onDone();return}
   requestAnimationFrame(loop);
@@ -1439,8 +1440,12 @@ function updateRiders3d(now,rdt){
     if(v.label){const dd=camera.position.distanceTo(v.g.position);v.label.visible=dd<60&&dd>(S.cam===3?3:9)&&near.has(r)}
   }
 }
+const inDrone=()=>S.cam===2&&DRONE.ready; // velodromen har sin egen drönarkamera
+function droneMode(){const on=inDrone();$('ride').classList.toggle('drone',on);$('wholeb').classList.toggle('hide',!on);if(on)DRONE.enter();else DRONE.leave()}
 function placeCamera(dt){
   if(W.velo)return VELO.camera(dt);
+  if(inDrone()){if(!camPos){camPos=new THREE.Vector3();camLook=new THREE.Vector3()}DRONE.camera(dt,R,camera,camLook);camPos.copy(camera.position);
+    const p=R.me.v3d.g.position;if(W.gfx)GFX.sunAt(p.x,p.y,p.z);else{sunL.position.set(p.x-260,p.y+420,p.z+200);sunL.target.position.copy(p)}W.sky.position.copy(camera.position);return}
   const d=R.d,me=R.me,D=Math.min(me.dist,d.total);
   const f=routeFrame(d,D);const h=lerpArr(W.rh,D);
   const la=routeFrame(d,Math.min(d.total,D+25)),lb=routeFrame(d,Math.max(0,D-20));
@@ -1456,8 +1461,7 @@ function placeCamera(dt){
     // lift the camera if the hillside would hide the rider
     for(let k=1;k<6;k++){const t=k/6,x=b.x+(px-b.x)*t,y=b.y+(py-b.y)*t;const lineY=cy+(h+1.2-cy)*t;const th=terrainH(x,y)+.6;if(th>lineY)cy+=(th-lineY)/(1-t)}
     tgt=new THREE.Vector3(b.x,cy,-b.y);look=new THREE.Vector3((px+a2.x)/2,h+1.0+clamp(gc,-.1,.14)*4,-((py+a2.y)/2))}
-  else if(S.cam===1){tgt=new THREE.Vector3(px+hx*6-hy*7,h+3.2,-(py+hy*6+hx*7));look=new THREE.Vector3(px,h+1,-py)}
-  else{tgt=new THREE.Vector3(px-hx*260,h+170,-(py-hy*260));look=new THREE.Vector3(px+hx*140,h-10,-(py+hy*140))}
+  else{tgt=new THREE.Vector3(px+hx*6-hy*7,h+3.2,-(py+hy*6+hx*7));look=new THREE.Vector3(px,h+1,-py)}
   // kasta en blick mot det kända huset när skylten kommer upp (bara i städerna, inte på upploppet)
   if(R.gl){const G=R.gl;G.t+=R.paused?0:dt;if(G.t>6.5||d.total-D<400)R.gl=null;
     else if(!CALM&&(S.cam===0||S.cam===3)){
@@ -1466,23 +1470,24 @@ function placeCamera(dt){
       G.a=(G.a||0)+(clamp(a,-lim,lim)*near-(G.a||0))*Math.min(1,dt*1.8);const th=G.a*Math.sin(Math.PI*Math.min(1,G.t/6.5))**.6,cs=Math.cos(th),sn=Math.sin(th);
       const rot=(v,ox,oy)=>{const X=v.x-ox,Y=-v.z-oy;v.x=ox+X*cs-Y*sn;v.z=-(oy+X*sn+Y*cs)};
       if(S.cam===0){rot(tgt,px,py);rot(look,px,py);look.y+=Math.abs(th)*1.1}else{rot(look,tgt.x,-tgt.z);look.y+=Math.abs(th)*2}}}
-  if(!camPos||camPos.distanceTo(tgt)>(S.cam===2?600:90)){camPos=tgt.clone();camLook=look.clone()}
-  if(S.cam===3){camPos.copy(tgt);camLook.lerp(look,1-Math.exp(-dt*9))}else{camPos.lerp(tgt,1-Math.exp(-dt*(S.cam===2?1.6:4)));camLook.lerp(look,1-Math.exp(-dt*5))}
+  if(!camPos||camPos.distanceTo(tgt)>90){camPos=tgt.clone();camLook=look.clone()}
+  if(S.cam===3){camPos.copy(tgt);camLook.lerp(look,1-Math.exp(-dt*9))}else{camPos.lerp(tgt,1-Math.exp(-dt*4));camLook.lerp(look,1-Math.exp(-dt*5))}
   const gh=terrainH(camPos.x,-camPos.z);if(S.cam!==3&&camPos.y<gh+1.4)camPos.y=gh+1.4;
   camera.position.copy(camPos);
-  if(!CALM&&S.cam!==2&&!R.paused){ // vägen känns: små vibrationer i fart och vaggning när du tar i
+  if(!CALM&&!R.paused){ // vägen känns: små vibrationer i fart och vaggning när du tar i
     const t=performance.now()/1000,rough=(SURFK==='trail'?3:SURFK==='gravel'?2.2:1)*clamp((me.v-3)/12,0,1)*.012;
     camera.position.y+=(Math.sin(t*31)+Math.sin(t*47.3)*.6)*rough;camera.position.x+=Math.sin(t*37.7)*rough*.6}
   camera.lookAt(camLook);
-  if(!CALM&&S.cam!==2)camera.rotateZ((me.lean||0)*(S.cam===3?.55:.25)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
+  if(!CALM)camera.rotateZ((me.lean||0)*(S.cam===3?.55:.25)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
   // bredare synfält i hög fart
-  const fov=(S.cam===3?68:58)+(CALM||S.cam===2?0:clamp((me.v-4)/12,0,1)*17),nf2=camera.fov+(fov-camera.fov)*Math.min(1,dt*1.5);if(Math.abs(nf2-camera.fov)>.02){camera.fov=nf2;camera.updateProjectionMatrix()}
+  const fov=(S.cam===3?68:58)+(CALM?0:clamp((me.v-4)/12,0,1)*17),nf2=camera.fov+(fov-camera.fov)*Math.min(1,dt*1.5);if(Math.abs(nf2-camera.fov)>.02){camera.fov=nf2;camera.updateProjectionMatrix()}
   if(W.gfx)GFX.sunAt(px,h,-py);else{sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py)}
   W.sky.position.copy(camera.position);
 }
 /* ---------- fartkänsla: fartstreck och ljud ---------- */
 const FX=[];
 function drawFx(dt){
+  if(inDrone()&&!(R.video&&R.video.show))return DRONE.draw($('fx'),camera,R);
   const cv=$('fx'),w=cv.clientWidth,h=cv.clientHeight,v=R.me.v,k=CALM||S.cam===2||R.paused||R.video&&R.video.show?0:clamp((v-6.5)/8,0,1)*(1-.45*(R.me.sv||0)/.3);
   if(k<=0){if(!cv.idle){cv.getContext('2d').clearRect(0,0,cv.width,cv.height);cv.idle=1;FX.length=0}return}
   cv.idle=0;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
@@ -1558,7 +1563,8 @@ $('gapline').onclick=()=>$('boardO').classList.toggle('hide');$('boardO').onclic
 $('snd').onclick=()=>{S.sound=!S.sound;save();$('snd').textContent=S.sound?'🔊':'🔇';if(S.sound)audioInit();else{try{speechSynthesis.cancel()}catch(e){}crowd(0)}};$('snd').textContent=S.sound?'🔊':'🔇';
 $('bigb').onclick=()=>{S.bign=!S.bign;save();$('bigb').setAttribute('aria-pressed',S.bign);if(!S.bign)$('bign').classList.add('hide')};$('bigb').setAttribute('aria-pressed',!!S.bign);
 $('bign').onclick=()=>$('bigb').click();
-$('camb').onclick=()=>{S.cam=(S.cam+1)%CAMS.length;save();$('camb').textContent=CAMS[S.cam];camPos=null};
+$('camb').onclick=()=>{S.cam=(S.cam+1)%CAMS.length;save();$('camb').textContent=CAMS[S.cam];camPos=null;droneMode()};
+$('wholeb').onclick=()=>DRONE.toggle();
 $('cam').onclick=()=>{if(!R||!R.video)return;const V=R.video;V.show=!V.show;$('cam').textContent=V.show?'3D':'Film';$('vid').classList.toggle('hide',!V.show);$('mini').classList.toggle('hide',!V.show);if(!V.show)$('vid').pause()};
 document.addEventListener('keydown',e=>{if(!R)return;if(e.key==='ArrowUp')adjust(1);if(e.key==='ArrowDown')adjust(-1);if(e.key===' '){e.preventDefault();$('pause').click()}if(e.key==='f')$('spd').click();if(e.key==='n')$('skip').click();if(e.key==='c')$('camb').click()});
 function resetCtrls(kind){$('clockD').className='hide';$('spd').textContent='1×';$('spd').style.background='';$('spd').style.color='';$('pause').textContent='II';$('camb').textContent=CAMS[S.cam];$('skip').classList.toggle('hide',kind!=='train')}

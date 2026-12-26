@@ -114,7 +114,7 @@ const TYPES={
  all:{n:'Kapten',d:'Stark överallt, slår till sent',kg:[62,70],up:1.015,flat:1.01,sprint:1.5,att:.7,steep:1.5,pull:.8,tt:1.02}};
 const TY=r=>TYPES[r.type]||TYPES.all;
 
-let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T,gfx:'auto',light:'morgon'};
+let S={plthr:0,hrk:0,mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T,gfx:'auto',light:'morgon'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('spin-settings')||'{}'))}catch(e){}
 if(S.rtype&&!S.rkind0){const t=S.rtype;S.rkind=t==='tour'?'tour':t.startsWith('tt-')?'tt':'one';S.rroute=t.split('-')[1]||'adh';S.rkind0=1}
 if(S.rkind==='gt'){S.rkind='tour';S.tprof='mtn';S.tn=7}
@@ -167,10 +167,15 @@ function hrEst(dt){
   const prev=m.hs;m.hs+=(h-m.hs)*Math.min(1,dt/2.5);
   const sl=(m.hs-prev)/Math.max(dt,1e-3);m.sl+=(sl-m.sl)*Math.min(1,dt/5);
   const drift=Math.min(8,Math.max(0,(R.t-600)/3600*6)); // pulsen kryper uppåt under långa pass
-  const ss=Math.max(S.prest,Math.min(S.pmax*1.03,m.hs+Math.max(-1.5,Math.min(2.5,m.sl))*28-drift));
-  const hrr=(ss-S.prest)/Math.max(20,S.pmax-S.prest);
-  let f=.2+.8*(hrr-.25)/.62;f=Math.max(.25,Math.min(1.35,f))*(1+R.effort*.5);
-  const P=S.pftp*f;m.P=m.P==null?P:m.P+(P-m.P)*Math.min(1,dt/2);return m.P}
+  const ss=Math.max(S.prest,Math.min(S.pmax*1.03,m.hs+Math.max(-1.5,Math.min(2.5,m.sl))*20-drift));
+  const P=hrWatt(ss);m.P=m.P==null?P:m.P+(P-m.P)*Math.min(1,dt/2);return m.P}
+// Tröskelpuls (pulsen du kan hålla en timme) = FTP. Under den sjunker watten linjärt mot en lätt-trampa-puls
+// som ligger 15 % upp från vilopulsen (pulsen när du trampar utan motstånd). S.hrk = personlig justering i procent, sparas mellan passen.
+// Grov FTP-uppskattning utan wattmätare: typisk W/kg per nivå gånger kroppsvikt.
+const FTPLV=[['Motionär',2.3],['Tränar ofta',2.8],['Vältränad',3.3],['Tävlar',3.9]];
+const lthr=()=>S.plthr>0?S.plthr:Math.round(S.prest+.87*(S.pmax-S.prest));
+function hrWatt(hr){const lt=lthr(),h0=S.prest+.15*(lt-S.prest);
+  const f=Math.max(.2,Math.min(1.4,(hr-h0)/Math.max(10,lt-h0)));return S.pftp*f*(1+(S.hrk||0)/100)}
 const hrMode=()=>S.src==='hr'||(S.src==='ble'&&fresh('hr')&&!fresh('power')&&!fresh('cad')&&!sensor.cadT);
 const RHO=1.05,G9=9.81;let CRR=.004;
 function steadySpeed(P,grade,m,cda=.32){
@@ -463,7 +468,7 @@ const ttName=k=>{const[a,b]=k.split('@');return rName(a)+(b?` ${nf(b/1000)} km`:
 const bakKeys=()=>['spin-log','spin-ftp',...ttIds(lsKeys()).flatMap(k=>[ttKey(k),ttKey(k,true)])];
 async function exportBackup(){
   const data={};bakKeys().forEach(k=>{const v=LS.get(k,null);if(v)data[k]=v});
-  const prof={};['pmax','prest','pkg','pftp','name'].forEach(k=>prof[k]=S[k]);if(S.look)prof.look=S.look;
+  const prof={};['pmax','prest','pkg','pftp','plthr','hrk','name'].forEach(k=>prof[k]=S[k]);if(S.look)prof.look=S.look;
   const day=new Date().toLocaleDateString('sv-SE');
   const ok=await shareFile(new Blob([JSON.stringify({app:'spinning',v:1,date:new Date().toISOString(),prof,data})],{type:'application/json'}),`spinning-historik-${day}.json`,'Säkerhetskopian sparas bland dina hämtade filer.');
   if(ok){LS.set('spin-bak',day);renderHist()}}
@@ -483,7 +488,7 @@ async function importBackup(file){
     for(const id of ttIds(Object.keys(D)))for(const test of[false,true]){const n=D[ttKey(id,test)];if(!n)continue;const c=ttLoad(id,test),hk=new Set(c.hist.map(h=>h.date+h.time));
       const nb=cleanTT(n.best),hist=[...c.hist,...arr(n.hist).map(cleanTT).filter(h=>h&&!hk.has(h.date+h.time))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).slice(-30);
       ttSave(id,{best:nb&&(!c.best||nb.time<c.best.time)?nb:c.best,hist},test)}
-    if(empty&&o.prof){['pmax','prest','pkg','pftp'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(o.prof.name)S.name=str(o.prof.name,24);if(o.prof.look)S.look=LOOK.clean(o.prof.look);save()}
+    if(empty&&o.prof){['pmax','prest','pkg','pftp','plthr'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(num(o.prof.hrk))S.hrk=Math.max(-40,Math.min(40,num(o.prof.hrk)));if(o.prof.name)S.name=str(o.prof.name,24);if(o.prof.look)S.look=LOOK.clean(o.prof.look);save()}
     renderSetup();toast(add.length?`${add.length} pass inlästa.`:'Alla pass i filen fanns redan här.');
   }catch(e){toast('Filen gick inte att läsa. Välj en säkerhetskopia från den här appen.')}}
 
@@ -535,7 +540,12 @@ function renderSetup(){
   $('bleBox').classList.toggle('hide',S.src==='demo');
   $('devs').innerHTML=sensor.devs.map(n=>`<span>${esc(n)}</span>`).join('');
   $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). Watten räknas fram från din vilopuls, maxpuls och FTP i profilen, så håll dem aktuella. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
-  ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
+  ['pmax','prest','pkg','pftp','pname','plthr','hrk'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=k==='plthr'&&!S.plthr?'':(S[key]??0)});
+  $('plthr').placeholder='auto: '+lthr();
+  $('ftpLv').innerHTML=FTPLV.map(([n,w])=>{const v=Math.round(w*(S.pkg-8)/5)*5;return `<button class="vbtn" data-ftplv="${v}" aria-pressed="${S.pftp===v}">${n}<small> ${v} W</small></button>`}).join('');
+  {const lt=lthr(),pts=[Math.round(S.prest+.45*(lt-S.prest)),Math.round(S.prest+.7*(lt-S.prest)),Math.round(S.prest+.85*(lt-S.prest)),lt,Math.min(S.pmax,lt+8)];
+   $('hrprev').innerHTML='<b>Pulsläget räknar så här:</b> '+pts.map(p=>`${p} slag = <b>${Math.round(hrWatt(p))} W</b>`).join(' · ')+
+   '. Stämmer det inte med hur det känns? Kolla först att vilopuls, maxpuls, vikt och FTP stämmer. Sätt gärna din tröskelpuls (Garmin visar den, eller snittpulsen de sista 20 minuterna i ett hårt 30-minuterspass). Finjustera sedan procenten. Du kan också trycka + och − under passet, det sparas.'}
   $('hist').innerHTML=histHTML();
   renderVoices();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara signaler och jubel i mål']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
@@ -611,6 +621,7 @@ document.addEventListener('click',e=>{
   else if(ds.gq){S.gfx=ds.gq;save();renderSetup()}
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
+  else if(ds.ftplv){S.pftp=+ds.ftplv;save();const fh=LS.get('spin-ftp',[]);fh.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',fh);renderSetup();toast('FTP satt till '+S.pftp+' W. Gör FTP-testet när du har watt från en cykel för ett exakt värde.')}
   else if(ds.rk){S.rkind=ds.rk;save();renderSetup()}
   else if(ds.ve){const y=b.getBoundingClientRect().top;VELO.pick(ds.ve);save();renderSetup();const n=document.querySelector(`[data-ve="${ds.ve}"]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})}
   else if(ds.vk){S.vip=+ds.vk;save();renderSetup()}
@@ -651,6 +662,8 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.vs){const v=VID[t.dataset.vs];v.start=Math.max(0,Math.min(+t.value,v.dur-1))}
   if(t.dataset.ve){const v=VID[t.dataset.ve];v.end=Math.max(v.start+1,Math.min(+t.value,v.dur))}
 });
+$('plthr').addEventListener('change',()=>{const v=+$('plthr').value;S.plthr=v>=100&&v<=220?v:0;save();renderSetup()});
+$('hrk').addEventListener('change',()=>{const v=Math.round(+$('hrk').value||0);S.hrk=Math.max(-40,Math.min(40,v));save();renderSetup()});
 ['pmax','prest','pkg','pftp'].forEach(k=>$(k).addEventListener('change',()=>{const v=+$(k).value;if(v>0){S[k]=v;save();
   if(k==='pftp'){const h=LS.get('spin-ftp',[]);h.push({date:new Date().toISOString().slice(0,10),ftp:v});LS.set('spin-ftp',h)}renderSetup()}}));
 $('pname').addEventListener('change',()=>{S.name=$('pname').value.trim().slice(0,24);save()});
@@ -1391,6 +1404,7 @@ async function enterRide(id,kind,course,solo){
 }
 function adjust(dir){if(!R)return;
   if(useGear())R.gear=Math.max(1,Math.min(12,R.gear+dir));
+  else if(hrMode()&&!fresh('power')){S.hrk=Math.max(-40,Math.min(40,(S.hrk||0)+dir*5));save();toast(`Watt från puls: ${S.hrk>=0?'+':''}${S.hrk} % (sparas till nästa pass)`)}
   else R.effort=Math.max(-.5,Math.min(.8,R.effort+dir*.06))}
 const useGear=()=>S.src==='ble'&&!fresh('power')&&!hrMode();
 function autoPause(rdt){
@@ -1564,7 +1578,7 @@ function commonHud(P,src){
   $('cadSrc').textContent=S.src==='demo'?'demo':(fresh('cad')?'live':noCad?'pulsläge':'saknas');
   $('sGrade').textContent=nf(gradeAt(R.d,D)*100)+' %';$('sSpd').textContent=nf(R.me.v*3.6)+' km/h';
   $('sEle').textContent=Math.round(lerpArr(R.d.ele,D))+' m';
-  $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':hrMode()&&!fresh('power')?`Pulskalib. ${R.effort>=0?'+':''}${Math.round(R.effort*50)} %`:'Ansträngning');
+  $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':hrMode()&&!fresh('power')?`Watt från puls ${(S.hrk||0)>=0?'+':''}${S.hrk||0} %`:'Ansträngning');
   const gr=gradeAt(R.d,D)*100;
   $('gradeB').innerHTML=`<b style="color:${gradeCol(gr)}">${nf(gr)} %</b>${aheadSVG(D)}<span${W.sight&&R.sSt?' class="st"':''}>${W.sight&&R.sSt?esc(R.sSt):'Nästa kilometer'}</span>`;
   drawProfileMarker();if(W.velo)VELO.tiles();

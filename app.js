@@ -538,7 +538,7 @@ function renderSetup(){
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
   renderVoices();
-  $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara signaler och jubel i mål']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
@@ -1151,7 +1151,7 @@ function sideHTML(kind,solo){
   <div class="stats4"><div><span>Lutning</span><b id="sGrade">0 %</b></div><div><span>Fart</span><b id="sSpd">0</b></div><div><span>${train?'Distans':'Kvar'}</span><b id="sDist">0</b></div><div><span>Höjd</span><b id="sEle">0</b></div></div>
   <div class="demo" id="gearBox"><span id="gearL">Demo:</span><button id="easier">Lättare</button><button id="harder">Hårdare</button></div>`;
 }
-/* ---------- sound: voice + crowd ---------- */
+/* ---------- sound: voice + short cheer ---------- */
 let AC=null,crowdG=null,svVoice=null,enVoice=null,enVoices=[];
 /* iPhone ships joke voices (Fred, Zarvox, Bubbles ...) and old compact ones next to the good ones.
    Rank the English voices: downloaded Premium/Enhanced and Siri voices first, British male voices preferred. */
@@ -1299,7 +1299,7 @@ function renderVoices(){const el=$('evs');if(!el)return;el.classList.toggle('hid
   <div class="row" style="gap:8px;margin-top:8px"><button class="vbtn" id="evTest">Testa rösten</button><button class="vbtn" id="evRadio" aria-pressed="${S.radio!==false}">Radioljud: ${S.radio!==false?'på':'av'}</button></div>
   ${top.length&&!top.some(v=>voiceQ(v)>=2)?'<p class="note">Bara standardröster hittades. Ladda ner en bättre röst så låter sportchefen mycket mer mänsklig, se nedan.</p>':''}`}
 const sayOnce=(k,t)=>{if(!R)return;R.said=R.said||{};if(R.said[k])return;R.said[k]=1;speak(t)};
-function crowd(level){if(!crowdG)return;let v=S.sound&&R&&!R.paused?level:0;try{if(speechSynthesis.speaking)v*=.35}catch(e){}crowdG.gain.setTargetAtTime(v,AC.currentTime,.6)}
+function crowdOff(){if(crowdG)crowdG.gain.setTargetAtTime(0,AC.currentTime,.6)}
 function cheer(){if(!crowdG||!S.sound)return;crowdG.gain.cancelScheduledValues(AC.currentTime);crowdG.gain.setValueAtTime(.5,AC.currentTime);crowdG.gain.setTargetAtTime(0,AC.currentTime+2.5,1.2)}
 
 /* ---------- recording + FIT export ---------- */
@@ -1440,7 +1440,7 @@ function loop(now){
   if(R.video)syncVideo(now);
   if(!R.video||!R.video.show){if(W.gfx)GFX.frame(camera,R.me,rdt,R.paused);if(inDrone())DRONE.render(renderer,scene,camera,R);else renderer.render(scene,camera)}
   R.hud(now);
-  if(R.done&&!R.finished){R.finished=true;crowd(0);R.onDone();return}
+  if(R.done&&!R.finished){R.finished=true;crowdOff();R.onDone();return}
   requestAnimationFrame(loop);
 }
 function updateRiders3d(now,rdt){
@@ -1510,7 +1510,7 @@ function placeCamera(dt){
   if(W.gfx)GFX.sunAt(px,h,-py);else{sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py)}
   W.sky.position.copy(camera.position);
 }
-/* ---------- fartkänsla: fartstreck och ljud ---------- */
+/* ---------- fartkänsla: fartstreck ---------- */
 const FX=[];
 function drawFx(dt){
   if(inDrone()&&!(R.video&&R.video.show))return DRONE.draw($('fx'),camera,R);
@@ -1522,19 +1522,6 @@ function drawFx(dt){
   for(const p of FX){p.r+=dt*p.s*(.5+v/9);if(p.r>1.1){p.r=.5+Math.random()*.15;p.a=Math.random()*6.283;p.s=.6+Math.random()*.8}
     const x=Math.cos(p.a),y=Math.sin(p.a),r0=p.r*R1,r1=(p.r+.05+.07*k)*R1;c.strokeStyle=`rgba(255,255,255,${(.34*k*clamp((p.r-.5)*3,0,1)).toFixed(3)})`;c.lineWidth=1.4;
     c.beginPath();c.moveTo(w/2+x*r0,h*.46+y*r0);c.lineTo(w/2+x*r1,h*.46+y*r1);c.stroke()}
-}
-// Andning efter pulsen och hjärtslag nära max
-const SND={};
-function rideSound(){
-  if(!AC)return;const ct=AC.currentTime;
-  if(!SND.b){const buf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),b=buf.getChannelData(0);for(let i=0;i<b.length;i++)b[i]=Math.random()*2-1;
-    const src=AC.createBufferSource();src.buffer=buf;src.loop=true;src.start();
-    const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1100;bp.Q.value=.9;SND.b=AC.createGain();SND.b.gain.value=0;src.connect(bp);bp.connect(SND.b);SND.b.connect(AC.destination);SND.bp=bp;SND.nb=0;SND.nh=0}
-  const on=S.sound&&R&&!R.paused&&!R.done&&R.speed<=5;
-  if(!on)return;const e=clamp((R.hr/S.pmax-.68)/.28,0,1);
-  if(e>0&&ct>=SND.nb-.25){const t=Math.max(ct+.02,SND.nb),T=60/(20+e*28),g=SND.b.gain;
-    for(const[a,len,f,vol]of[[0,.36,1500,.6],[.42,.46,850,1]]){SND.bp.frequency.setTargetAtTime(f,t+a*T,.05);g.setTargetAtTime(.012+.05*e*vol,t+a*T,.09);g.setTargetAtTime(0,t+(a+len*.6)*T,.12)}SND.nb=t+T}
-  if(R.hr>S.pmax*.9&&ct>=SND.nh-.25){const t=Math.max(ct+.02,SND.nh);for(const[a,vol]of[[0,.22],[.16,.13]]){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(70,t+a);o.frequency.exponentialRampToValueAtTime(38,t+a+.12);g.gain.setValueAtTime(0,t+a);g.gain.linearRampToValueAtTime(vol,t+a+.015);g.gain.exponentialRampToValueAtTime(.001,t+a+.16);o.connect(g);g.connect(AC.destination);o.start(t+a);o.stop(t+a+.2)}SND.nh=t+60/R.hr}
 }
 function dropSound(){if(!AC||!S.sound)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(260,t+.35);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.42)}
 // Kommande kilometer: tio staplar om 100 m, höjden visar hur vägen stiger
@@ -1571,7 +1558,7 @@ function commonHud(P,src){
   $('sGrade').textContent=nf(gradeAt(R.d,D)*100)+' %';$('sSpd').textContent=nf(R.me.v*3.6)+' km/h';
   $('sEle').textContent=Math.round(lerpArr(R.d.ele,D))+' m';
   $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':hrMode()&&!fresh('power')?`Pulskalib. ${R.effort>=0?'+':''}${Math.round(R.effort*50)} %`:'Ansträngning');
-  const gr=gradeAt(R.d,D)*100;rideSound();
+  const gr=gradeAt(R.d,D)*100;
   $('gradeB').innerHTML=`<b style="color:${gradeCol(gr)}">${nf(gr)} %</b>${aheadSVG(D)}<span${W.sight&&R.sSt?' class="st"':''}>${W.sight&&R.sSt?esc(R.sSt):'Nästa kilometer'}</span>`;
   drawProfileMarker();if(W.velo)VELO.tiles();
 }
@@ -1586,7 +1573,7 @@ $('stop').onclick=()=>{if(R){R.done=true;R.aborted=true;if(R.paused){R.paused=fa
 const applyCompact=()=>{$('view').classList.toggle('compact',!!S.compact);$('ride').classList.toggle('compact',!!S.compact);if(R&&R.px)drawProfile()};
 document.querySelector('.iv').onclick=document.querySelector('.clock').onclick=()=>{S.compact=!S.compact;save();applyCompact()};applyCompact();
 $('gapline').onclick=()=>$('boardO').classList.toggle('hide');$('boardO').onclick=()=>$('boardO').classList.add('hide');
-$('snd').onclick=()=>{S.sound=!S.sound;save();$('snd').textContent=S.sound?'🔊':'🔇';if(S.sound)audioInit();else{try{speechSynthesis.cancel()}catch(e){}crowd(0)}};$('snd').textContent=S.sound?'🔊':'🔇';
+$('snd').onclick=()=>{S.sound=!S.sound;save();$('snd').textContent=S.sound?'🔊':'🔇';if(S.sound)audioInit();else{try{speechSynthesis.cancel()}catch(e){}crowdOff()}};$('snd').textContent=S.sound?'🔊':'🔇';
 $('bigb').onclick=()=>{S.bign=!S.bign;save();$('bigb').setAttribute('aria-pressed',S.bign);if(!S.bign)$('bign').classList.add('hide')};$('bigb').setAttribute('aria-pressed',!!S.bign);
 $('bign').onclick=()=>$('bigb').click();
 $('camb').onclick=()=>{S.cam=(S.cam+1)%CAMS.length;save();$('camb').textContent=CAMS[S.cam];camPos=null;droneMode()};
@@ -1682,7 +1669,6 @@ async function startTraining(id){
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
     {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').textContent=`${nf(p3/(S.pkg-8),1)} W/kg · FTP ${S.pftp} W`;$('pSrc').textContent=R.psrc||''}
-    crowd(Math.max(0,1-(d.total-me.dist)/1500)**1.5*.22);
     dsTrain(s,p,cad);
     bigHud(s.w?s.w+' W':`${lo}–${hi}`,s.w?'Mål watt':'Mål puls');
   };
@@ -1923,7 +1909,6 @@ async function runStage(si,tt){
     const stageName=`${multi?'Etapp '+(si+1)+': ':''}${rName(id)}`;
     const remM=d.total-me.dist;
     if(R.speed<=5){if(remM<5000&&d.total>7000)sayOnce('k5','Fem kilometer kvar');if(remM<2000)sayOnce('k2','Två kilometer kvar');if(remM<1000)sayOnce('k1','Sista kilometern! Ge allt')}
-    crowd(Math.max(0,1-remM/2500)**1.4*.3);
     const order=R.all.filter(r=>!r.ghost).sort((a,b)=>(b.done&&a.done)?a.time-b.time:(b.done?1:a.done?-1:b.dist-a.dist));
     const pos=order.indexOf(me)+1;
     $('ivName').textContent=stageName;$('ivSub').textContent=`Plats ${pos} av ${order.length} · ${nf(remM/1000)} km kvar`;$('ivBar').style.width=(me.dist/d.total*100)+'%';
@@ -2071,7 +2056,7 @@ function finishStage(){
 
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
 VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[1]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
-  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,crowd,cheer,makeRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
+  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});
 routeData.velodrom=VELO.course(20);

@@ -74,11 +74,22 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .field b{flex:1;font-weight:600}
 .field span{color:var(--mute);font-size:14px;white-space:nowrap}
 .field small{display:block;color:var(--mute);font-weight:400;font-size:13px;line-height:1.25}
-.fmt{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#ffd200;color:#111}.fmt.flat{background:#1fa34a;color:#fff}.fmt.hill{background:#3f6b35;color:#fff}.fmt.mtn{background:#fff;color:#c4162a}
+.fmt{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;background:#ffd200;color:#111}.fmt.flat{background:#1fa34a;color:#fff}.fmt.sprint{background:#1fa34a;color:#fff}.fmt.hill{background:#c4551a;color:#fff}.fmt.mtb{background:#8a5a2b;color:#fff}.fmt.mtt{background:#fff;color:#c4162a}.fmt.mtn{background:#fff;color:#c4162a}
 .stages .prw{border:0;border-radius:0;padding:6px 12px 0;background:none;min-width:0}
 .stages{display:flex;gap:10px;flex-wrap:wrap}
 .stages div{flex:1;min-width:220px;border-radius:14px;overflow:hidden;background:#141d19;border:1px solid var(--line)}
 .stages div p{margin:0;padding:8px 12px;font-size:14px;color:var(--mute)}
+/* etapplopp: antal etapper och etapplistan */
+.tnum{display:flex;align-items:center;gap:8px;width:100%;max-width:340px;background:#141d19;border:1px solid var(--line);border-radius:16px;padding:8px}
+.tnum button{width:64px;height:60px;border-radius:12px;border:1px solid var(--line);background:#1a2420;font-size:32px;font-weight:700;line-height:1;touch-action:manipulation}.tnum button:disabled{opacity:.35}
+.tnum div{flex:1;text-align:center}.tnum b{display:block;font-family:"Barlow Condensed";font-size:44px;line-height:1}.tnum span{color:var(--mute);font-size:14px}
+.stages.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px}
+.stages .tst{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:12px;align-items:center;min-width:0;padding:8px 10px 8px 8px}
+.tst>i{align-self:stretch;min-height:84px;border-radius:9px;background:center/cover;position:relative}.tst>i em{position:absolute;left:6px;top:4px;font:700 28px/1 "Barlow Condensed",sans-serif;text-shadow:0 1px 6px #000}
+.tst section{margin:0;min-width:0}.tst .fmt{position:static;display:inline-block;padding:1px 9px}.stages .tst b{line-height:1.15;margin-top:3px}.stages .tst p{padding:0;font-size:14px;line-height:1.35}
+.tst .prof-svg{display:block;width:100%;height:18px;margin-top:4px}
+.tst .vbtn{position:relative;padding:0 12px}.tst select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}.tst .vbtn:focus-within{outline:2px solid var(--acc)}
+.tdots{display:flex;gap:4px;max-width:420px}.tdots i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18)}.tdots i.ok{background:var(--z3)}.tdots i.nu{background:var(--acc)}
 .stages div b{display:block;color:var(--ink);font-family:"Barlow Condensed";font-size:22px}
 .devs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .devs span{background:#1a2420;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
@@ -281,6 +292,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   .grade{left:8px;bottom:8px;padding:4px 10px}.grade b{font-size:26px}.grade svg{width:112px;height:27px}.grade span{display:none}
   #sightW{bottom:12px}.draft{right:8px;bottom:8px;width:134px;padding:4px 10px 8px}.draft b{font-size:22px}.tips{bottom:auto;top:62px;font-size:14px;padding:4px 14px}.alert{top:100px;font-size:22px}
 }
+@media (max-width:600px){.ctrl{flex-wrap:nowrap;gap:5px}.ctrl button{min-width:0;flex:1 1 auto;padding:0 5px}}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -307,17 +319,20 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     </div>
     <div id="raceUI">
       <div id="chal"></div>
-      <section id="rdurS"><h2>Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
+      <div id="tourBox"></div>
       <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
+      <section id="tourS" class="hide"><h2>Vilken sorts etapplopp?</h2><div class="goals" id="tprofs"></div>
+        <h2 style="margin-top:28px">Hur många etapper?</h2><div class="tnum"><button data-tn="-1" id="tless" aria-label="Färre etapper">−</button><div aria-live="polite"><b id="tnum"></b><span id="tnumL"></span></div><button data-tn="1" id="tmore" aria-label="Fler etapper">+</button></div></section>
+      <section id="rdurS"><h2 id="rdurH">Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
       <section id="rrouteS"><h2>Vilken rutt?</h2><div id="rroutes"></div></section>
       <section id="vevS" class="hide"><h2>Vilket banlopp?</h2><div class="goals" id="vevs"></div><div class="row" id="vlens" style="margin-top:12px"></div><p class="note" id="vnote"></p></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du.</p></section>
-      <section><h2 id="stagesH">Etapper</h2><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div></section>
+      <section><h2 id="stagesH">Etapper</h2><p class="note hide" id="tsum" style="margin:0 0 12px"></p><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div>
+        <div style="margin-top:18px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button><p class="note" id="raceN"></p></div></section>
       <section><h2>Startfältet</h2><div class="field" id="field"></div>
         <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
-        <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p>
-        <div style="margin-top:14px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button></div></section>
+        <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p></section>
     </div>
     <section><h2>Min utveckling</h2><div id="hist"></div></section>
     <section>
@@ -336,6 +351,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <p class="note">Rösten använder telefonens inbyggda talsyntes. På iPhone låter den bäst om du laddar ner en engelsk röst (till exempel "Daniel" eller "Arthur") under Inställningar, Hjälpmedel, Uppläst innehåll, Röster.</p>
     </section>
     <section>
+      <h2>Grafik i Stockholm</h2>
+      <div class="goals" id="gfxq"></div>
+      <div id="gfxlS" style="margin-top:14px"><div class="row" id="gfxl"></div></div>
+      <p class="note">Nya människor, träd, cyklister, ljus och väder finns än så länge bara på Stockholmsrundan. Ljuset kan du också byta under passet.</p>
+    </section>
+    <section>
       <h2>Datakälla</h2>
       <div class="goals" id="srcs"></div>
       <div id="bleBox" class="hide">
@@ -344,7 +365,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       </div>
       <p class="note" id="srcnote"></p>
     </section>
-    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade.</p>
+    <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade. Människorna i Stockholm: Microsoft Rocketbox (MIT), via rocketbox-threejs. Blad och bark: ez-tree av Daniel Greenheck (MIT).</p>
   </main>
 </div>
 
@@ -363,6 +384,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <div class="ctrl">
         <button id="bigb" aria-label="Stora siffror">123</button>
         <button id="snd" aria-label="Ljud av eller på">🔊</button>
+        <button id="lightb" class="hide" aria-label="Byt ljus">☀️</button>
         <button id="camb" aria-label="Byt kamera">Kamera</button>
         <button id="cam" aria-label="Byt vy" class="hide">3D</button>
         <button id="spd" aria-label="Spola fram">1×</button>
@@ -391,8 +413,9 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="city.js?v=20261223"></script>
-<script src="velodrome.js?v=20261223e"></script>
-<script src="app.js?v=20261223e"></script>
+<script src="gfx.js?v=20261226a"></script>
+<script src="city.js?v=20261226a"></script>
+<script src="velodrome.js?v=20261226a"></script>
+<script src="app.js?v=20261226a"></script>
 </body>
 </html>

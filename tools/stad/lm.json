@@ -64,34 +64,6 @@
 "Världens äldsta friluftsmuseum, 1891"
 ],
 [
-"Blockhusudden",
-59.3205,
-18.15,
-250,
-"Djurgårdens yttersta spets, inloppet till Stockholm"
-],
-[
-"Kaknästornet",
-59.3351,
-18.1268,
-520,
-"155 meter högt, från 1967"
-],
-[
-"Karlaplan",
-59.3388,
-18.0908,
-130,
-"Fontänen mitt på Östermalm"
-],
-[
-"Kungstornen",
-59.3352,
-18.0655,
-150,
-"Två torn från 1920-talet, Nordens första skyskrapor"
-],
-[
 "Stadshuset",
 59.3275,
 18.0544,
@@ -106,18 +78,103 @@
 "Sveriges kungar ligger begravda här"
 ],
 [
-"Stora Nygatan",
-59.324,
-18.0688,
+"ABBA The Museum",
+59.32491,
+18.09655,
 60,
-"Rakt genom Gamla stan"
+"Mitt emot Gröna Lund, öppnade 2013"
 ],
 [
-"Slussen",
-59.3206,
-18.0725,
+"Rosendals slott",
+59.32891,
+18.11734,
+90,
+"Karl XIV Johans lustslott från 1820-talet"
+],
+[
+"Kaknästornet",
+59.33504,
+18.12675,
+700,
+"155 meter högt, från 1967"
+],
+[
+"Karlaplan",
+59.3388,
+18.0908,
+130,
+"Fontänen mitt på Östermalm"
+],
+[
+"Stureplan och Svampen",
+59.3359,
+18.0733,
+110,
+"Betongsvampen har varit mötesplats sedan 1937"
+],
+[
+"Kungstornen",
+59.33585,
+18.0657,
+70,
+"Två torn från 1920-talet, Nordens första skyskrapor"
+],
+[
+"Konserthuset",
+59.33508,
+18.06315,
+90,
+"Den blå byggnaden där Nobelprisen delas ut"
+],
+[
+"Hötorgsskraporna",
+59.3338,
+18.0641,
+110,
+"Fem höghus på rad från 1950- och 60-talen"
+],
+[
+"Sergels torg",
+59.33257,
+18.0652,
+110,
+"Glasobelisken är 37 meter hög"
+],
+[
+"Riksdagen",
+59.3276,
+18.06803,
 190,
-"Mälaren möter Saltsjön"
+"På Helgeandsholmen mitt i strömmen"
+],
+[
+"Storkyrkan",
+59.32577,
+18.0704,
+60,
+"Här står Sankt Göran och draken"
+],
+[
+"Stortorget",
+59.32484,
+18.07026,
+60,
+"Stadens äldsta torg, med de färgglada köpmanshusen",
+11740
+],
+[
+"Tyska kyrkan",
+59.32413,
+18.07171,
+60,
+"Spiran är 96 meter hög"
+],
+[
+"Skeppsbron",
+59.3243,
+18.07508,
+60,
+"Handelshusen från 1600-talet på rad längs kajen"
 ]
 ],
 "kobenhavn": [
@@ -275,6 +332,316 @@
 12.5697,
 90,
 "Tornet är 105,6 meter högt"
+]
+],
+"oslo": [
+[
+"Akershus festning",
+59.9067,
+10.7362,
+130,
+"Borgen har vaktat fjorden sedan omkring 1300"
+],
+[
+"Norges Bank",
+59.90868,
+10.74353,
+80,
+"Här ligger Kvadraturen, rutnätsstaden från 1624"
+],
+[
+"Munch",
+59.90561,
+10.75522,
+120,
+"13 våningar som lutar sig mot fjorden, öppnade 2021",
+3830
+],
+[
+"Sørenga",
+59.902,
+10.753,
+130,
+"Från containerhamn till bostäder och havsbad"
+],
+[
+"Operaen",
+59.90735,
+10.7524,
+420,
+"Taket är ett marmorgolv som man får gå på, öppnade 2008"
+],
+[
+"Barcode",
+59.9083,
+10.759,
+120,
+"Tolv smala höghus på rad som en streckkod"
+],
+[
+"Deichman Bjørvika",
+59.90869,
+10.75261,
+120,
+"Huvudbiblioteket med sitt utskjutande tak, öppnade 2020"
+],
+[
+"Oslo S",
+59.91085,
+10.7506,
+90,
+"Tigern på torget är från stadens tusenårsjubileum"
+],
+[
+"Oslo domkirke",
+59.91253,
+10.74691,
+110,
+"Invigd 1697"
+],
+[
+"Stortinget",
+59.91301,
+10.74009,
+70,
+"Norges parlament sedan 1866"
+],
+[
+"Nationaltheatret",
+59.91438,
+10.73428,
+110,
+"Ibsen och Bjørnson står utanför"
+],
+[
+"Universitetet",
+59.91545,
+10.7356,
+90,
+"Aulan har Edvard Munchs målningar",
+5590
+],
+[
+"Det kongelige slott",
+59.9169,
+10.728,
+190,
+"Karl Johan sitter till häst framför slottet",
+5890
+],
+[
+"Vigelandsparken",
+59.92443,
+10.70732,
+200,
+"Längst in står Monolitten, 121 människor i ett enda granitblock",
+7700
+],
+[
+"Bogstadveien",
+59.9265,
+10.7205,
+80,
+"Stadens långa shoppinggata"
+],
+[
+"Nasjonalbiblioteket",
+59.91406,
+10.71758,
+90,
+"Alla norska böcker finns här"
+],
+[
+"Aker Brygge",
+59.9096,
+10.7268,
+60,
+"Ett gammalt varv som blev strandpromenad"
+],
+[
+"Nasjonalmuseet",
+59.91169,
+10.72882,
+150,
+"Nordens största konstmuseum, här finns Skrik"
+],
+[
+"Oslo rådhus",
+59.91201,
+10.73365,
+130,
+"Nobels fredspris delas ut här varje december"
+]
+],
+"sydney": [
+[
+"Circular Quay",
+-33.861,
+151.2111,
+220,
+"Här lägger färjorna till, och kryssningsfartygen på andra sidan",
+540
+],
+[
+"Customs House",
+-33.86221,
+151.21086,
+90,
+"Gamla tullhuset från 1845"
+],
+[
+"Sydney Observatory",
+-33.85957,
+151.20457,
+140,
+"Den gula tidskulan faller klockan ett varje dag"
+],
+[
+"Harbour Bridge",
+-33.85229,
+151.21067,
+60,
+"Öppnade 1932. Sydneyborna kallar den Klädhängaren",
+2650
+],
+[
+"Luna Park",
+-33.84845,
+151.21022,
+330,
+"Ansiktet har skrattat vid ingången sedan 1935",
+3380
+],
+[
+"Lavender Bay",
+-33.8447,
+151.2085,
+200,
+"Viken med utsikt mot bron och city"
+],
+[
+"Operahuset",
+-33.85711,
+151.21512,
+900,
+"Ritat av dansken Jørn Utzon, öppnade 1973",
+7180
+],
+[
+"The Rocks",
+-33.86,
+151.2085,
+80,
+"Stadens äldsta kvarter, från 1788"
+],
+[
+"Walsh Bay",
+-33.856,
+151.205,
+160,
+"Gamla ullmagasin på pålar som nu är teatrar"
+],
+[
+"Barangaroo",
+-33.864,
+151.2016,
+160,
+"Gammal containerhamn som blev park och skyskrapor"
+],
+[
+"Crown Sydney",
+-33.86215,
+151.20105,
+260,
+"Vridet glastorn på 271 meter, öppnade 2020",
+10150
+],
+[
+"Sydney Town Hall",
+-33.8732,
+151.20655,
+90,
+"Stadshuset från 1889"
+],
+[
+"Queen Victoria Building",
+-33.87176,
+151.20669,
+90,
+"Saluhall från 1898 med kopparkupoler",
+12470
+],
+[
+"Sydney Tower",
+-33.8705,
+151.20895,
+260,
+"309 meter högt, stadens högsta torn"
+],
+[
+"General Post Office",
+-33.86764,
+151.20769,
+110,
+"Klocktornet togs ner under kriget och sattes upp igen"
+],
+[
+"State Library",
+-33.8663,
+151.213,
+110,
+"Biblioteket öppnade 1826"
+],
+[
+"Hyde Park Barracks",
+-33.8695,
+151.2127,
+90,
+"Här bodde straffångarna på 1820-talet"
+],
+[
+"S:t Mary's Cathedral",
+-33.87119,
+151.21337,
+130,
+"Spirorna blev klara först år 2000"
+],
+[
+"Art Gallery",
+-33.8687,
+151.2173,
+90,
+"Delstatens konstmuseum"
+],
+[
+"Mrs Macquarie's Point",
+-33.85711,
+151.21512,
+900,
+"Utsikten som alla fotograferar, med Operahuset framför bron",
+15760
+],
+[
+"Fort Denison",
+-33.85483,
+151.22565,
+760,
+"Ön var fängelse innan den blev fästning"
+],
+[
+"Botaniska trädgården",
+-33.864,
+151.2165,
+130,
+"Australiens äldsta, från 1816"
+],
+[
+"Operahusets segel",
+-33.85711,
+151.21512,
+900,
+"Över en miljon vita kakelplattor",
+17340
 ]
 ]
 }

@@ -13,16 +13,21 @@ const ROUTES=[
  {id:'giau',name:'Passo Giau',where:'Selva di Cadore, Italien',tag:'29 hårnålar under Dolomiternas toppar',steep:9.3,pins:29,finish:'ARRIVO'},
  {id:'mortirolo',name:'Passo del Mortirolo',where:'Monno, Italien',tag:'Smal, brant och vild',steep:7.6,pins:0,finish:'ARRIVO'},
  {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på lerig grusväg via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
+ {id:'hellas',name:'Hellasgården',where:'Nackareservatet, Stockholm',tag:'MTB-runda runt Källtorpssjön på leriga stigar: Tresnåret, Russian BBQ, Stasi, CIA och Våta Vita',steep:3,pins:0,finish:'MÅL',surf:'trail',type:'gravel',loop:true,mask:true},
  {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
- {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården runt, Karlaplan, Kungsgatan, Stadshuset och Gamla stan',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården, Stureplan, Kungsgatan, Sergels torg, Stadshuset och Stortorget',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'sydney',name:'Sydney',where:'Runda från Operahuset, Australien',tag:'Harbour Bridge åt båda hållen, Luna Park, The Rocks, Queen Victoria Building och Botaniska trädgården',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
+ {id:'valkenburg',name:'Cauberg',where:'Runda från Valkenburg, Nederländerna',tag:'Klassikerbackar som i Amstel Gold Race: Geulhemmerberg, Bemelerberg och Cauberg till mål',steep:4,pins:0,finish:'FINISH',loop:true,kind:'hill'},
+ {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat'},
  {id:'velodrom',name:'Velodromen',where:'Inomhusbana',tag:'250 meter träbana med 42 graders dosering i kurvorna',steep:0,pins:0,finish:'MÅL',surf:'track',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
 const SURF={road:{crr:.004,vmax:25,name:'Landsväg'},gravel:{crr:.009,vmax:14,name:'MTB'},trail:{crr:.013,vmax:9,name:'Trail'},city:{crr:.0045,vmax:13,name:'Landsväg'},track:{crr:.002,vmax:22,name:'Bana'}};
 // de tre sorter man väljer mellan; stadsrutterna går på asfalt och räknas som landsväg
 const RTYPES=[['road','Landsväg'],['gravel','MTB'],['trail','Trail'],['track','Bana']];
-const typeOf=r=>r.surf&&r.surf!=='city'?r.surf:'road';
+const typeOf=r=>r.type?r.type:r.surf&&r.surf!=='city'?r.surf:'road';
 const typeTag=r=>`<span class="surf ${typeOf(r)}">${SURF[typeOf(r)].name}</span>`;
 const isDirt=()=>SURFK==='gravel'||SURFK==='trail';
 let SURFK='road';
@@ -49,23 +54,50 @@ const RDURS=[20,30,45,60,0]; // 0 = hela banan
 const RKINDS=[
  {id:'one',name:'Endagslopp',d:'Ett lopp, nytt startfält varje gång. Först över linjen vinner.'},
  {id:'tt',name:'Tempolopp',d:'Ensam mot klockan. Du kör mot en spökcyklist från ditt bästa försök.'},
- {id:'tour',name:'Etapplopp',d:'Fyra etapper: tempolopp, platt spurtetapp, kuperad etapp och bergsetapp. Gul, grön och prickig tröja. Sparas mellan passen.'},
- {id:'gt',name:'Grand Tour',d:'Alla berg som etapper. Gul tröja, bergspris, en lagkamrat som hjälper dig och trötthet mellan etapperna. Sparas mellan passen.'},
+ {id:'tour',name:'Etapplopp',d:'Flera etapper med samma motståndare. Du väljer hur många. Gul, grön och prickig tröja. Sparas mellan passen.'},
  {id:'bana',name:'Banlopp',d:'Velodromen: scratch, poänglopp, utslagning, keirin och de andra klassiska loppen på 250 meter träbana.'}
 ];
-const FMT={itt:'Tempolopp',flat:'Platt etapp',hill:'Kuperad etapp',mtn:'Bergsetapp'};
-const kindOf=id=>{const r=ROUTES.find(x=>x.id===id)||{};return r.surf==='city'?'flat':r.surf==='trail'?'hill':'mtn'};
-// Etapploppets rutter blandas om för varje nytt lopp
-function tourStages(){const s=S.tseed||0,city=s%2?['kobenhavn','stockholm']:['stockholm','kobenhavn'],M=GT_ORDER;return[city[0],city[1],'velamsund',M[Math.floor(s/2)%M.length]]}
+const FMT={prolog:'Prolog',itt:'Tempolopp',sprint:'Sprintetapp',flat:'Platt etapp',hill:'Kuperad etapp',mtb:'Terrängetapp',mtn:'Bergsetapp',mtt:'Bergstempo'};
+const isITT=f=>f==='prolog'||f==='itt'||f==='mtt'; // ensam mot klockan
+/* Sorts terräng en rutt har: flat, hill, mtb eller mtn. Räknas ut från underlaget, eller sätts med kind i ROUTES.
+   En ny rutt i ROUTES kommer med i etapploppen av sig själv. */
+const kindOf=id=>{const r=ROUTES.find(x=>x.id===id)||{};return r.kind||(r.surf==='city'?'flat':r.surf==='track'?'track':r.surf==='gravel'||r.surf==='trail'?'mtb':'mtn')};
+const FKIND={prolog:'flat',itt:'flat',sprint:'flat',flat:'flat',hill:'hill',mtb:'mtb',mtn:'mtn',mtt:'mtn'};
+/* ---------- etapplopp: vilka etapper som ingår ---------- */
+// seq = i vilken ordning etapptyperna läggs till när loppet blir längre, first/last = första och sista etappen om de ingår
+const TPROF=[
+ {id:'mix',name:'Blandat',d:'Lite av allt: sprint, tempo, kuperat, terräng och berg.',seq:['mtn','sprint','itt','hill','mtb','prolog','flat','mtt','sprint','mtn'],first:'prolog',last:'mtn'},
+ {id:'fast',name:'Platt och snabbt',d:'Sprint och tempo, inga berg.',seq:['sprint','itt','flat','sprint','prolog','flat','itt'],first:'prolog',last:'sprint'},
+ {id:'punch',name:'Kuperat',d:'Korta backar, grus och stig. Bra för den som gillar att attackera.',seq:['hill','mtb','itt','mtb','hill','sprint'],first:'itt',last:'hill'},
+ {id:'mtn',name:'Bergen',d:'Grand Tour i Alperna och Pyrenéerna. En lagkamrat drar åt dig.',seq:['mtn','mtn','mtt','mtn','mtn','mtn','mtn'],first:'',last:'mtn',gt:true}];
+const TMIN=2,TMAX=21,tProf=()=>TPROF.find(p=>p.id===S.tprof)||TPROF[0],tN=()=>Math.max(TMIN,Math.min(TMAX,Math.round(S.tn)||4));
+const poolOf=f=>ROUTES.filter(r=>kindOf(r.id)===FKIND[f]&&!routeErr[r.id]).map(r=>r.id);
+// Samma frö ger samma lopp, så att etapperna ligger still medan man väljer
+function seeded(s){let a=s*2654435761>>>0;return()=>{a=a+0x6D2B79F5>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const newMix=()=>{S.tseed=(S.tseed||0)+1+Math.floor(Math.random()*12);S.tov={}};
+function tourPlan(){
+  const p=tProf(),n=tN(),rnd=seeded((S.tseed||0)+1),mix=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+  const decks={};for(const k of ['flat','hill','mtb','mtn'])decks[k]=mix(poolOf(Object.keys(FKIND).find(f=>FKIND[f]===k)));
+  const left=Array.from({length:n},(_,i)=>p.seq[i%p.seq.length]).filter(f=>decks[FKIND[f]].length),take=f=>{const i=left.indexOf(f);return i<0?null:left.splice(i,1)[0]};
+  const last=take(p.last),first=left.length>1||!last?take(p.first):null,mid=mix(left),f=first?[first]:[];
+  while(mid.length){ // undvik två likadana etapper i rad
+    const pr=f[f.length-1],cnt=t=>mid.filter(x=>x===t).length+(t===last?1:0);let i=0,best=-1e9;
+    mid.forEach((t,k)=>{const v=cnt(t)*2-(t===pr?100:0)-(mid.length===1&&t===last?50:0)-k*.01;if(v>best){best=v;i=k}});f.push(mid.splice(i,1)[0])}
+  if(last)f.push(last);
+  const used={},out=f.map(t=>({f:t}));
+  for(let i=0;i<out.length;i++){const D=decks[FKIND[out[i].f]],pr=i&&out[i-1].id;out[i].id=D.slice().sort((a,b)=>(used[a]||0)+(a===pr?9:0)-(used[b]||0)-(b===pr?9:0))[0];used[out[i].id]=(used[out[i].id]||0)+1}
+  // etapper man har bytt själv
+  Object.entries(S.tov||{}).forEach(([i,v])=>{const[t,id]=String(v).split(':');if(out[i]&&FMT[t]&&poolOf(t).includes(id))out[i]={f:t,id}});
+  return{stages:out.map(x=>x.id),fmt:out.map(x=>x.f)}}
 function getRT(){const k=S.rkind,r=ROUTES.find(x=>x.id===S.rroute)||ROUTES[0],dur=S.rdur;
   if(k==='bana')return{id:'bana',name:'Banlopp',stages:['velodrom'],fmt:['bana'],bana:true,dur:0};
   if(k==='tt')return{id:'tt-'+r.id,name:'Tempolopp: '+r.name,stages:[r.id],fmt:['tt'],tt:true,dur};
-  if(k==='tour')return{id:'tour4',name:'Etapplopp',stages:tourStages(),fmt:['itt','flat','hill','mtn'],dur};
-  if(k==='gt'){const st=GT_ORDER.filter(id=>ROUTES.some(x=>x.id===id));return{id:'gt',name:'Grand Tour',stages:st,fmt:st.map(()=>'mtn'),gt:true,dur}}
+  if(k==='tour'){const p=tProf();return{id:'tour',name:p.gt?'Grand Tour':'Etapplopp',...tourPlan(),gt:!!p.gt,dur}}
   return{id:'one-'+r.id,name:'Endagslopp: '+r.name,stages:[r.id],fmt:[kindOf(r.id)],dur}}
-// Sparat etapplopp som hör till det valda loppet, eller null
-function savedTour(){const sv=LS.get('spin-tour',null),rt=getRT();if(!sv||sv.rtId!==rt.id||!Array.isArray(sv.field))return null;
-  const st=sv.stages||rt.stages;return st[sv.stage]?{sv,rt:{...rt,stages:st,fmt:sv.fmt||rt.fmt,dur:sv.dur??0}}:null}
+// Pågående etapplopp, eller null. Sparade lopp från äldre versioner (tour4, gt) går att köra klart.
+function savedTour(){const sv=LS.get('spin-tour',null);if(!sv||!Array.isArray(sv.field)||!sv.gc)return null;
+  const gt=sv.gt??sv.rtId==='gt',st=sv.stages||(gt?GT_ORDER:null);if(!st||!st[sv.stage]||st.some(id=>!ROUTES.some(r=>r.id===id)))return null;
+  return{sv,rt:{id:'tour',name:gt?'Grand Tour':'Etapplopp',stages:st,fmt:sv.fmt||st.map(kindOf),gt,dur:sv.dur??0}}}
 const DIFFS=[{id:'easy',name:'Lätt',f:.9},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.07}];
 const TEAMS=[['#e8202a','#ffffff'],['#1d4fd8','#ffd200'],['#111111','#36c06a'],['#ffd200','#111111'],['#00a7e1','#ffffff'],['#7a1fa2','#ff8ad8']];
 const sur=r=>r.name.split(' ').slice(1).join(' ')||r.name;
@@ -82,9 +114,10 @@ const TYPES={
  all:{n:'Kapten',d:'Stark överallt, slår till sent',kg:[62,70],up:1.015,flat:1.01,sprint:1.5,att:.7,steep:1.5,pull:.8,tt:1.02}};
 const TY=r=>TYPES[r.type]||TYPES.all;
 
-let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,sound:true,bign:false,name:'',voice:'ds',x4:X4T};
+let S={mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T,gfx:'auto',light:'morgon'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('spin-settings')||'{}'))}catch(e){}
 if(S.rtype&&!S.rkind0){const t=S.rtype;S.rkind=t==='tour'?'tour':t.startsWith('tt-')?'tt':'one';S.rroute=t.split('-')[1]||'adh';S.rkind0=1}
+if(S.rkind==='gt'){S.rkind='tour';S.tprof='mtn';S.tn=7}
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const save=()=>{try{localStorage.setItem('spin-settings',JSON.stringify(S))}catch(e){}};
 const routeData={},routeErr={};
@@ -163,7 +196,8 @@ function timeTable(id){ // beräknad tid från start till varje punkt i lopptemp
   for(let i=1;i<n;i++)t[i]=t[i-1]+10/Math.max(1,steadySpeed(S.pftp*.9,gradeAt(d,i*10),S.pkg,.25));
   SURFK=pS;CRR=SURF[pS].crr;TTAB[id]={k,t};return t}
 const canLap=id=>{const r=ROUTES.find(x=>x.id===id)||{};return !!r.loop||r.surf==='city'};
-const fmtMin=(dur,fmt)=>dur&&fmt==='itt'?Math.max(10,dur/2):dur; // tempoetappen är hälften så lång
+// Etappernas tid i minuter. Prolog och sprint är korta även när man kör hela banorna (dur 0).
+const fmtMin=(dur,fmt)=>fmt==='prolog'?(dur?Math.max(6,Math.min(12,dur*.3)):8):fmt==='sprint'?(dur?Math.max(12,dur*.6):20):dur&&isITT(fmt)?Math.max(10,dur/2):dur;
 function lenFor(id,min){ // banans längd i 10-metersbitar, 0 = hela rutten
   const d=routeData[id];if(!min||!d)return 0;const t=timeTable(id),n=d.x.length-1,T=t[n],s=min*60;
   let L;if(s<T){let i=n;while(i>0&&T-t[i]<s)i--;L=n-i}else L=canLap(id)?n*s/T:n;
@@ -213,6 +247,8 @@ function routeFit0(r,goal,dur,d){
   else if(goal==='vo2'||goal==='x4'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
   else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
   else if(r.surf==='city')why+=' Platt stadsrunda, bra för jämn kadens och lugnare pass.';
+  else if(r.kind==='hill')why+=' Korta backar med vila emellan, bra för fartväxling.';
+  else if(r.kind==='flat')why+=' Platt och snabb, bra för jämnt tryck.';
   else if(r.surf==='gravel')why+=' Lerig grusväg ger tyngre rullmotstånd, varje meter kostar lite mer än på asfalt.';
   else why+=longR?' Lång och jämn, passar långa block.':' Kortare och brantare, kräver att du håller igen.';
   return{score,why};
@@ -338,6 +374,7 @@ function migrateHistory(){
   const dr=LS.get('spin-draft',null);if(dr&&dr.date){const L=getLog();L.push(dr);saveLog(L);LS.set('spin-draft',null)}
   // Stadsrutterna och Velamsund fick ny sträckning 22 dec 2026. Tider från den gamla banan går inte att jämföra, så de läggs åt sidan
   if(!LS.get('spin-city2',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-(kobenhavn|stockholm|velamsund)/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city2',1)}
+  if(!LS.get('spin-city3',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-stockholm/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old2-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city3',1)} // ny sträckning i Stockholm
   if(LS.get('spin-hv',0)>=2)return;
   // Före pulsläget (21 dec 2026) gav ingen enhet riktiga data, så de passen är demo
   saveLog(getLog().map(e=>e.src?e:{...e,...(e.date<'2026-12-21T19:00'?{src:'demo'}:{}),...(e.kind==='train'&&!e.goal?{goal:(GOALS.find(g=>g.name===e.note)||{}).id}:{})}));
@@ -501,6 +538,8 @@ function renderSetup(){
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
+  $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
   $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
   const list=ROUTES.filter(r=>!S.rfilt||typeOf(r)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
@@ -517,28 +556,44 @@ function renderSetup(){
   const oneR=S.rkind==='one'||S.rkind==='tt';$('rrouteS').classList.toggle('hide',!oneR);
   const bana=S.rkind==='bana';$('rdurS').classList.toggle('hide',bana);$('vevS').classList.toggle('hide',!bana);$('stagesH').textContent=bana?'Så går det till':'Etapper';
   $('rdurs').innerHTML=RDURS.map(m=>`<button class="chip" data-rd="${m}" aria-pressed="${S.rdur===m}">${m?m+' min':'Hela banan'}</button>`).join('');
-  $('rdurN').textContent=!S.rdur?'Du kör hela banan, hur lång tid det än tar.':S.rkind==='tour'||S.rkind==='gt'?`Varje etapp blir ungefär ${S.rdur} minuter${S.rkind==='tour'?', tempoloppet hälften så långt':''}.`:'Loppet kortas så att det tar ungefär så lång tid. På bergen kör du sista biten upp till toppen.';
+  $('rdurH').textContent=S.rkind==='tour'?'Hur lång ska en etapp vara?':'Hur lång tid har du?';$('rdurN').textContent=!S.rdur?S.rkind==='tour'?'Du kör hela banorna. Prolog och sprint är alltid korta.':'Du kör hela banan, hur lång tid det än tar.':S.rkind==='tour'?`Vanliga etapper blir ungefär ${S.rdur} minuter. Prolog, sprint och tempo är kortare.`:'Loppet kortas så att det tar ungefär så lång tid. På bergen kör du sista biten upp till toppen.';
   // rutter som räcker för den valda tiden först
   const rl=ROUTES.map(r=>{const ok=routeData[r.id],L=ok?lenFor(r.id,S.rdur):0;return{r,L,min:ok?estTime(r.id,L)/60:0}}).map(x=>({...x,short:S.rdur&&x.min<S.rdur*.85}));
   const rChips=k=>[...rl.filter(x=>!x.short),...rl.filter(x=>x.short)].filter(x=>typeOf(x.r)===k).map(({r,L,min,short})=>{const pb=S.rkind==='tt'?ttLoad(r.id+(L?'@'+L*10:'')).best:null;
     return `<button class="chip" data-rr="${r.id}" aria-pressed="${S.rroute===r.id}">${r.name}${pb?' · PB '+fmt(pb.time):short||(!S.rdur&&min)?` · ca ${Math.round(min)} min`:''}</button>`}).join('');
   $('rroutes').innerHTML=RTYPES.filter(t=>t[0]!=='track').map(([k,n])=>`<div class="rgrp"><span class="surf ${k}">${n}</span><div class="row">${rChips(k)}</div></div>`).join('');
   $('chal').innerHTML=CHAL?`<div class="chal"><b>Utmaning från ${esc(CHAL.n||'en vän')}</b><span>${esc((ROUTES.find(r=>r.id===CHAL.r)||{}).name||CHAL.r)} ${CHAL.l?`(${nf(CHAL.l/1000)} km) `:''}på ${fmt(CHAL.t)}. Kör tempolopp mot vännens spökcyklist och slå tiden.</span><div class="row"><button class="go" id="chalGo">Anta utmaningen</button><button class="vbtn" id="chalX">Ta bort</button></div></div>`:'';
-  const svT=savedTour(),sv=svT&&svT.sv;
-  $('raceGo').textContent=sv?'Starta om från etapp 1':'Starta loppet';
-  $('contBox').innerHTML=sv?`<button class="go" id="contGo" style="width:100%;max-width:420px;margin-bottom:10px">Fortsätt: etapp ${sv.stage+1} av ${svT.rt.stages.length} (${esc(rName(svT.rt.stages[sv.stage]))})</button>`:'';
+  const isT=S.rkind==='tour',svT=savedTour(),rt=getRT();
+  $('tourBox').innerHTML=svT?tourCard(svT):'';$('contBox').innerHTML='';
+  $('tourS').classList.toggle('hide',!isT);
+  if(isT){$('tprofs').innerHTML=TPROF.map(p=>`<button class="goal" data-tp="${p.id}" aria-pressed="${tProf()===p}"><b>${p.name}</b><span>${p.d}</span></button>`).join('');
+    const n=tN();$('tnum').textContent=n;$('tnumL').textContent='etapper';$('tless').disabled=n<=TMIN;$('tmore').disabled=n>=TMAX}
+  $('raceGo').textContent=isT?`Starta etapploppet (${rt.stages.length} etapper)`:'Starta loppet';delete $('raceGo').dataset.sure;
+  $('raceN').textContent=isT&&svT?'Bara ett etapplopp sparas åt gången. Startar du ett nytt försvinner det pågående.':'';
   $('diffs').innerHTML=DIFFS.map(t=>`<button class="chip" data-df="${t.id}" aria-pressed="${S.diff===t.id}">${t.name}</button>`).join('');
-  const rt=svT?svT.rt:getRT(),multi=rt.stages.length>1;
-  const so=rt.bana?VELO.setup():null;if(!rt.bana)$('stages').innerHTML=rt.stages.map((id,i)=>{const r=ROUTES.find(x=>x.id===id);if(!routeData[id])return'';const L=lenFor(id,fmtMin(rt.dur,rt.fmt[i])),d=courseLen(id,L),lo=Math.min(...d.ele),done=sv&&i<sv.stage;
-    let gain=0;for(let k=10;k<d.ele.length;k+=10)gain+=Math.max(0,d.ele[k]-d.ele[k-10]);
-    return `<div${done?' style="opacity:.5"':''}><div style="height:110px;background:url(data/${id}-thumb.jpg) center/cover;position:relative">${routeOverlay(d)}${FMT[rt.fmt[i]]?`<span class="fmt ${rt.fmt[i]}">${FMT[rt.fmt[i]]}</span>`:''}${typeTag(r)}</div><div class="prw">${profileSVG(d,300,34,'#5d6e66')}</div><p><b>${multi?'Etapp '+(i+1)+': ':''}${r.name}</b>${nf(d.total/1000)} km · ${Math.round(gain)} hm · ca ${Math.round(estTime(id,L)/60)} min<br>${courseTxt(id,L)[0].toUpperCase()+courseTxt(id,L).slice(1)}${done?' · klar':''}</p></div>`}).join('');
-  $('mixBox').innerHTML=S.rkind==='tour'&&!sv?'<button class="vbtn" id="mixGo">Byt etapper</button>':'';
-  $('fieldNew').classList.toggle('hide',!!(rt.tt||sv||so));
-  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(sv?sv.field:so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).slice().sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
+  const so=rt.bana?VELO.setup():null;$('stages').classList.toggle('tlist',isT);
+  if(!rt.bana){const C=rt.stages.map((id,i)=>{const r=ROUTES.find(x=>x.id===id);if(!routeData[id])return null;const L=lenFor(id,fmtMin(rt.dur,rt.fmt[i])),d=courseLen(id,L);
+      let gain=0;for(let k=10;k<d.ele.length;k+=10)gain+=Math.max(0,d.ele[k]-d.ele[k-10]);return{id,i,f:rt.fmt[i],r,L,d,gain,min:estTime(id,L)/60}}).filter(Boolean);
+    const facts=c=>`${nf(c.d.total/1000)} km · ${Math.round(c.gain)} hm · ca ${Math.round(c.min)} min`,part=c=>{const t=courseTxt(c.id,c.L);return t[0].toUpperCase()+t.slice(1)},tag=c=>FMT[c.f]?`<span class="fmt ${c.f}">${FMT[c.f]}</span>`:'';
+    $('stages').innerHTML=isT?C.map(c=>`<div class="tst"><i style="background-image:url(data/${c.id}-thumb.jpg)"><em>${c.i+1}</em></i><section>${tag(c)}<b>${c.r.name}</b><p>${facts(c)}</p>${profileSVG(c.d,300,22,'#5d6e66')}</section><label class="vbtn">Byt<select data-ts="${c.i}" aria-label="Byt etapp ${c.i+1}">${stageOpts(c.f+':'+c.id)}</select></label></div>`).join('')
+      :C.map(c=>`<div><div style="height:110px;background:url(data/${c.id}-thumb.jpg) center/cover;position:relative">${routeOverlay(c.d)}${tag(c)}${typeTag(c.r)}</div><div class="prw">${profileSVG(c.d,300,34,'#5d6e66')}</div><p><b>${c.r.name}</b>${facts(c)}<br>${part(c)}</p></div>`).join('');
+    const sum=k=>C.reduce((a,c)=>a+k(c),0),tm=Math.round(sum(c=>c.min)/5)*5;
+    $('tsum').textContent=isT&&C.length?`Totalt ${nf(sum(c=>c.d.total)/1000,0)} km, ${Math.round(sum(c=>c.gain)/10)*10} höjdmeter och ungefär ${tm>=60?Math.floor(tm/60)+' h ':''}${tm%60?tm%60+' min':''}, uppdelat på ${C.length} pass.`:''}
+  $('tsum').classList.toggle('hide',!isT);
+  $('mixBox').innerHTML=isT?'<button class="vbtn" id="mixGo">Blanda om etapperna</button>':'';
+  $('fieldNew').classList.toggle('hide',!!(rt.tt||so));
+  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).slice().sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
     `<div style="outline:1px solid var(--acc)"><i style="background:var(--acc)"></i><b>Du</b><span>${nf(S.pftp/(S.pkg-8),1)} W/kg</span></div>`;
   const top=S.mode==='race'?rt.stages[0]:list[0].r.id;
   $('hero').style.backgroundImage=`url(data/${top}-sat.jpg)`;
 }
+const stageOpts=cur=>Object.entries(FMT).map(([f,n])=>`<optgroup label="${n}">${poolOf(f).map(id=>`<option value="${f}:${id}"${f+':'+id===cur?' selected':''}>${n}: ${esc(rName(id))}</option>`).join('')}</optgroup>`).join('');
+// Rutan högst upp när ett etapplopp är igång: var man är, hur man ligger till och nästa etapp
+function tourCard({sv,rt}){const i=sv.stage,id=rt.stages[i],gc=topOf(sv.gc,1),me=gc.findIndex(e=>e[0]==='Du'),gap=me>0?gc[me][1]-gc[0][1]:gc[1]?gc[1][1]-gc[0][1]:0;
+  const min=routeData[id]?Math.round(estTime(id,lenFor(id,fmtMin(rt.dur,rt.fmt[i])))/60):0;
+  return`<div class="chal"><b>Ditt ${rt.gt?'Grand Tour':'etapplopp'}: etapp ${i+1} av ${rt.stages.length}</b><div class="tdots">${rt.stages.map((_,k)=>`<i class="${k<i?'ok':k===i?'nu':''}"></i>`).join('')}</div>
+   <span>${FMT[rt.fmt[i]]||'Etapp'}: ${esc(rName(id))}${min?`, ca ${min} min`:''}. ${me===0?`Du leder med ${fmt(gap)}.`:`Du ligger ${me+1}:a, ${fmt(gap)} efter ledaren.`}</span>
+   <div class="row"><button class="go" id="contGo">Kör etapp ${i+1}</button></div></div>`}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
   if(ds.m){S.mode=ds.m;save();renderSetup()}
@@ -548,13 +603,18 @@ document.addEventListener('click',e=>{
   else if(ds.xr)x4Set(ds.xd,'rpe',+ds.xr);
   else if(ds.s){S.src=ds.s;save();renderSetup()}
   else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(()=>{if(enVoice||'speechSynthesis' in window)speakEn("Hello! I'll be in the car behind you. Let's race.")},150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
+  else if(ds.gq){S.gfx=ds.gq;save();renderSetup()}
+  else if(ds.gl){S.light=ds.gl;save();renderSetup()}
+  else if(b.id==='lightb')nextLight();
   else if(ds.rk){S.rkind=ds.rk;save();renderSetup()}
   else if(ds.ve){const y=b.getBoundingClientRect().top;VELO.pick(ds.ve);save();renderSetup();const n=document.querySelector(`[data-ve="${ds.ve}"]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})}
   else if(ds.vk){S.vip=+ds.vk;save();renderSetup()}
   else if(ds.vl!=null){S.vlen=+ds.vl;save();renderSetup()}
   else if(b.id==='veloCont')VELO.begin(null,true);
   else if(ds.rd!=null){S.rdur=+ds.rd;save();renderSetup()}
-  else if(b.id==='mixGo'){S.tseed=(S.tseed||0)+1+Math.floor(Math.random()*12);save();renderSetup()}
+  else if(b.id==='mixGo'){newMix();save();renderSetup()}
+  else if(ds.tp){if(S.tprof!==ds.tp){S.tprof=ds.tp;S.tov={}}save();renderSetup()}
+  else if(ds.tn){S.tn=Math.max(TMIN,Math.min(TMAX,tN()+ +ds.tn));save();renderSetup()}
   else if(b.id==='fieldNew'){getField(getRT().gt,true);renderSetup()}
   else if(ds.rf!==undefined){S.rfilt=ds.rf;save();renderSetup()}
   else if(ds.rr){S.rroute=ds.rr;save();renderSetup()}
@@ -578,6 +638,7 @@ document.addEventListener('click',e=>{
   else if(ds.r)startTraining(ds.r);
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.ts){S.tov={...S.tov,[t.dataset.ts]:t.value};save();renderSetup()}
   if(t.dataset.xw){const v=Math.round(+t.value);x4Set(t.dataset.xw,'mw',v>=30&&v<=900?v:0)}
   if(t.dataset.hc)openSession(t.dataset.hc,t.value);
   if(t.id==='bakF'&&t.files[0]){importBackup(t.files[0]);t.value=''}
@@ -588,7 +649,9 @@ document.addEventListener('change',e=>{const t=e.target;
 ['pmax','prest','pkg','pftp'].forEach(k=>$(k).addEventListener('change',()=>{const v=+$(k).value;if(v>0){S[k]=v;save();
   if(k==='pftp'){const h=LS.get('spin-ftp',[]);h.push({date:new Date().toISOString().slice(0,10),ftp:v});LS.set('spin-ftp',h)}renderSetup()}}));
 $('pname').addEventListener('change',()=>{S.name=$('pname').value.trim().slice(0,24);save()});
-$('raceGo').onclick=()=>startRace();
+$('raceGo').onclick=()=>{const b=$('raceGo');
+  if(S.rkind==='tour'&&savedTour()&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Tryck igen för att börja om med nytt lopp';return}
+  startRace()};
 
 /* ---------- sensors ---------- */
 const sensor={hr:null,cad:null,power:null,devs:[],lastCrank:null,lastPCrank:null};
@@ -657,9 +720,9 @@ async function b64u16(url){const t=(await (await fetch(url)).text()).trim();cons
 function loadImg(url){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url})}
 async function loadWorld(id){
   if(assets[id])return assets[id];if(routeData[id].velo)return assets[id]={};
-  const city=(ROUTES.find(r=>r.id===id)||{}).surf==='city';
-  const [dem,odem,img,oimg,cd,mask]=await Promise.all([b64u16(`data/${id}-dem.txt`),b64u16(`data/${id}-outer-dem.txt`),loadImg(`data/${id}-sat.jpg`),loadImg(`data/${id}-outer-sat.jpg`),city?fetch(`data/${id}-city.json`).then(r=>{if(!r.ok)throw Error('city');return r.json()}):null,city?loadImg(`data/${id}-mask.png`):null]);
-  return assets[id]={dem,odem,img,oimg,cd,mask};
+  const rt=ROUTES.find(r=>r.id===id)||{},city=rt.surf==='city';
+  const [dem,odem,img,oimg,cd,mask]=await Promise.all([b64u16(`data/${id}-dem.txt`),b64u16(`data/${id}-outer-dem.txt`),loadImg(`data/${id}-sat.jpg`),loadImg(`data/${id}-outer-sat.jpg`),city?fetch(`data/${id}-city.json`).then(r=>{if(!r.ok)throw Error('city');return r.json()}):null,city||rt.mask?loadImg(`data/${id}-mask.png`):null]);
+  assets[id]={dem,odem,img,oimg,cd,mask};return assets[id];
 }
 
 /* ---------- 3D world ---------- */
@@ -689,16 +752,17 @@ function terrainMaterial(tex,size,detail){
       diffuseColor.rgb*=mix(det,vec3(1.0),smoothstep(30.0,400.0,dd));`)}}
   return m;
 }
-function buildWorld(id,course,A){
+function buildWorld(id,course,A,gfx){
   const d=routeData[id]; // hela vägen byggs alltid, loppet kan använda en del av den eller flera varv
   setSurf(id);
-  initRenderer();
+  initRenderer();GFX.off(renderer);W.gfx=null;
   if(d.velo){VELO.build(d,S.mode==='race');VELO.resetCam();resize();return}
   scene=new THREE.Scene();
   const horizon=new THREE.Color(0xcfdde6);
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
   camera=new THREE.PerspectiveCamera(60,1,.5,120000);
   // sky dome
+  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:new THREE.Vector3(-.4,.55,.35).normalize()}},
     vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform vec3 sun;varying vec3 vd;void main(){float h=max(vd.y,0.0);vec3 top=vec3(.17,.38,.75),hor=vec3(.81,.87,.91);
@@ -712,7 +776,7 @@ function buildWorld(id,course,A){
   scene.add(new THREE.HemisphereLight(0xdfeeff,0x4a5a40,.62));
   sunL=new THREE.DirectionalLight(0xfff1dc,1.05);sunL.castShadow=true;sunL.shadow.mapSize.set(2048,2048);
   const sc=sunL.shadow.camera;sc.left=-90;sc.right=90;sc.top=90;sc.bottom=-90;sc.near=1;sc.far=900;sunL.shadow.bias=-.0004;sunL.shadow.normalBias=.6;
-  scene.add(sunL);scene.add(sunL.target);
+  scene.add(sunL);scene.add(sunL.target)}
   const detail=noiseTex();detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.encoding=THREE.LinearEncoding;
   const N=d.N,size=d.size;
   W={...W,d,N,size,dem:new Float32Array(A.dem.length)};
@@ -733,7 +797,7 @@ function buildWorld(id,course,A){
   const tex=new THREE.Texture(A.img);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const geo=new THREE.PlaneGeometry(size,size,N-1,N-1);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,W.dem[i]);geo.computeVertexNormals();
-  const ter=new THREE.Mesh(geo,A.mask?CITY.water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;scene.add(ter);
+  const ter=new THREE.Mesh(geo,A.mask?(gfx?GFX:CITY).water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;ter.userData.noenv=1;scene.add(ter);
   // outer terrain (to the horizon)
   const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
   const og=new THREE.PlaneGeometry(osz,osz,on-1,on-1);og.rotateX(-Math.PI/2);const op=og.attributes.position;
@@ -741,10 +805,11 @@ function buildWorld(id,course,A){
   og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})));
   // road
   buildRoad(d,rh);
-  W.city=null;if(!A.cd)buildTrees(d,A.img);
+  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd)buildTrees(d,A.img);
   buildProps(id,d,rh);
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
+  if(gfx)GFX.ready(course);
   resize();
 }
 function terrainH(x,y){
@@ -781,7 +846,8 @@ function buildRoad(d,rh){
     for(let y=0;y<h;y+=128)c.fillRect(w/2-3,y,6,64);});
   rt.wrapT=THREE.RepeatWrapping;rt.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const m=new THREE.MeshLambertMaterial({map:rt,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-  const road=new THREE.Mesh(g,m);road.receiveShadow=true;scene.add(road);
+  if(W.gfx)GFX.road(m);
+  const road=new THREE.Mesh(g,m);road.receiveShadow=true;road.userData.noenv=1;scene.add(road);
 }
 // Lerig grusväg eller stig sedd uppifrån; u 0..1 tvärs, v längs (16 m). Tre bilder ritas samtidigt:
 // färg, blöthet (hur mycket himlen speglas) och höjd (spår och stenar)
@@ -934,7 +1000,7 @@ function buildProps(id,d,rh){
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
     place(g,p.s,p.cross>0?-1:1,7.5)});
   if(isDirt())buildWoods(d);
-  if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex});
+  if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex,gfx:W.gfx?GFX:null});
   roadPaint(d,/Italien/.test(R0.where));buildVerge(d);
 }
 // kilometerbågar, flamme rouge, mål och publik. at = visas bara när ryttaren närmar sig (banan kan gå flera varv)
@@ -952,6 +1018,7 @@ function buildFinish(id,d){
     [-1,1].forEach(s=>{const p=new THREE.Mesh(new THREE.BoxGeometry(.4,6,.4),new THREE.MeshLambertMaterial({color:0xd81e2a}));p.position.set(s*6,3,0);g.add(p)});
     const bar=new THREE.Mesh(new THREE.BoxGeometry(12.4,.4,.4),new THREE.MeshLambertMaterial({color:0xd81e2a}));bar.position.y=7.3;g.add(bar);timed(placeAt(g,d,d.total-1000),d.total-1000)}
   makeArch(d,d.total-2,R0.finish,'#111111','#ffd200',1.4);
+  if(W.gfx)return; // GFX ställer ut riktiga människor
   // spectators along the last 2.5 km
   const nS=SURFK==='road'?700:SURFK==='city'?400:SURFK==='gravel'?260:120,prt=(g,y,c)=>{g.translate(0,y,0);const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n*3;i++)a[i]=c[i%3];g.setAttribute('color',new THREE.BufferAttribute(a,3));return g},
     body=mergeGeos([prt(new THREE.CylinderGeometry(.17,.12,.85,6),.42,[.13,.14,.2]),prt(new THREE.CylinderGeometry(.2,.25,.65,7),1.12,[1,1,1]),prt(new THREE.SphereGeometry(.13,8,6),1.6,[1.1,.85,.7])]);
@@ -994,6 +1061,9 @@ function buildVerge(d){
   mesh.count=i;mesh.receiveShadow=true;scene.add(mesh);
 }
 
+// ligger punkten i en sjö? (bara rutter med vattenmask)
+function wetAt(d){const im=(assets[d.name]||{}).mask;if(!im)return()=>false;const c=document.createElement('canvas'),n=c.width=c.height=1024,g=c.getContext('2d');g.drawImage(im,0,0,n,n);const px=g.getImageData(0,0,n,n).data;
+  return(x,y)=>{const a=Math.round((x/d.size+.5)*n),b=Math.round((.5-y/d.size)*n);return a>=0&&b>=0&&a<n&&b<n&&px[(b*n+a)*4]>60}}
 // täta träd, buskar och stenblock nära stigen/grusvägen (satellitbilden är för grov för dem)
 function buildWoods(d){
   const trail=SURFK==='trail',pts=[],rocks=[];
@@ -1003,7 +1073,8 @@ function buildWoods(d){
       if(Math.random()<(trail?.12:.06)){const off=(trail?1.9:3.6)+Math.random()*3;const x=f.x-f.ty*off*side,y=f.y+f.tx*off*side;rocks.push([x,y,terrainH(x,y)])}}}
   // ta bort sådant som hamnar på en annan del av slingan
   const near=(x,y)=>{for(let s=0;s<d.total;s+=8){const dx=lerpArr(d.x,s)-x,dy=lerpArr(d.y,s)-y;if(dx*dx+dy*dy<(trail?5.5:10)**2)return true}return false};
-  const P2=pts.filter(([x,y])=>!near(x,y)),R2=rocks.filter(([x,y])=>!near(x,y));
+  const wet=wetAt(d);
+  const P2=pts.filter(([x,y])=>!near(x,y)&&!wet(x,y)),R2=rocks.filter(([x,y])=>!near(x,y)&&!wet(x,y));
   const paint=(geo,col)=>{const n=geo.attributes.position.count,a=new Float32Array(n*3);const C=new THREE.Color(col);for(let i=0;i<n;i++){a[i*3]=C.r;a[i*3+1]=C.g;a[i*3+2]=C.b}geo.setAttribute('color',new THREE.BufferAttribute(a,3));return geo};
   const trunk=new THREE.CylinderGeometry(.18,.3,6,6);trunk.translate(0,3,0);
   const c1=new THREE.ConeGeometry(2.4,7,8);c1.translate(0,6.5,0);const c2=new THREE.ConeGeometry(1.8,5.5,8);c2.translate(0,9.6,0);const c3=new THREE.ConeGeometry(1.1,3.6,8);c3.translate(0,12.4,0);
@@ -1021,6 +1092,7 @@ function buildWoods(d){
 /* ---------- 3D cyclists ---------- */
 function polkaTex(){return canvasTex(128,128,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.fillStyle='#d8202f';for(let y=0;y<4;y++)for(let x=0;x<4;x++){c.beginPath();c.arc(x*32+(y%2?24:8),y*32+16,9,0,7);c.fill()}})}
 function makeRider(c1,c2,name,polka){
+  if(GFX.active)return GFX.rider(c1,c2,name,polka);
   const g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const M=(c,mud=0)=>mud&&isDirt()?new THREE.MeshLambertMaterial({map:muddyTex(c,mud)}):new THREE.MeshLambertMaterial({color:new THREE.Color(c).convertSRGBToLinear()}); // annars blir tröjorna urblekta
   const jersey=polka?new THREE.MeshLambertMaterial({map:polkaTex()}):M(c1,.5),shorts=M(0x151515,.8),skin=M(0xd9a07a),shin=M(0xd9a07a,1.5),frame=M(c2,1.2),black=M(isDirt()?0x2e2014:0x111111),helm=M(c2);
@@ -1053,6 +1125,9 @@ function makeRider(c1,c2,name,polka){
   return R;
 }
 
+// knappen som byter ljus under passet (bara rutter med den nya grafiken)
+function lightBtn(){const L=GFX.LIGHT[GFX.light];$('lightb').textContent=L.i;$('lightb').setAttribute('aria-label','Byt ljus. Nu: '+L.n)}
+function nextLight(){const k=Object.keys(GFX.LIGHT),n=k[(k.indexOf(GFX.light)+1)%k.length];S.light=n;save();toast(GFX.setLight(n).n);lightBtn()}
 /* ---------- ride state (shared) ---------- */
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let R=null,last=0,acc=0,riders3d=[],camPos=null,camLook=null;
@@ -1274,9 +1349,10 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent='Laddar människor och träd …';await GFX.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
-  buildWorld(id,d,A);
-  camPos=null;$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.city);
+  buildWorld(id,d,A,gfx);
+  camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);
   return d;
 }
 function adjust(dir){if(!R)return;
@@ -1316,7 +1392,7 @@ function playerInputs(dt,targetP,targetHr,targetCad){
 }
 // Stadsrutterna: gatans namn och sevärdheter visas när man kommer fram till dem
 function sights(){
-  const c=W.city,el=$('sight'),d=R.d;if(!el)return;
+  const c=W.sight,el=$('sight'),d=R.d;if(!el)return;
   const i=Math.round(Math.min(R.me.dist,d.total)/10),m=(d.idx?d.idx[Math.min(i,d.idx.length-1)]:i)*10;
   if(R.sAt===m)return;const p=R.sAt;R.sAt=m;
   let st='';for(const[a,n]of c.sn)if(a<=m)st=n;R.sSt=st;
@@ -1333,9 +1409,9 @@ function loop(now){
   const dt=Math.min(.5,Math.max(rdt,simDt*.5));
   updateRiders3d(now,rdt);
   placeCamera(dt);drawFx(rdt);mudSpray(rdt);
-  if(W.city){CITY.tick(camera.position);sights()}
+  if(W.city||W.sight)CITY.tick(camera.position);if(W.sight)sights()
   if(R.video)syncVideo(now);
-  if(!R.video||!R.video.show)renderer.render(scene,camera);
+  if(!R.video||!R.video.show){if(W.gfx)GFX.frame(camera,R.me,rdt,R.paused);renderer.render(scene,camera)}
   R.hud(now);
   if(R.done&&!R.finished){R.finished=true;crowd(0);R.onDone();return}
   requestAnimationFrame(loop);
@@ -1359,7 +1435,7 @@ function updateRiders3d(now,rdt){
     const n1=routeFrame(d,Math.min(d.total,r.dist+10)),n0=routeFrame(d,Math.max(0,r.dist-10)),k=(n0.tx*n1.ty-n0.ty*n1.tx)/20;
     r.lean=(r.lean||0)+(clamp(-Math.atan(r.v*r.v*k/9.81)*.8,-.45,.45)-(r.lean||0))*Math.min(1,rdt*3);
     v.bodyG.rotation.z=r.lean+Math.sin(v.phase)*(.012+.085*r.st);
-    const cad=r.cad??(r.v>.5?88:0);v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
+    const cad=r.cad??(r.v>.5?88:0);v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
     if(v.label){const dd=camera.position.distanceTo(v.g.position);v.label.visible=dd<60&&dd>(S.cam===3?3:9)&&near.has(r)}
   }
 }
@@ -1401,7 +1477,7 @@ function placeCamera(dt){
   if(!CALM&&S.cam!==2)camera.rotateZ((me.lean||0)*(S.cam===3?.55:.25)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
   // bredare synfält i hög fart
   const fov=(S.cam===3?68:58)+(CALM||S.cam===2?0:clamp((me.v-4)/12,0,1)*17),nf2=camera.fov+(fov-camera.fov)*Math.min(1,dt*1.5);if(Math.abs(nf2-camera.fov)>.02){camera.fov=nf2;camera.updateProjectionMatrix()}
-  sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py);
+  if(W.gfx)GFX.sunAt(px,h,-py);else{sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py)}
   W.sky.position.copy(camera.position);
 }
 /* ---------- fartkänsla: fartstreck och ljud ---------- */
@@ -1465,7 +1541,7 @@ function commonHud(P,src){
   $('sEle').textContent=Math.round(lerpArr(R.d.ele,D))+' m';
   $('gearL').textContent=useGear()?`Motstånd ${R.gear}`:(S.src==='demo'?'Demo:':hrMode()&&!fresh('power')?`Pulskalib. ${R.effort>=0?'+':''}${Math.round(R.effort*50)} %`:'Ansträngning');
   const gr=gradeAt(R.d,D)*100;rideSound();
-  $('gradeB').innerHTML=`<b style="color:${gradeCol(gr)}">${nf(gr)} %</b>${aheadSVG(D)}<span${W.city&&R.sSt?' class="st"':''}>${W.city&&R.sSt?esc(R.sSt):'Nästa kilometer'}</span>`;
+  $('gradeB').innerHTML=`<b style="color:${gradeCol(gr)}">${nf(gr)} %</b>${aheadSVG(D)}<span${W.sight&&R.sSt?' class="st"':''}>${W.sight&&R.sSt?esc(R.sSt):'Nästa kilometer'}</span>`;
   drawProfileMarker();if(W.velo)VELO.tiles();
 }
 let alertT=0;function bigAlert(t){speak(t);const a=$('alert');a.textContent=t;a.classList.add('on');clearTimeout(alertT);alertT=setTimeout(()=>a.classList.remove('on'),3500)}
@@ -1641,16 +1717,17 @@ const draftAt=(gap,v)=>gap<.3||gap>8?0:(gap<2.8?1:1-(gap-2.8)/5.2)*(.1+.2*clamp(
 // Spurtpris och bergspris längs banan
 function stageMarks(d,fmt){
   const M=[],T=d.total;
+  if(fmt==='sprint')[.25,.5,.75].forEach(k=>M.push({at:Math.round(T*k/10)*10,k:'g',name:'Spurtpris',pts:[10,8,6,4,2]}));
   if(fmt==='flat')M.push({at:T*.5,k:'g',name:'Spurtpris',pts:[10,8,6,4,2]});
   if(fmt==='mtn')M.push({at:Math.round(T*.35/10)*10,k:'g',name:'Spurtpris',pts:[8,6,4,2,1]});
-  if(fmt==='hill'){const e=d.ele;let last=-1e9;
-    for(let i=20;i<e.length-30;i++){const a=Math.max(0,i-60),b=Math.min(e.length-1,i+60);let hi=true,lo1=1e9,lo2=1e9;
+  if(fmt==='hill'||fmt==='mtb'){const e=d.ele,w=SURFK==='road'?120:60;let last=-1e9; // krön: högsta punkten inom w*10 meter åt båda håll
+    for(let i=20;i<e.length-30;i++){const a=Math.max(0,i-w),b=Math.min(e.length-1,i+w);let hi=true,lo1=1e9,lo2=1e9;
       for(let k=a;k<=b;k++){if(e[k]>e[i])hi=false;if(k<i)lo1=Math.min(lo1,e[k]);else lo2=Math.min(lo2,e[k])}
-      if(hi&&e[i]-lo1>15&&e[i]-lo2>10&&i-last>80){last=i;M.push({at:i*10,k:'p',name:'Bergspris',pts:[5,3,2,1]})}}}
+      if(hi&&e[i]-lo1>(w>60?12:15)&&e[i]-lo2>10&&i-last>80){last=i;M.push({at:i*10,k:'p',name:'Bergspris',pts:[5,3,2,1]})}}}
   return M.map(m=>({...m,got:[]}))}
 
 async function runStage(si,tt){
-  TOUR.stage=si;const id=TOUR.rt.stages[si],disc=TOUR.rt.fmt[si],itt=disc==='itt';
+  TOUR.stage=si;const id=TOUR.rt.stages[si],disc=TOUR.rt.fmt[si],itt=isITT(disc);
   const chal=tt&&CHAL&&CHAL.r===id?CHAL:null;
   const d=await enterRide(id,'race',chal?courseLen(id,chal.l/10):courseFor(id,TOUR.rt.dur,disc),tt);
   const J=jerseys(),multi=TOUR.rt.stages.length>1,solo=tt||itt,narrow=SURFK==='trail',laneMax=narrow?.85:SURFK==='gravel'?1.7:2.1;
@@ -1664,7 +1741,7 @@ async function runStage(si,tt){
   let ghost=null;const ttId=id+(d.cut?'@'+d.cut:''),TT=tt?ttLoad(ttId):null;
   const gsrc=chal?{name:chal.n,trace:chal.tr,step:chal.s||10,time:chal.t}:(tt&&TT.best&&TT.best.trace?{name:'Personbästa',trace:TT.best.trace,step:5,time:TT.best.time}:null);
   if(gsrc){ghost={name:gsrc.name,team:['#9be7ff','#fff'],dist:0,v:0,lane:Math.min(1.6,laneMax),ghost:true,trace:gsrc.trace,step:gsrc.step,time:gsrc.time,chal:!!chal};
-    ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
+    ghost.v3d=makeRider(0x9be7ff,0xffffff,chal?gsrc.name:'Personbästa');if(ghost.v3d.ghost)ghost.v3d.ghost();else ghost.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.45;o.castShadow=false}});scene.add(ghost.v3d.g)}
   ai.forEach(r=>{r.v3d=makeRider(col(r),new THREE.Color(r.team[1]).getHex(),sur(r),r.jer==='p');scene.add(r.v3d.g)});
   R={kind:'race',tt:!!tt,itt,ttId,TT,ghost,trace:[],id,d,me,ai,fmt:disc,J,marks:multi?stageMarks(d,disc):[],all:[me,...ai,...(ghost?[ghost]:[])],speed:1,t:0,hr:S.prest+40,cad:0,effort:0,gear:6,paused:false,events:[],P:0,p3:[],start:Date.now(),rec:[],lead:[0],turns:d.turns||[]};
   R.marks.forEach(m=>addMarkArch(d,m));
@@ -1674,6 +1751,7 @@ async function runStage(si,tt){
   /* --- loppets rytm: lottas på nytt varje gång --- */
   const rnd=Math.random,estT=estTime(id,d.cut?d.cut/10:0);
   const dir={pace:.8,until:15+rnd()*40,hunt:0,wait:0,chase:.25+rnd()*.75,hot:.55+rnd()*1.1,allow:15+rnd()*45,brk:rnd()<.7?45+rnd()*Math.min(260,estT*.25):0,lastAtk:-15};
+  if(disc==='sprint'){dir.hot*=.5;dir.brk=0} // korta sprintetapper hålls ihop till spurten
   R.dir=dir;
   const hrCap=x=>hrMode()?1+(x-1)*.6:x; // utan wattmätare hinner pulsen inte med en riktig spurt
   const seen=r=>!me.done&&(Math.abs(r.dist-me.dist)<60||r.front);
@@ -1849,7 +1927,7 @@ async function runStage(si,tt){
       $('ivSub').textContent=`${k?`Plats ${p+1} av ${L.length} hittills · `:''}${nf(remM/1000)} km kvar`;
       const sg=x=>(x>=0?'+':'−')+fmt(Math.abs(x));
       const pickL=[...new Set([L[0],L[p-1],L[p],L[p+1]].filter(Boolean))];
-      drawLine(k?pickL.map(x=>({me:x.r===me,name:x.r===me?'Du':sur(x.r),n:1,c:[x.r],t:x.t-L[0].t})):[{me:true,name:'Du',n:1,c:[me],t:0}],k?'Mellantid':'Tempolopp');
+      drawLine(k?pickL.map(x=>({me:x.r===me,name:x.r===me?'Du':sur(x.r),n:1,c:[x.r],t:x.t-L[0].t})):[{me:true,name:'Du',n:1,c:[me],t:0}],k?'Mellantid':FMT[disc]);
       $('boardL').innerHTML=(k?L:[]).map((x,i)=>row(x.r,i+1,i?sg(x.t-L[0].t):fmt(x.t))).join('')+(wait?`<div class="grp">${wait} har inte kommit hit än</div>`:'');
       const nxt=ai.filter(r=>!r.done&&R.t>=r.off&&r.dist>me.dist).sort((a,b)=>a.dist-b.dist)[0],dm=nxt?nxt.dist-me.dist:1e9;
       setTip(hrMode()&&!fresh('hr')?'Ingen puls · anslut pulsbandet eller klockan':remM<1000?'Sista kilometern, ge allt!':dm<200?`${sur(nxt)} ${Math.round(dm)} m framför, kör ikapp!`:'Jämnt tempo hela vägen, ingen att ligga bakom',dm<200);
@@ -1871,7 +1949,7 @@ async function runStage(si,tt){
     // lä bakom hjulet framför
     const sv=Math.round(me.sv*100),D=$('draft');sat=sv>=5?sat+hdt:sat;
     const lost=sv<3&&sat>4&&gap!=null&&gap<60;if(lost){if(R.speed<=5&&!me.lostT){me.lostT=R.t;dropSound()}}else me.lostT=0;if(lost&&R.t-me.lostT>6)sat=0;
-    const st=lost?'lost':sv>=8&&gap<4?'on':sv>=3?'slip':'off';D.className='draft '+st;
+    const st=lost?'lost':ahead&&sv>=8&&gap<4?'on':ahead&&sv>=3?'slip':'off';D.className='draft '+st;
     D.innerHTML=`<span>${st==='on'?`Bakom ${esc(callN(ahead))}`:st==='slip'?'Håll hjulet!':st==='lost'?`Tappade hjulet, ${Math.round(gap)} m`:ahead?`Ingen lä · ${Math.round(gap)} m fram`:'Du ligger först i vinden'}</span><b>${st==='on'||st==='slip'?`−${sv} %`:'0 %'}</b><div class="db"><div style="width:${Math.min(100,me.sv/.3*100)}%"></div></div>`;
     let tip='Häng på hjulet framför',hot=false;
     const atk=R.ai.find(r=>r.state==='attack'&&r.dist>me.dist-30&&r.dist-me.dist<150);
@@ -1899,8 +1977,8 @@ async function runStage(si,tt){
   $('tl').classList.add('hide');R.video=null;$('vid').classList.add('hide');$('mini').classList.add('hide');$('cam').classList.add('hide');resetCtrls('race');
   $('ride').classList.toggle('race',!tt);$('gapline').classList.toggle('hide',!!tt);$('draft').classList.toggle('hide',solo);$('boardO').classList.add('hide');
   drawProfile();
-  $('loading').classList.add('hide');bigAlert(itt?'Tempolopp: start!':'Start!');
-  ds('start',solo?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:disc==='flat'?["Flat stage today. Hide in the bunch, stay out of the wind, and save it all for the sprint.","Nice flat one{H}. Find a good wheel and don't let go of it."]:disc==='hill'?["Punchy course today. Short climbs, so be near the front when it kicks up.","Up and down all day{H}. Watch the attackers, they'll love this."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go{H}. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
+  $('loading').classList.add('hide');bigAlert(itt?FMT[disc]+': start!':'Start!');
+  ds('start',solo?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:disc==='sprint'?["Short and fast today. Three intermediate sprints, then the big one. Stay near the front.","Sprint stage{H}. Pick your sprints, rest on the wheels in between."]:disc==='mtb'?["Off road today{H}. Smooth power, look ahead, and stay near the front.","Rough stuff today. Keep the pressure steady and don't get caught behind."]:disc==='flat'?["Flat stage today. Hide in the bunch, stay out of the wind, and save it all for the sprint.","Nice flat one{H}. Find a good wheel and don't let go of it."]:disc==='hill'?["Punchy course today. Short climbs, so be near the front when it kicks up.","Up and down all day{H}. Watch the attackers, they'll love this."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go{H}. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
 }
 function finishStage(){
   const d=R.d,me=R.me;
@@ -1937,13 +2015,13 @@ function finishStage(){
   // poäng till grön och prickig tröja, i mål och vid spurt- och bergspriserna på vägen
   let kom=[],pts=[];
   if(multi){const add=(o,n,p)=>{if(p)o[n]=(o[n]||0)+p};
-    const FP={flat:[25,20,16,13,11,9,7,5,3,1],hill:[18,14,11,9,7,5,3,1],itt:[10,8,6,4,2],mtn:[10,8,6,4,2]}[R.fmt]||[];
-    res.forEach((r,i)=>{add(TOUR.pts,r.name,FP[i]);if(R.fmt==='mtn')add(TOUR.kom,r.name,[15,12,10,8,6,4][i])});
+    const FP={flat:[25,20,16,13,11,9,7,5,3,1],sprint:[30,24,19,15,12,10,8,6,4,2],hill:[18,14,11,9,7,5,3,1],mtb:[18,14,11,9,7,5,3,1],mtn:[10,8,6,4,2],prolog:[5,3,2,1],itt:[10,8,6,4,2],mtt:[10,8,6,4,2]}[R.fmt]||[];
+    res.forEach((r,i)=>{add(TOUR.pts,r.name,FP[i]);if(R.fmt==='mtn'||R.fmt==='mtt')add(TOUR.kom,r.name,(R.fmt==='mtn'?[15,12,10,8,6,4]:[10,8,6,4,2])[i])});
     R.marks.forEach(m=>m.got.forEach((r,i)=>add(m.k==='g'?TOUR.pts:TOUR.kom,r.name,m.pts[i])));
     kom=topOf(TOUR.kom).filter(e=>e[1]>0).slice(0,5);pts=topOf(TOUR.pts).filter(e=>e[1]>0).slice(0,5)}
   if(multi){ // trötthet: alla tappar lite, de som attackerat eller dragit tappar mer
     R.ai.forEach((r,i)=>{const f=TOUR.field[i];if(!f)return;const loss=.003+Math.random()*.01+Math.min(4,r.attacks||0)*.002+(r.spent?.01:0);f.ftp*=1-loss;f.wp*=1-loss*.5;f.wkg=f.ftp/f.kg});
-    if(!last)LS.set('spin-tour',{rtId:TOUR.rt.id,stages:TOUR.rt.stages,fmt:TOUR.rt.fmt,dur:TOUR.rt.dur,field:TOUR.field,stage:TOUR.stage+1,gc:TOUR.gc,kom:TOUR.kom,pts:TOUR.pts});else{LS.set('spin-tour',null);S.tseed=(S.tseed||0)+1+Math.floor(Math.random()*12);save()}}
+    if(!last)LS.set('spin-tour',{rtId:TOUR.rt.id,gt:!!TOUR.rt.gt,stages:TOUR.rt.stages,fmt:TOUR.rt.fmt,dur:TOUR.rt.dur,field:TOUR.field,stage:TOUR.stage+1,gc:TOUR.gc,kom:TOUR.kom,pts:TOUR.pts});else{LS.set('spin-tour',null);newMix();save()}}
   speak(myPos===1?'Seger!':myPos<=3?'Pallplats!':'Plats '+myPos);
   if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(dsName(myPos===1?(multi&&!last?"Yes! Yes! You've won the stage{H}! What a ride!":"Yes! Yes! You've won it{H}! What a ride!"):myPos<=3?`Podium! ${ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)} place. Brilliant ride today{H}.`:`${ORDW[myPos]?ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)+' place':'Position '+myPos}. ${sur(res[0])} won it. ${multi&&!last?"Good work today. Recover well, we go again tomorrow.":"Good work today{H}. Every race makes you stronger."}`))}if(myPos<=3)cheer();
   const avgP=Math.round(R.Psum/Math.max(1,R.Pn)||0);

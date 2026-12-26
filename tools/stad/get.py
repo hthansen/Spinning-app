@@ -2,7 +2,8 @@ import re,io,struct,time,os,sys,requests,pickle
 import pyarrow as pa,pyarrow.parquet as pq
 from concurrent.futures import ThreadPoolExecutor
 U='https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';REL='release/2026-12-16.0/'
-B={'stockholm':(18.030,59.288,18.168,59.362),'kobenhavn':(12.520,55.650,12.640,55.717)}
+B={'stockholm':(18.030,59.288,18.168,59.362),'kobenhavn':(12.520,55.650,12.640,55.717),'oslo':(10.665,59.882,10.805,59.950),'sydney':(151.175,-33.900,151.255,-33.825)}
+if sys.argv[1:]:B={k:B[k] for k in sys.argv[1:]}
 import threading;L=threading.local()
 def ses():
     if not hasattr(L,'s'):L.s=requests.Session()

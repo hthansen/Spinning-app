@@ -10,10 +10,18 @@ Historik: varje pass sparas i webbläsarens localStorage (`spin-log`, tempolopp 
 
 Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`, `runStage` i app.js). Banan kortas eller körs i flera varv efter vald tid (`courseFor`); resultat och rekord sparas per banlängd (`e.cut`, `spin-tt-adh@6500`).
 
-Stadsrutter (Stockholm, Köpenhamn): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
+Stadsrutter (Stockholm, Köpenhamn, Oslo, Sydney): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
 
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
+
+MTB vid Hellasgården (`hellas`): riktiga stigar med namn, ritas som stig men räknas som MTB (`type:'gravel'`). Stignamnen (`sn`) och korten (`lm`) ligger i `data/hellas-route.json`, sjöarna i `hellas-mask.png`. Byggs med `tools/skog/` (kör `get.py`, `route_mtb.py`, `build.py <underlag> <datamapp>`).
 
 4×4: målet `x4` kör testet (4×4 min, 85–95 % av maxpuls, 3 min lugnt emellan) eller något av stegen dit, se `X4`. `x4Next` föreslår nästa steg efter puls och RPE. Passet sparas med `lvl`, `blk` (puls och watt per block), `rpe` och `mw` (watt avläst på cykeln).
 
 Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Banloppen ligger i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, förföljelsecup, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, cupen i `spin-cup` och tider i förföljelsen per distans i `spin-tt-velodrom@1000` till `@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.
+
+Etapplopp: `TPROF` bestämmer vilka etapptyper som ingår (blandat, platt, kuperat, berg) och `tourPlan` lägger ut 2 till 21 etapper efter `S.tn`. Vilka rutter en etapptyp kan få styrs av `kindOf`: stadsrutter är platta, MTB och trail är terräng, övrig landsväg är berg. Sätt `kind:'flat'`, `'hill'`, `'mtb'` eller `'mtn'` i `ROUTES` om det inte stämmer. Nya rutter kommer med av sig själva.
+
+Landsvägsrutter utan hus (Cauberg, Annecysjön) byggs med `python tools/vag/build.py <rutt> data` (kräver rasterio, pyarrow, shapely, pillow, numpy och requests).
+
+Ny grafik (`gfx.js`, än så länge bara Stockholm, se `ROUTES_ON`): människor, träd, cyklister, ljus och väder. Ljuslägena ligger i `LIGHT`, kvalitetsnivåerna i `LV`. `S.gfx` är `auto`, `hi`, `lo` eller `off` (den gamla grafiken). Vatten, fönster och blöt väg speglar en liten kubkarta runt cyklisten som ritas om en sida i taget. Modellerna i `data/folk.*` och `data/trad.*` byggs av `tools/folk/build.mjs`. Licenser: `data/LICENSER-grafik.md`.

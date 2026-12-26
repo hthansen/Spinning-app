@@ -67,6 +67,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .credit{color:var(--mute);font-size:13px;margin-top:40px}
 .vid{display:flex;flex-direction:column;gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:14px;color:var(--mute)}
 .vbtn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#1a2420;color:var(--ink);font-weight:600;display:grid;place-items:center;cursor:pointer;padding:0 14px}
+.ftpest{margin-top:12px;font-size:14px;color:var(--mute)}.ftpest .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.ftpest .vbtn{display:block;padding:6px 10px;text-align:center}.ftpest .vbtn small{display:block;font-weight:400;color:var(--mute)}.ftpest .vbtn[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .vid .trim{display:flex;gap:8px}.vid .trim label{flex:1}.vid .trim input{width:100%;min-height:40px;border-radius:8px;border:1px solid var(--line);background:#0f1714;color:var(--ink);padding:4px 8px}
 .field{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px}
 .field div{display:flex;gap:10px;align-items:center;background:#141d19;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
@@ -220,6 +221,7 @@ table.res td:last-child,table.res th:last-child{text-align:right;font-variant-nu
 .btns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
 .btns button{flex:1;min-height:50px;border-radius:12px;border:1px solid var(--line);background:#1a2420;font-weight:700}
 .btns button.pri{background:var(--acc);color:#140a05;border:0}
+.hrcal{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#14201b;border:1px solid var(--acc);border-radius:12px;padding:10px 12px;z-index:9;width:min(92%,360px);font-size:14px;display:grid;gap:6px}.hrcal span{color:var(--mute)}.hrcal em{font-style:normal;color:var(--ink);font-weight:700}.hrcal .row{display:flex;gap:6px}.hrcal input{flex:1;min-width:0;font-size:18px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#0e1512;color:var(--ink)}.lnk{background:none;border:0;color:var(--acc);text-decoration:underline;padding:0;font:inherit;cursor:pointer}
 .msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);background:#2a1a12;border:1px solid var(--acc);border-radius:12px;padding:10px 16px;z-index:9;max-width:92%;font-size:15px}
 .dim{opacity:.35;pointer-events:none}
 .diag{margin-top:10px;background:#0b1110;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:12px/1.45 ui-monospace,Menlo,monospace;color:#c9d3ce;word-break:break-all}.diag h4{margin:8px 0 2px;font:600 12px system-ui;color:var(--mute)}.diag b{color:var(--ink)}
@@ -413,8 +415,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <label>Vilopuls<input id="prest" type="number" inputmode="numeric" min="30" max="100"></label>
         <label>Vikt inkl. cykel (kg)<input id="pkg" type="number" inputmode="numeric" min="40" max="160"></label>
         <label>FTP, ungefär (W)<input id="pftp" type="number" inputmode="numeric" min="80" max="500"></label>
+        <label>Tröskelpuls (tom = räknas ut)<input id="plthr" type="number" inputmode="numeric" min="100" max="220"></label>
+        <label>Pulsläge: justera watt (%)<input id="hrk" type="number" inputmode="numeric" min="-40" max="40" step="5"></label>
         <label>Namn (visas i utmaningar)<input id="pname" type="text" maxlength="24" autocomplete="nickname"></label>
       </div>
+      <div class="ftpest"><span>Vet du inte din FTP? Välj det som passar bäst, så uppskattas den från vikten:</span><div class="row" id="ftpLv"></div></div>
+      <p class="note" id="hrprev"></p>
     </section>
     <section>
       <h2>Röst under passet</h2>
@@ -499,6 +505,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <script src="velodrome.js?v=20261226v"></script>
 <script src="drone.js?v=20261226v"></script>
 <script src="look.js?v=20261226v"></script>
+<div id="hrcal" class="hrcal hide"><b>Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. Håll jämnt en stund innan du skriver.</span>
+  <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
 <script src="app.js?v=20261226xl"></script>
 </body>
 </html>

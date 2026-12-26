@@ -428,7 +428,6 @@ async function run(id,field){
     const sv=Math.round(me.sv*100),D=$('draft'),on=sv>=8&&g<4.5;if(!ip){D.className='draft '+(on?'on':sv>=3?'slip':'off');D.innerHTML=`<span>${on&&wh?`Bakom ${wh.derny?'motorcykeln':esc(X.sur(wh))}`:sv>=3?'Håll hjulet!':wh?`Ingen lä · ${Math.round(g)} m fram`:'Du ligger först i vinden'}</span><b>${sv>=3?`−${sv} %`:'0 %'}</b><div class="db"><div style="width:${Math.min(100,me.sv/.3*100)}%"></div></div>`}
     X.marker();X.bigHud(big,bigL,lagC);
     draw(ev.n,String(left),ST.slice(0,5).map((r,i)=>[String(i+1),r.me?(S.name||'Du'):X.sur(r),val(r),r.me]));
-    X.crowd(R.hot?.34:.12);
     if(!ip&&R.t>50&&!quiet()){if(me.hold)X.ds('wheel',["Perfect. Sit on that wheel. Save everything.","Smooth and relaxed. Let them do the work."],70,1);else if(rk===1)X.ds('front',"You're on the front. Ease off a touch and let somebody else pull.",60,1)}
   };
   const C0=()=>derny&&derny.offT==null;

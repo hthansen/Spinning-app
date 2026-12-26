@@ -48,7 +48,8 @@ function hallEnv(){if(ENV)return ENV;ENV=X.canvasTex(512,256,(c,w,h)=>{c.fillSty
     c.fillStyle='#fff';for(let k=0;k<22;k++)c.fillRect(k*w/22+4,h*.2,9,h*.13);for(let k=0;k<12;k++)c.fillRect(k*w/12+8,h*.05,20,h*.05)});
   ENV.mapping=T3.EquirectangularReflectionMapping;return ENV}
 const FONT='"Barlow Condensed",Arial,sans-serif';
-function build(d,full){
+function build(d,full,gfx){
+  if(gfx)return HALL.build(X,d,full,{pt,at,ribbon,setV:v=>V=v,draw,LAP,HALF,IN,OUT,FLOOR,FONT});
   const scene=new T3.Scene();X.scene=scene;scene.background=lin('#15191c');scene.fog=new T3.Fog(lin('#1a1e21'),90,420);
   X.camera=new T3.PerspectiveCamera(60,1,.2,900);
   scene.add(new T3.HemisphereLight(0xfff4e4,0x8a6a48,.72));
@@ -118,7 +119,7 @@ function build(d,full){
 }
 // Skriver om tavlorna när innehållet har ändrats
 function draw(title='VELODROMEN',lap='',rows=[]){
-  if(!V)return;const k=title+lap+rows.map(r=>r.join()).join();if(k===V.key)return;V.key=k;
+  if(!V)return;if(V.led)V.led(title,lap,rows);const k=title+lap+rows.map(r=>r.join()).join();if(k===V.key)return;V.key=k;
   {const c=V.jumbo.c.getContext('2d');c.fillStyle='#080d12';c.fillRect(0,0,512,256);c.fillStyle='#ff6a2b';c.fillRect(0,0,512,54);c.fillStyle='#140a05';c.font=`700 42px ${FONT}`;c.textBaseline='middle';c.textAlign='left';c.fillText(title.toUpperCase(),16,30);c.textAlign='right';c.fillText(lap?lap+' VARV':'250 M',496,30);
     rows.slice(0,5).forEach(([n,name,v,me],i)=>{const y=78+i*38;c.font=`700 34px ${FONT}`;c.fillStyle=me?'#ff8a4a':'#f2f5f1';c.textAlign='left';c.fillText(n,16,y);c.fillText(name.slice(0,17),58,y);c.textAlign='right';c.fillText(v,496,y)});V.jumbo.t.needsUpdate=true}
   {const c=V.lap.c.getContext('2d');c.fillStyle='#0b0b0b';c.fillRect(0,0,128,128);c.fillStyle='#ffd200';c.font=`700 108px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(lap||'–',64,70);V.lap.t.needsUpdate=true}
@@ -134,24 +135,26 @@ function riders(rdt){
     if(r.outT!=null&&r.outT!==undefined&&R.t-r.outT>3){v.g.visible=false;continue}
     const s=phys(r),f=at(s),p=pt(s,r.u);v.g.position.copy(p);
     const du=clamp((r.u-(r.uP??r.u))/Math.max(rdt,.001)/Math.max(4,r.v),-.25,.25);r.uP=r.u;r.duS=(r.duS||0)+(du-(r.duS||0))*Math.min(1,rdt*5);
-    v.g.rotation.set(0,Math.atan2(f.tx,-f.ty)-r.duS,0);v.g.visible=!(r.me&&S.cam===3&&!R.done);
+    v.g.rotation.set(0,Math.atan2(f.tx,-f.ty)-r.duS,0);v.g.visible=!(r.me&&S.cam===3&&!R.done)&&!(!r.me&&S.cam===0&&cam.position.distanceTo(p)<2.6);
     const lean=-Math.atan(r.v*r.v*f.k/9.81);r.lean=(r.lean||0)+(lean-(r.lean||0))*Math.min(1,rdt*8);
     if(r.derny){v.bodyG.rotation.z=r.lean;continue}
     const w=r.me?(R.P||0)/S.pftp:(r.P||0)/(r.ftp||1),want=r.v>.5&&(w>1.35||r.v<6&&w>.9)?1:0;
     r.st=(r.st||0)+(want-(r.st||0))*Math.min(1,rdt*2.5);r.dr=(r.dr||0)+(clamp((r.v-6)/4,0,1)*(1-r.st)-(r.dr||0))*Math.min(1,rdt*2);
     v.bodyG.rotation.x=0;v.bodyG.rotation.z=r.lean+Math.sin(v.phase)*(.01+.075*r.st);
-    v.phase+=(r.cad??(r.v>.5?90:0))/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);
+    v.phase+=(r.cad??(r.v>.5?90:0))/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);
     if(v.label){const dd=cam.position.distanceTo(v.g.position);v.label.visible=dd<45&&dd>(S.cam===3?3:8)&&near.has(r)}
   }
+  if(V&&V.frame)V.frame(rdt,R);
   // blixtar i publiken när det närmar sig mål
   if(V&&V.fl){V.flash-=rdt;if(V.flash<0){V.flash=.09;const on=!X.CALM&&R.kind==='race'&&!R.paused&&rnd()<(R.hot?.7:.15);V.fl.visible=on;if(on&&V.seats.length){const a=V.fl.geometry.attributes.position;for(let i=0;i<6;i++){const q=V.seats[Math.floor(rnd()*V.seats.length)];a.setXYZ(i,q.x,q.y,q.z)}a.needsUpdate=true}}}
 }
-let cP=null,cL=null,cR=0,cN=-1;
+let cP=null,cL=null,cR=0,cN=-1,side=0;
 function camera(dt){
   const R=X.R,S=X.S,me=R.me,cam=X.camera,s=phys(me),u=me.u??.35,f=at(s);let tgt,look,roll=0;const lean=-(me.lean||0);
   const kp=(a,b,h)=>pt(a,Math.max(-3,b),h);
   if(S.cam===3){const h=1.5+.1*(me.st||0),b=me.v3d.bodyG.rotation.z;tgt=pt(s+.25,u);const ox=f.ty,oz=f.tx;tgt.x+=ox*Math.sin(b)*h;tgt.z+=oz*Math.sin(b)*h;tgt.y+=Math.cos(b)*h;look=pt(s+13,Math.max(.3,u*.8),1);roll=lean*.8}
-  else if(S.cam===0){tgt=kp(s-6.6,u+.5,2.15);look=kp(s+5,u*.8,1);roll=lean*.42}
+  else if(S.cam===0){ // ligger någon på ditt hjul flyttar kameran utåt och uppåt så att du syns
+    const beh=R.all.some(r=>{const g=ahead(me,r);return r!==me&&!r.done&&g>.5&&g<8.5&&Math.abs((r.u??.35)-u)<1.6});side+=((beh?1:0)-side)*(1-Math.exp(-dt*1.4));tgt=kp(s-6.6,u+.5+side*1.5,2.15+side*.75);look=kp(s+5,u*.8,1);roll=lean*.42}
   else if(S.cam===1){tgt=pt(s+5,-6.5);tgt.y=1.7;look=kp(s+.6,u,.9)}
   else{tgt=pt(s-24,OUT);tgt.y=11;tgt.multiplyScalar(1);look=kp(s+16,1,0)}
   if(!cP||cN!==S.cam||X.camReset||cP.distanceTo(tgt)>40){cP=tgt.clone();cL=look.clone();cR=roll;cN=S.cam;X.camReset=false}
@@ -162,7 +165,7 @@ function camera(dt){
   cam.position.copy(cP);if(!X.CALM&&S.cam!==2&&!R.paused){const t=performance.now()/1000;cam.position.y+=Math.sin(t*33)*.004*clamp(me.v/12,0,1)}
   cam.lookAt(cL);cam.rotateZ(cR+(X.CALM?0:Math.sin(me.v3d.phase||0)*.01*(me.st||0)));
   const fov=(S.cam===3?72:S.cam===2?50:62)+(X.CALM||S.cam===2?0:clamp((me.v-6)/9,0,1)*13),n=cam.fov+(fov-cam.fov)*Math.min(1,dt*1.5);if(Math.abs(n-cam.fov)>.02){cam.fov=n;cam.updateProjectionMatrix()}
-  const p=pt(s,u);X.sun.position.set(p.x-5,p.y+24,p.z+4);X.sun.target.position.copy(p);
+  const p=pt(s,u);if(V&&V.sun)return V.sun(s,u);X.sun.position.set(p.x-5,p.y+24,p.z+4);X.sun.target.position.copy(p);
 }
 
 /* ---------- banan uppifrån i stället för höjdprofil, och varvräknare ---------- */

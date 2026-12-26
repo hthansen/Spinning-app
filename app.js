@@ -760,7 +760,7 @@ function buildWorld(id,course,A,gfx){
   const d=routeData[id]; // hela vägen byggs alltid, loppet kan använda en del av den eller flera varv
   setSurf(id);
   initRenderer();GFX.off(renderer);W.gfx=null;W.velo=false;DRONE.clear();
-  if(d.velo){VELO.build(d,S.mode==='race');VELO.resetCam();resize();return}
+  if(d.velo){VELO.build(d,S.mode==='race',gfx);VELO.resetCam();resize();return}
   scene=new THREE.Scene();
   const horizon=new THREE.Color(0xcfdde6);
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
@@ -1376,10 +1376,10 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
-  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent='Laddar människor och träd …';await GFX.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load())}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
   buildWorld(id,d,A,gfx);
-  camPos=null;$('lightb').classList.toggle('hide',!gfx);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();
+  camPos=null;$('lightb').classList.toggle('hide',!gfx||!!d.velo);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();
   return d;
 }
 function adjust(dir){if(!R)return;
@@ -2071,7 +2071,7 @@ function finishStage(){
 
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
 VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[1]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
-  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,crowd,cheer,makeRider,mergeGeos,canvasTex,marker:drawProfileMarker,
+  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,crowd,cheer,makeRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});
 routeData.velodrom=VELO.course(20);

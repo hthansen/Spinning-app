@@ -553,7 +553,7 @@ function renderSetup(){
    .map(([k,n,d])=>`<button class="goal" data-s="${k}" aria-pressed="${S.src===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('bleBox').classList.toggle('hide',S.src==='demo');
   $('devs').innerHTML=sensor.devs.map(n=>`<span>${esc(n)}</span>`).join('');
-  $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). Watten räknas fram från din vilopuls, maxpuls och FTP i profilen, så håll dem aktuella. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
+  $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). När rutan nedan visar en grön bock är du klar att köra. Watten räknas fram från din puls och profilen; tryck på wattrutan under passet för att rätta den mot cykelns skärm. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
   ['pmax','prest','pkg','pftp','pname','plthr','hrk'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=k==='plthr'&&!S.plthr?'':(S[key]??0)});
   $('plthr').placeholder='auto: '+lthr();
   $('ftpLv').innerHTML=FTPLV.map(([n,w])=>{const v=Math.round(w*(S.pkg-8)/5)*5;return `<button class="vbtn" data-ftplv="${v}" aria-pressed="${S.pftp===v}">${n}<small> ${v} W</small></button>`}).join('');
@@ -697,7 +697,9 @@ const diag={lines:[],ch:{}};
 const hex=v=>{let o=[];for(let i=0;i<Math.min(v.byteLength,20);i++)o.push(v.getUint8(i).toString(16).padStart(2,'0'));return o.join(' ')};
 function dlog(t){diag.lines.push(new Date().toLocaleTimeString('sv-SE')+' '+t);if(diag.lines.length>30)diag.lines.shift();renderDiag()}
 function renderDiag(){const el=$('diag');if(!el||S.src==='demo')return;
-  const live=`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
+  const hrOnly=fresh('hr')&&!fresh('power')&&(S.src==='hr'||!fresh('cad'));
+  const live=hrOnly?`<div class="okline">✓ Pulsen är ansluten: <b>${sensor.hr} slag</b>. Klart att köra!</div><div>Watt räknas fram från pulsen: nu cirka <b>${Math.round(hrWatt(sensor.hr))} W</b>. Kadens behövs inte.</div>`
+    :`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
   const chs=Object.entries(diag.ch).map(([k,c])=>`<div>${esc(k)}: <b>${c.n}</b> st${c.last?' · '+c.last:''}</div>`).join('');
   el.innerHTML=`<div>${live}</div>${chs?'<h4>Data från enheterna</h4>'+chs:''}${diag.lines.length?'<h4>Logg</h4>'+diag.lines.slice(-14).map(l=>`<div>${esc(l)}</div>`).join(''):''}`;
   el.classList.toggle('hide',!sensor.devs.length&&!diag.lines.length)}
@@ -743,7 +745,7 @@ async function connectBLE(all){
     if(!got.size)dlog('Inga standardtjänster för watt, kadens eller puls hittades.');
     if(cp){try{await cp.writeValue(new Uint8Array([0x00]));dlog('FTMS: begärde kontroll');await new Promise(r=>setTimeout(r,300));await cp.writeValue(new Uint8Array([0x07]));dlog('FTMS: start skickad')}catch(e){dlog('FTMS-kontroll: '+emsg(e))}}
     sensor.devs.push(`${name}: ${[...got].join(', ')||'ingen data'}`);
-    toast(got.size?'Ansluten: '+name+(got.has('puls')&&got.size===1?'. Pulsen syns under Live.':'. Trampa så syns watt och kadens under Live.'):'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
+    toast(got.size?'Ansluten: '+name+(got.has('puls')&&got.size===1?'. Pulsen är ansluten, klart att köra!':'. Trampa så syns watt och kadens under Live.'):'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
     setTimeout(()=>{const tot=Object.entries(diag.ch).filter(([k])=>k.startsWith(name.slice(0,14))).reduce((a,[,c])=>a+c.n,0);dlog(tot?`${tot} paket mottagna från ${name}`:`Inga paket från ${name} på 8 s. `+(got.has('puls')?'Fukta bandets elektroder och sätt det på bröstet.':'Trampa och kontrollera att konsolen är i Bluetooth-läge.'))},8000);
   }catch(e){toast('Ingen enhet ansluten: '+emsg(e));dlog('Fel: '+emsg(e))}
 }

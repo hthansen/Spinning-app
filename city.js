@@ -472,7 +472,10 @@ oslo(){
   const FR=X.C.fr||{},gold=GOLD(),white=lam(0xf4f4f0),stone=lam(0xb3aca0),granite=lam(0xa39d94),bronze=lam(0x4d6a5e),cu=lam(0x7fae9b),dk=lam(0x3a4147),glass=lam(0xa8c6d2),wood=lam(0xb98a55),glow=new T3.MeshBasicMaterial({color:0xffe9a0}),hm=X.hmin;
   const at=(g,la,lo,rot,y)=>put(g,la,lo,rot,y);
   // Operaen: marmortaket som reser sig ur fjorden
-  if(FR.opera){const o=FR.opera,P=o.p,pos=[],y=.5-hm,v=i=>[P[i*3],P[i*3+2]+y,-P[i*3+1]];for(let i=0;i<o.t.length;i++)pos.push(...v(o.t[i]));for(let i=0;i<o.n;i++){const a=v(i),b=v((i+1)%o.n);pos.push(a[0],-1,a[2],b[0],-1,b[2],...b,a[0],-1,a[2],...b,...a)}
+  if(FR.opera){const o=FR.opera,P=[...o.p],pos=[],y=.5-hm,v=i=>[P[i*3],P[i*3+2]+y,-P[i*3+1]];
+    { // 25 cm innanför husen i kartdatan, annars ligger väggarna i samma plan och flimrar
+      const Q=Array.from({length:o.n},(_,i)=>[P[i*3],P[i*3+1]]);let ar=0;Q.forEach((a,i)=>{const b=Q[(i+1)%o.n];ar+=a[0]*b[1]-b[0]*a[1]});inset(Q,ar>0?.25:-.25).forEach((q,i)=>{P[i*3]=q[0];P[i*3+1]=q[1]})}
+    for(let i=0;i<o.t.length;i++)pos.push(...v(o.t[i]));for(let i=0;i<o.n;i++){const a=v(i),b=v((i+1)%o.n);pos.push(a[0],-1,a[2],b[0],-1,b[2],...b,a[0],-1,a[2],...b,...a)}
     const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(pos,3));g.computeVertexNormals();const m=new T3.Mesh(g,lam(0xf1f1ec,{side:T3.DoubleSide}));m.castShadow=m.receiveShadow=true;X.scene.add(m);
     // linjespel i marmorn och folk som promenerar på taket
     const hf=(x)=>{const a=xy(0,10.75095)[0],b=xy(0,10.75330)[0];return y+.7+16.3*Math.min(1,Math.max(0,(x-a)/(b-a)))};for(let k=0;k<46;k++){const[x,yy]=xy(59.90705+rnd()*.0010,10.75110+rnd()*.0011),s=statue(1.75,lam([0xd8432f,0x2f5f86,0xe9b73c,0x333333,0xf2eee2][k%5]));s.position.set(x,hf(x),-yy);s.scale.set(1.3,1,1.3);X.scene.add(s)}}

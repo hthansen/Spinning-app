@@ -268,8 +268,8 @@ async function run(id,field){
   X.TOUR={rt:{name:evn,stages:['velodrom'],fmt:['bana']},stage:0,field:[],gc:{},velo:true};
   await X.enterRide('velodrom','race',d,false);
   const scene=X.scene,hrCap=x=>X.hrMode()?1+(x-1)*.6:x,pay=id==='points'||id==='tempo',ip=id==='ip',kei=id==='keirin';
-  const me={name:'Du',me:true,dist:0,v:0,m:S.pkg,ftp:S.pftp,wp:20000,wbal:20000,sv:0,u:.35,team:['#ff6a2b','#222222'],lg:0,pts:0,L:-1,type:'all'};
-  me.v3d=X.makeRider('#ff6a2b',0x222222,null);scene.add(me.v3d.g);
+  const me={name:'Du',me:true,dist:0,v:0,m:S.pkg,ftp:S.pftp,wp:20000,wbal:20000,sv:0,u:.35,team:LOOK.team(),lg:0,pts:0,L:-1,type:'all'};
+  me.v3d=X.myRider();scene.add(me.v3d.g);
   const ai=field.map((f,i)=>{const T=X.TY(f),r={...f,dist:0,v:0,wbal:f.wp,lg:0,pts:0,L:-1,sv:0,u:.35,ub:.25+rnd()*.35,form:1+clamp(X.gauss()*.025,-.055,.055),mood:.5+rnd(),cda:CDA*Math.pow(f.kg/Math.max(45,S.pkg-8),.75),ph:rnd()*6,state:'pace',until:0,swing:0,pullT:0,pullMax:14+rnd()*16,cad:92,sprF:.9+rnd()*.18,attacks:0,launch:.7+rnd()*1.7,kick:0};
     r.v3d=X.makeRider(r.team[0],new T3.Color(r.team[1]).getHex(),X.sur(r));scene.add(r.v3d.g);return r});
   if(last){me.pts=OM.pts.Du;ai.forEach(r=>r.pts=OM.pts[r.name]||0)}
@@ -431,7 +431,6 @@ async function run(id,field){
     const sv=Math.round(me.sv*100),D=$('draft'),on=sv>=8&&g<4.5;if(!ip){D.className='draft '+(on?'on':sv>=3?'slip':'off');D.innerHTML=`<span>${on&&wh?`Bakom ${wh.derny?'motorcykeln':esc(X.sur(wh))}`:sv>=3?'Håll hjulet!':wh?`Ingen lä · ${Math.round(g)} m fram`:'Du ligger först i vinden'}</span><b>${sv>=3?`−${sv} %`:'0 %'}</b><div class="db"><div style="width:${Math.min(100,me.sv/.3*100)}%"></div></div>`}
     X.marker();X.bigHud(big,bigL,lagC);
     draw(ev.n,String(left),ST.slice(0,5).map((r,i)=>[String(i+1),r.me?(S.name||'Du'):X.sur(r),val(r),r.me]));
-    X.crowd(R.hot?.34:.12);
     if(!ip&&R.t>50&&!quiet()){if(me.hold)X.ds('wheel',["Perfect. Sit on that wheel. Save everything.","Smooth and relaxed. Let them do the work."],70,1);else if(rk===1)X.ds('front',"You're on the front. Ease off a touch and let somebody else pull.",60,1)}
   };
   const C0=()=>derny&&derny.offT==null;

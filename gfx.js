@@ -17,7 +17,7 @@ const LIGHT={
  regn:{n:'Regn',i:'🌧️',az:200,el:40,hor:[.60,.65,.69],top:[.40,.45,.51],glow:[.7,.72,.75],sun:[.85,.92,1],si:.22,sky:[.78,.86,.96],gnd:[.36,.37,.38],hi:.84,fog:.0021,cl:1,cc:[.62,.66,.70],night:.62,wet:1,rain:1,exp:1.02}};
 const KEYS=['si','hi','fog','cl','night','wet','rain','exp'],COLS=['hor','top','glow','sun','sky','gnd','cc'];
 let cur=null,tgt=null,name='dag';
-const U={uSunD:{value:null},uSunC:{value:null},uHor:{value:null},uTop:{value:null},uGlow:{value:null},uCc:{value:null},uCl:{value:.4},uNight:{value:0},uWet:{value:0},uRain:{value:0},uT:{value:0},uLin:{value:0},uEnv:{value:null},uNoise:{value:null},uCam:{value:null},uR:{value:110}};
+const U={uSunD:{value:null},uSunC:{value:null},uHor:{value:null},uTop:{value:null},uGlow:{value:null},uCc:{value:null},uCl:{value:.4},uNight:{value:0},uWet:{value:0},uRain:{value:0},uT:{value:0},uLin:{value:0},uEnv:{value:null},uEnv0:{value:null},uMix:{value:1},uNoise:{value:null},uCam:{value:null},uR:{value:110}};
 const dirOf=l=>{const a=l.az*Math.PI/180,e=l.el*Math.PI/180;return V(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e))}; // öst = +x, norr = -z
 const flat=l=>({...l,d:dirOf(l).toArray()});
 function setLight(k,now){name=LIGHT[k]?k:'dag';tgt=flat(LIGHT[name]);if(now||!cur){cur=JSON.parse(JSON.stringify(tgt));if(active)applyLight()}return LIGHT[name]}
@@ -52,10 +52,10 @@ async function load(){
 const wants=(id,S)=>ROUTES_ON.includes(id)&&S.gfx!=='off';
 
 /* ---------- kvalitet ---------- */
-const LV=[{pr:1.75,sh:2048,sr:75,env:1,R:115,pn:210,pr2:46},{pr:1.4,sh:1024,sr:58,env:3,R:85,pn:130,pr2:30},{pr:1.05,sh:1024,sr:44,env:10,R:58,pn:70,pr2:18}];
+const LV=[{pr:1.75,sh:2048,sr:75,env:4,R:115,pn:210,pr2:46},{pr:1.4,sh:1024,sr:58,env:4,R:85,pn:130,pr2:30},{pr:1.05,sh:1024,sr:44,env:8,R:58,pn:70,pr2:18}];
 const perf={t:0,n:0,skip:0};
 function setLevel(n){lvl=clamp(n,0,2);if(!active)return;const L=LV[lvl],r=X.renderer;r.setPixelRatio(Math.min(L.pr,devicePixelRatio));X.resize();
-  const s=X.sun.shadow;if(s.mapSize.x!==L.sh){s.mapSize.set(L.sh,L.sh);if(s.map){s.map.dispose();s.map=null}}const c=s.camera;c.left=c.bottom=-L.sr;c.right=c.top=L.sr;c.near=1;c.far=900;c.updateProjectionMatrix();U.uR.value=L.R;X.fillAt=null}
+  const s=X.sun.shadow;if(s.mapSize.x!==L.sh){s.mapSize.set(L.sh,L.sh);if(s.map){s.map.dispose();s.map=null}}const c=s.camera;c.left=c.bottom=-L.sr;c.right=c.top=L.sr;c.near=1;c.far=900;c.updateProjectionMatrix();U.uR.value=L.R;X.fillAt=null;X.cube.full=true}
 // Auto: mäter bildfrekvensen och går ner ett steg när telefonen inte hinner med
 function measure(rdt,paused){if(!auto||paused||document.hidden||lvl>1)return;if(perf.skip>0){perf.skip-=rdt;return}perf.t+=rdt;perf.n++;if(perf.t<4)return;
   const f=perf.n/perf.t;perf.t=perf.n=0;if(f<40){setLevel(lvl+1);perf.skip=3;try{localStorage.setItem('spin-gfxl',lvl)}catch(e){}}}
@@ -64,7 +64,7 @@ function measure(rdt,paused){if(!auto||paused||document.hidden||lvl>1)return;if(
 function off(renderer){ // tillbaka till den gamla grafiken
   if(!active)return;active=false;cur=null;renderer.toneMappingExposure=1.05;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));
   // släpp grafikminnet, annars växer det för varje pass
-  if(X){X.cube.rt.dispose();if(X.sun.shadow.map)X.sun.shadow.map.dispose();X.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();for(const m of o.material?[].concat(o.material):[]){if(m.map)m.map.dispose();m.dispose()}})}
+  if(X){X.cube.rts.forEach(t=>t.dispose());if(X.sun.shadow.map)X.sun.shadow.map.dispose();X.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();for(const m of o.material?[].concat(o.material):[]){if(m.map)m.map.dispose();m.dispose()}})}
   riders.length=0;X=null}
 function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,routeFrame,resize}
   T=window.THREE;X=ctx;active=true;seed=77;riders.length=0;
@@ -84,7 +84,7 @@ function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,
   X.hemi=new T.HemisphereLight(0xffffff,0x444444,.6);X.scene.add(X.hemi);
   X.sun=new T.DirectionalLight(0xffffff,1);X.sun.castShadow=true;X.sun.shadow.bias=-.0006;X.sun.shadow.normalBias=.05;X.sun.shadow.radius=1.6;X.scene.add(X.sun);X.scene.add(X.sun.target);
   // speglingar: en liten kubkarta runt cyklisten, en sida i taget
-  const rt=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),cc=new T.CubeCamera(1,120000,rt);cc.children.forEach(c=>{c.layers.set(1);c.up.copy(c.up)});X.scene.add(cc);X.cube={rt,cc,k:0,f:0,full:true};U.uEnv.value=rt.texture;
+  const rts=[0,1,2].map(()=>new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})),cc=new T.CubeCamera(1,120000,rts[0]);cc.children.forEach(c=>{c.layers.set(1);c.up.copy(c.up)});X.scene.add(cc);X.cube={rts,cc,k:0,full:true,solo:true};U.uEnv.value=U.uEnv0.value=rts[0].texture;
   const S=X.S;auto=S.gfx!=='hi'&&S.gfx!=='lo';let l=0;if(auto)try{l=+(localStorage.getItem('spin-gfxl')||0)}catch(e){}lvl=S.gfx==='hi'?0:S.gfx==='lo'?2:l;perf.t=perf.n=0;perf.skip=6;
   cur=null;pick(S.light);applyLight();
   return X}
@@ -96,7 +96,7 @@ function ready(course){
   setLevel(lvl)}
 
 /* ---------- material som speglar ---------- */
-const GLSL_U='uniform samplerCube uEnv;uniform sampler2D uNoise;uniform vec3 uSunD,uSunC,uHor;uniform float uNight,uWet,uRain,uT;varying vec3 vWp;\n';
+const GLSL_U='uniform samplerCube uEnv,uEnv0;uniform float uMix;uniform sampler2D uNoise;uniform vec3 uSunD,uSunC,uHor;uniform float uNight,uWet,uRain,uT;varying vec3 vWp;\nvec3 envAt(vec3 d,float l){return mix(textureLod(uEnv0,d,l).rgb,textureLod(uEnv,d,l).rgb,uMix);}\n';
 const hook=(m,key,frag,vert)=>{const prev=m.onBeforeCompile;m.customProgramCacheKey=()=>'gfx-'+key;m.onBeforeCompile=(sh,r)=>{prev&&prev(sh,r);Object.assign(sh.uniforms,U);
     if(!/varying vec3 vWp/.test(sh.vertexShader))sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     if(vert)sh.vertexShader=vert(sh.vertexShader);sh.fragmentShader=GLSL_U+frag(sh.fragmentShader,sh)};return m};
@@ -110,22 +110,23 @@ function water(m,maskImg){
       vec2 rp=((a-.5)*.9+(b-.5)*.7+(c-.5)*(.5+uRain*.9)/(1.0+far*.02))*(.34/(1.0+far*.0025));
       vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.03+.97*pow(1.0-max(dot(-vd,nn),0.0),4.2);
       vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)+.07;
-      vec3 env=textureLod(uEnv,rd,1.0+uRain*1.5).rgb;
+      vec3 env=envAt(rd,1.0+uRain*1.5);
       vec3 wc=mix(vec3(.010,.045,.060)+pow(uHor,vec3(2.2))*.05,env*.88,min(.80,fr));
       wc+=uSunC*pow(max(dot(rd,uSunD),0.0),260.0)*2.2*(1.0-uRain);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,wc,wm);}`)})}
+// Slumptalet per ruta räknas en gång per hus (flat) och tonas bort när rutorna blir mindre än några bildpunkter, annars blinkar de
 // glasrutor: speglar gatan och himlen, tända rum på kvällen. mask = var i fasadbilden det är glas
 function glass(m,mask,shop){
-  return hook(m,shop?'butik':'glas',(f,sh)=>{sh.uniforms.gMask={value:mask};return'uniform sampler2D gMask;\n'+f.replace('#include <output_fragment>',`#include <output_fragment>
+  return hook(m,shop?'butik':'glas',(f,sh)=>{sh.uniforms.gMask={value:mask};return'uniform sampler2D gMask;flat varying float vHus;\n'+f.replace('#include <output_fragment>',`#include <output_fragment>
     float gm=texture2D(gMask,vUv).r;
     if(gm>.02){vec3 vd=normalize(vWp-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);
-      vec2 cell=floor(vUv*vec2(${shop?'8.0,1.0':'4.0,4.0'})+vec2(.0));float h=fract(sin(dot(cell,vec2(12.9898,78.233))+dot(floor(vColor.rgb*40.0+.5),vec3(3.77,9.13,5.31)))*43758.5);
-      vec3 rn=normalize(wn+(vec3(fract(h*7.1),fract(h*13.7),fract(h*29.3))-.5)*.05);vec3 rd=reflect(vd,rn);
-      float fr=.16+.84*pow(1.0-max(dot(-vd,wn),0.0),3.0);vec3 env=textureLod(uEnv,rd,.6).rgb;
+      vec2 cu=vUv*vec2(${shop?'8.0,1.0':'4.0,4.0'}),cell=floor(cu),cw=fwidth(cu);float h=fract(sin(dot(cell,vec2(12.9898,78.233))+vHus)*43758.5),nara=1.0-smoothstep(.18,.45,max(cw.x,cw.y));
+      vec3 rn=normalize(wn+(vec3(fract(h*7.1),fract(h*13.7),fract(h*29.3))-.5)*.05*nara);vec3 rd=reflect(vd,rn);
+      float fr=.16+.84*pow(1.0-max(dot(-vd,wn),0.0),3.0);vec3 env=envAt(rd,.6);
       vec3 g=mix(gl_FragColor.rgb*.75,env*.95,fr*.85)+uSunC*pow(max(dot(rd,uSunD),0.0),240.0)*1.6;
-      float on=step(${shop?'.12':'.60'},h)*uNight;g=mix(g,vec3(.95,.50,.17)*(.75+.5*fract(h*17.0)),on*(${shop?'.75':'.35+.45*fract(h*5.3)'}));
+      float on=mix(${shop?'.88':'.40'},step(${shop?'.12':'.60'},h),nara)*uNight;g=mix(g,vec3(.95,.50,.17)*(.75+.5*mix(.5,fract(h*17.0),nara)),on*(${shop?'.75':'.35+.45*mix(.5,fract(h*5.3),nara)'}));
       gl_FragColor.rgb=mix(gl_FragColor.rgb,g,gm);}
-    gl_FragColor.rgb*=1.0-uWet*.12;`)})}
+    gl_FragColor.rgb*=1.0-uWet*.12;`)},v=>'flat varying float vHus;\n'+v.replace('#include <project_vertex>','#include <project_vertex>\nvHus=dot(floor(color.rgb*40.0+.5),vec3(3.77,9.13,5.31));'))}
 // gatan: blöt i regn med spegelblanka fläckar, ljuspölar under lyktorna (stolpar var 32:a meter)
 function road(m){
   return hook(m,'gata',f=>f.replace('#include <output_fragment>',`#include <output_fragment>
@@ -136,7 +137,7 @@ function road(m){
       float pd=smoothstep(.50,.74,n)*uWet;vec2 rp=(texture2D(uNoise,vWp.xz*.9+uT*.35).rg-.5)*(.03+.10*uRain)*(1.0-.4*pd);
       vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.04+.96*pow(1.0-max(dot(-vd,nn),0.0),4.0);vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)*.8+.02;
       gl_FragColor.rgb*=mix(1.0,mix(.60,.42,pd),uWet);
-      vec3 env=mix(textureLod(uEnv,rd,3.6).rgb*.55,textureLod(uEnv,rd,1.6).rgb*.80,pd);gl_FragColor.rgb=mix(gl_FragColor.rgb,env,min(.62,fr*(.5+.5*pd))*uWet);}}`))}
+      vec3 env=mix(envAt(rd,3.6)*.55,envAt(rd,1.6)*.80,pd);gl_FragColor.rgb=mix(gl_FragColor.rgb,env,min(.62,fr*(.5+.5*pd))*uWet);}}`))}
 
 /* ---------- träd ---------- */
 const FADE='float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));';
@@ -365,11 +366,20 @@ function rider(c1,c2,nm,polka){
 function sunAt(x,y,z){ // skuggkartan flyttas i hela rutor så att kanterna inte kryper
   const L=LV[lvl],s=X.sun,d=U.uSunD.value,tx=2*L.sr/L.sh,r=num.r||(num.r=V()),u=num.u||(num.u=V()),p=num.p||(num.p=V());
   r.set(0,1,0).cross(d).normalize();u.copy(d).cross(r);p.set(x,y,z);const a=p.dot(r),b=p.dot(u);p.addScaledVector(r,Math.round(a/tx)*tx-a).addScaledVector(u,Math.round(b/tx)*tx-b);s.target.position.copy(p);s.position.copy(p).addScaledVector(d,430)}
+// Tre kubkartor: två visas och tonas mjukt över medan den tredje ritas klar, en sida i taget från samma punkt.
+// Visas en halvklar karta hoppar speglingen i alla fönster, och det syns som flimmer på husen.
+const SIDES=[0,1,2,4,5]; // golvet (sida 3) behövs aldrig
 function cubeStep(cam,all){
-  const C=X.cube,r=X.renderer,L=LV[lvl];if(!all&&C.k++%L.env)return;C.cc.position.set(cam.x,Math.max(cam.y,2.5),cam.z);C.cc.updateMatrixWorld();
-  const rt=r.getRenderTarget(),tm=r.toneMapping,au=r.shadowMap.autoUpdate,fc=X.scene.fog.color.clone(),vis=riders.map(v=>v.g.visible);U.uEnv.value=num.noEnv;U.uLin.value=1;X.sky.position.copy(C.cc.position);X.scene.fog.color.setRGB(...cur.hor.map(v=>v**2.2));r.toneMapping=T.NoToneMapping;if(!all)r.shadowMap.autoUpdate=false;
-  for(let n=0;n<(all?6:1);n++){r.setRenderTarget(C.rt,C.f);r.render(X.scene,C.cc.children[C.f]);C.f=(C.f+1)%6;if(C.f===3)C.f=4;r.shadowMap.autoUpdate=false} // golvet (sida 3) behövs aldrig
-  r.setRenderTarget(rt);r.toneMapping=tm;r.shadowMap.autoUpdate=au;X.scene.fog.color.copy(fc);U.uLin.value=0;U.uEnv.value=C.rt.texture}
+  const C=X.cube,r=X.renderer,E=LV[lvl].env,N=SIDES.length*E;
+  if(!all&&C.k>=N){C.rts.push(C.rts.shift());C.k=0;C.solo=false} // den färdiga kartan börjar tonas in, den äldsta blir ny arbetsyta
+  const[old,now,work]=C.rts;U.uMix.value=all?1:C.k/N;
+  if(all||C.k%E===0){
+    if(all||!C.k)C.cc.position.set(cam.x,Math.max(cam.y,2.5),cam.z);C.cc.updateMatrixWorld();
+    const rt=r.getRenderTarget(),tm=r.toneMapping,au=r.shadowMap.autoUpdate,fc=X.scene.fog.color.clone();U.uEnv.value=U.uEnv0.value=num.noEnv;U.uLin.value=1;X.sky.position.copy(C.cc.position);X.scene.fog.color.setRGB(...cur.hor.map(v=>v**2.2));r.toneMapping=T.NoToneMapping;if(!all)r.shadowMap.autoUpdate=false;
+    for(const f of all?SIDES:[SIDES[C.k/E]]){r.setRenderTarget(all?now:work,f);r.render(X.scene,C.cc.children[f]);r.shadowMap.autoUpdate=false}
+    r.setRenderTarget(rt);r.toneMapping=tm;r.shadowMap.autoUpdate=au;X.scene.fog.color.copy(fc);U.uLin.value=0}
+  if(all){C.k=0;C.solo=true}else C.k++;
+  U.uEnv.value=now.texture;U.uEnv0.value=(C.solo?now:old).texture}
 function frame(camera,me,rdt,paused){
   if(!active)return;measure(rdt,paused);U.uT.value=performance.now()/1000%3600;const c=camera.position;U.uCam.value.copy(c);
   if(cur&&tgt){let ch=false;const k=1-Math.exp(-rdt*1.6);for(const q of KEYS){const d=tgt[q]-cur[q];if(Math.abs(d)>1e-5){cur[q]+=d*k;ch=true}}for(const q of[...COLS,'d'])for(let i=0;i<3;i++)cur[q][i]+=(tgt[q][i]-cur[q][i])*k;if(ch||X.cube.full)applyLight()}

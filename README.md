@@ -25,3 +25,5 @@ Etapplopp: `TPROF` bestämmer vilka etapptyper som ingår (blandat, platt, kuper
 Landsvägsrutter utan hus (Cauberg, Annecysjön) byggs med `python tools/vag/build.py <rutt> data` (kräver rasterio, pyarrow, shapely, pillow, numpy och requests).
 
 Ny grafik (`gfx.js`, än så länge bara Stockholm, se `ROUTES_ON`): människor, träd, cyklister, ljus och väder. Ljuslägena ligger i `LIGHT`, kvalitetsnivåerna i `LV`. `S.gfx` är `auto`, `hi`, `lo` eller `off` (den gamla grafiken). Vatten, fönster och blöt väg speglar en liten kubkarta runt cyklisten som ritas om en sida i taget. Modellerna i `data/folk.*` och `data/trad.*` byggs av `tools/folk/build.mjs`. Licenser: `data/LICENSER-grafik.md`.
+
+Mark och hus i samma läge: `mark.js` ritar väg, kantsten, trottoarer fram till husväggen, gatsten i Gamla stan och fasadernas fönsterdjup med sju fototexturer (`data/mark.webp`, `data/markh.webp`, byggda av `tools/mark/build.py`). Lister, markiser, balkonger och stuprör byggs i `city.js` för husen närmast vägen.

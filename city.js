@@ -38,14 +38,14 @@ let GM=null;const gmask=(w,h)=>{if(!X.gfx)return null;const c=document.createEle
 const gtex=(g,k)=>{if(!g)return;const t=new T3.CanvasTexture(g.canvas);t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=4;TX['m'+k]=t};
 function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att husets färg bestämmer
   if(TX[kind])return TX[kind];
-  const S=512,q=S/4;GM=gmask(S,S);
-  const t=X.canvasTex(S,S,(c)=>{
+  const S=512,q=S/4,Z=X.gfx?2:1;GM=gmask(S,S);
+  const t=X.canvasTex(S*Z,S*Z,(c)=>{if(Z>1)c.scale(Z,Z);
     c.fillStyle='#fff';c.fillRect(0,0,S,S);
-    for(let k=0;k<2600;k++){c.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,255,255'},${rnd()*.05})`;c.fillRect(rnd()*S,rnd()*S,2+rnd()*9,2+rnd()*9)}
+    for(let k=0;k<(X.gfx?0:2600);k++){c.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,255,255'},${rnd()*.05})`;c.fillRect(rnd()*S,rnd()*S,2+rnd()*9,2+rnd()*9)}
     const glass=(x,y,w,h)=>{const g=c.createLinearGradient(x,y,x+w*.6,y+h);const lit=rnd()<.1;const m=kind===4;g.addColorStop(0,lit?'#d9b878':m?'#a9c6d6':'#6f8799');g.addColorStop(.5,lit?'#b98f50':m?'#6f91a5':'#33434f');g.addColorStop(1,m?'#4b6779':'#1f2a33');c.fillStyle=g;c.fillRect(x,y,w,h);if(GM)GM.fillRect(x,y,w,h)};
-    if(kind===2){ // tegel
+    if(kind===2&&!X.gfx){ // tegel
       for(let y=0;y<S;y+=8){c.fillStyle='rgba(60,30,20,.16)';c.fillRect(0,y,S,1.4);for(let x=(y/8%2)*9;x<S;x+=18){c.fillRect(x,y,1.2,8);if(rnd()<.25){c.fillStyle=`rgba(40,10,0,${rnd()*.14})`;c.fillRect(x,y,18,8);c.fillStyle='rgba(60,30,20,.16)'}}}}
-    if(kind===1)for(let y=0;y<S;y+=16){c.fillStyle='rgba(50,40,25,.10)';c.fillRect(0,y,S,1.6)} // rusticerad sten
+    if(kind===1)for(let y=0;y<S;y+=X.gfx?32:16){c.fillStyle='rgba(50,40,25,.10)';c.fillRect(0,y,S,1.6)} // rusticerad sten
     if(kind===6){ // Munch: vågig, hålslagen aluminium med smala fönsterband
       for(let y=0;y<S;y+=8)for(let x=0;x<S;x+=8){const v=.5+.5*Math.sin(x*.05+Math.sin(y*.012)*2);c.fillStyle=`rgba(70,82,90,${.10+v*.30})`;c.fillRect(x+1,y,5,7)}
       for(let f=0;f<4;f++){c.fillStyle='rgba(40,52,60,.35)';c.fillRect(0,f*q+q-5,S,5);if(f%2)glass(S*.1,f*q+30,S*.55,34)}
@@ -69,12 +69,35 @@ function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att hus
         c.fillStyle='#f0ece1';c.fillRect(x+w/2-2.5,y,5,h);c.fillRect(x,y+h*.33,w,4);if(kind===2||kind===5)c.fillRect(x,y+h*.66,w,3);
         c.fillStyle='rgba(255,255,255,.85)';c.fillRect(x-10,y+h+5,w+20,5);
         if(kind===1){c.fillStyle='rgba(255,252,240,.95)';if(f%2){c.beginPath();c.moveTo(x-13,y-7);c.lineTo(x+w/2,y-20);c.lineTo(x+w+13,y-7);c.fill()}else c.fillRect(x-12,y-14,w+24,7);
-          if(k===1&&f<3){c.fillStyle='rgba(25,28,30,.85)';c.fillRect(x-20,y+h-20,w+40,3);for(let j=0;j<12;j++)c.fillRect(x-20+j*(w+40)/12,y+h-20,2,24);c.fillStyle='rgba(80,70,60,.8)';c.fillRect(x-22,y+h+3,w+44,6)}}}
+          if(k===1&&f<3&&!X.gfx){c.fillStyle='rgba(25,28,30,.85)';c.fillRect(x-20,y+h-20,w+40,3);for(let j=0;j<12;j++)c.fillRect(x-20+j*(w+40)/12,y+h-20,2,24);c.fillStyle='rgba(80,70,60,.8)';c.fillRect(x-22,y+h+3,w+44,6)}}}
       if(f===0||kind===1&&f===2){c.fillStyle='rgba(255,255,255,.6)';c.fillRect(0,f*q,S,6);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(0,f*q+6,S,3)}}
   });
   gtex(GM,kind);t.wrapS=t.wrapT=T3.RepeatWrapping;t.anisotropy=8;return TX[kind]=t}
+// skarpare gatuplan med 16 olika lokaler. Markiserna är riktig geometri, SHOP säger vilka lokaler som har en
+let SHOP=[];
+function shopHD(AW){const U=16,W=256*U,H=292,names=['BAGERI','KAFÉ','BOKHANDEL','BLOMMOR','FRISÖR','OPTIK','KONDITORI','VINBAR','ANTIKT','CYKLAR','SKOMAKARE','DELIKATESS','RESTAURANG','GARN','URMAKARE','GALLERI'];SHOP=[];let ni=0;
+  const m=document.createElement('canvas');m.width=W/2;m.height=H/2;const g=m.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.scale(.5,.5);GM=g;
+  const t=X.canvasTex(W,H,c=>{c.fillStyle='#dcd6c9';c.fillRect(0,0,W,H);
+    for(let k=0;k<U;k++){const x=k*256,col=AW[Math.floor(rnd()*AW.length)],door=k%4===2,awn=!door&&rnd()<.45;SHOP.push(awn?col:null);
+      c.fillStyle='rgba(0,0,0,.10)';c.fillRect(x,14,2,H);c.fillStyle='rgba(255,255,255,.5)';c.fillRect(x+2,14,2,H); // pilaster
+      if(door){ // port med överljus
+        c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x+66,36,124,256);c.fillStyle='#efe8da';c.fillRect(x+62,30,132,262);c.fillStyle=['#4a3626','#2f4238','#5a2c22'][k%3];c.fillRect(x+74,42,108,250);
+        c.fillStyle='#6d8291';c.fillRect(x+82,50,92,44);g.fillRect(x+82,50,92,44);c.fillStyle='rgba(0,0,0,.45)';c.fillRect(x+127,98,3,194);
+        for(const dx of[84,134])for(const[y,h]of[[108,70],[190,80]]){c.fillStyle='rgba(0,0,0,.28)';c.fillRect(x+dx,y,38,h);c.fillStyle='rgba(255,255,255,.10)';c.fillRect(x+dx+4,y+4,34,h-4)}
+        c.fillStyle='#caa65a';c.fillRect(x+134,186,4,18);continue}
+      c.fillStyle='#22262a';c.fillRect(x+16,56,224,214);
+      for(const[a,w]of[[22,104],[130,104]]){ // skyltfönster med varor och ljus där inne
+        const q=c.createLinearGradient(0,60,0,264);q.addColorStop(0,'#5b5247');q.addColorStop(.5,'#8a7450');q.addColorStop(1,'#3a3733');c.fillStyle=q;c.fillRect(x+a,62,w,202);g.fillRect(x+a,62,w,202);
+        c.fillStyle='rgba(20,18,16,.55)';c.fillRect(x+a,150,w,4);c.fillRect(x+a,226,w,38);
+        for(const y of[150,226])for(let j=0;j<7;j++){const h=12+rnd()*34;c.fillStyle=`hsl(${rnd()*360},${18+rnd()*40}%,${28+rnd()*42}%)`;c.fillRect(x+a+5+j*w/7.4,y-h,6+rnd()*7,h)}
+        for(let j=0;j<3;j++){const z=c.createRadialGradient(x+a+20+j*32,74,1,x+a+20+j*32,74,20);z.addColorStop(0,'rgba(255,232,180,.95)');z.addColorStop(1,'rgba(255,220,150,0)');c.fillStyle=z;c.fillRect(x+a+j*32,62,40,34)}}
+      c.fillStyle='#8f8a80';c.fillRect(x+12,268,232,24);
+      c.fillStyle='rgba(0,0,0,.3)';c.fillRect(x+14,50,228,5);c.fillStyle=col;c.fillRect(x+14,20,228,31);c.fillStyle='rgba(255,246,224,.95)';c.font='600 25px Georgia,serif';c.textAlign='center';c.textBaseline='middle';c.fillText(names[ni++%names.length],x+128,37)}
+    c.fillStyle='rgba(255,255,255,.75)';c.fillRect(0,0,W,10);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(0,10,W,4);c.fillStyle='rgba(70,66,62,.85)';c.fillRect(0,H-7,W,7)});
+  gtex(GM,'shop');t.wrapS=T3.RepeatWrapping;t.anisotropy=8;return t}
 function shopTex(){ // gatuplan: skyltfönster, portar och markiser
   if(TX.shop)return TX.shop;const W=1024,H=128,AW=X.id==='stockholm'?['#7d1f1f','#1f3f63','#24513a','#c9a227','#333']:['#8c1d1d','#24513a','#c25b1e','#1f3f63','#e2d8c0'];
+  if(X.gfx)return TX.shop=shopHD(AW);
   GM=gmask(W,H);
   const t=X.canvasTex(W,H,c=>{c.fillStyle='#d9d2c4';c.fillRect(0,0,W,H);
     for(let k=0;k<8;k++){const x=k*128;
@@ -113,7 +136,8 @@ const inset=(P,d)=>{const n=P.length;return P.map((p,k)=>{const a=P[(k+n-1)%n],b
 function buildings(C){
   const B=b64(C.b),dv=new DataView(B.buffer),pal=C.pal.map(h=>{const c=lin('#'+h),g=(c.r+c.g+c.b)/3;return c.lerp(new T3.Color(g*1.15,g*1.12,g*1.05),.2)});
   const tiles=new Map(),TS=600;
-  const bin=(x,y,m)=>{const k=Math.floor(x/TS)+','+Math.floor(y/TS)+','+m;let t=tiles.get(k);if(!t)tiles.set(k,t={m,p:[],n:[],u:[],c:[]});return t};
+  const bin=(x,y,m)=>{const Z=m==='d'||m==='b'?120:TS,k=Math.floor(x/Z)+','+Math.floor(y/Z)+','+m; // detaljerna i mindre rutor, så att bara de närmaste ritas
+    let t=tiles.get(k);if(!t)tiles.set(k,t={m,p:[],n:[],u:[],c:[]});return t};
   const quad=(t,a,b,c,d,ua,ub,uc,ud,col,k=1)=>{ // a-b nere, c-d uppe (c ovanför b)
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0]||c[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2]||c[2]-a[2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
@@ -121,6 +145,21 @@ function buildings(C){
   const O=[.01,.99],pre=[];
   for(let i=0,o=0;i<C.nb;i++){const n=B[o],u=k=>dv.getUint16(o+k,true)/10,base=u(6),h=u(8),mh=u(10),rh=u(12),f=o+14,po=f+((n+7)>>3),P=[],H=[];for(let k=0;k<n;k++){P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);H.push(B[f+(k>>3)]>>(k&7)&1)}pre.push({P,H,y0:mh?base+mh:base-1.5,y1:base+h-rh});o=po+n*4}
   const rank=overlaps(pre);
+  // utstickande delar på husen närmast vägen: lister, sockel, markiser, balkonger, stuprör
+  const RG=new Set();if(X.gfx)for(let i=0;i<X.d.x.length;i++){const a=Math.floor(X.d.x[i]/20),b=Math.floor(X.d.y[i]/20);for(let u=-2;u<3;u++)for(let v=-2;v<3;v++)if(u*u+v*v<7)RG.add((a+u)*1e4+b+v)}
+  const nearRoute=P=>P.some(p=>RG.has(Math.floor(p[0]/20)*1e4+Math.floor(p[1]/20))),O2=[.01,.99];
+  const at=(a,b,L,t,out,y)=>[a[0]+(b[0]-a[0])*t/L+(b[1]-a[1])/L*out,y,-(a[1]+(b[1]-a[1])*t/L-(b[0]-a[0])/L*out)];
+  const slab=(D,a,b,L,t0,t1,o0,o1,ya,yb,c,ends)=>{const p=(t,o,y)=>at(a,b,L,t,o,y);
+    quad(D,p(t0,o1,ya),p(t1,o1,ya),p(t1,o1,yb),p(t0,o1,yb),O2,O2,O2,O2,c);quad(D,p(t0,o1,yb),p(t1,o1,yb),p(t1,o0,yb),p(t0,o0,yb),O2,O2,O2,O2,c);quad(D,p(t0,o0,ya),p(t1,o0,ya),p(t1,o1,ya),p(t0,o1,ya),O2,O2,O2,O2,c,.8);
+    if(ends){quad(D,p(t0,o0,ya),p(t0,o1,ya),p(t0,o1,yb),p(t0,o0,yb),O2,O2,O2,O2,c);quad(D,p(t1,o1,ya),p(t1,o0,ya),p(t1,o0,yb),p(t1,o1,yb),O2,O2,O2,O2,c)}};
+  const ledge=(D,a,b,L,y,out,h,c)=>slab(D,a,b,L,-out*.9,L+out*.9,-.05,out,y,y+h,c,true);
+  const pipe=(D,a,b,L,y0,y1)=>slab(D,a,b,L,.35,.47,0,.12,y0,y1,{r:.12,g:.13,b:.13},true);
+  const awnings=(D,a,b,L,g0,k0,n)=>{const w=L/n;for(let i=0;i<n;i++){const h=SHOP[(k0+i)%16];if(!h||w<2)continue;const C=lin(h),X0=i*w+w*.06,Q=w*.88/9;for(let j=0;j<9;j++){const c=j%2?{r:.74,g:.71,b:.64}:C,t0=X0+j*Q,t1=t0+Q,p=(t,o,y)=>at(a,b,L,t,o,y);
+      quad(D,p(t0,1.05,g0-1.28),p(t1,1.05,g0-1.28),p(t1,.05,g0-.72),p(t0,.05,g0-.72),O2,O2,O2,O2,c);quad(D,p(t0,1.05,g0-1.50),p(t1,1.05,g0-1.50),p(t1,1.05,g0-1.28),p(t0,1.05,g0-1.28),O2,O2,O2,O2,c,.92);
+      quad(D,p(t0,.05,g0-.74),p(t1,.05,g0-.74),p(t1,1.05,g0-1.30),p(t0,1.05,g0-1.30),O2,O2,O2,O2,c,.55)}}};
+  const balconies=(R,D,a,b,L,nb,o4,yb,fl,ns)=>{const w=L/nb;for(let i=0;i<nb;i++)if((i+o4)%4===1)for(let f=1;f<ns;f++){if(f%4===3)continue;const y=yb+f*fl+.12,t0=i*w+w*.10,t1=(i+1)*w-w*.10,p=(t,o,q)=>at(a,b,L,t,o,q),k={r:.05,g:.055,b:.06},m=Math.round((t1-t0)/.8)||1;
+      slab(D,a,b,L,t0,t1,0,.80,y-.12,y,{r:.42,g:.40,b:.37},true);quad(R,p(t0,.77,y),p(t1,.77,y),p(t1,.77,y+.95),p(t0,.77,y+.95),[0,0],[m,0],[m,1],[0,1],k);
+      quad(R,p(t0,0,y),p(t0,.77,y),p(t0,.77,y+.95),p(t0,0,y+.95),[0,0],[1,0],[1,1],[0,1],k);quad(R,p(t1,.77,y),p(t1,0,y),p(t1,0,y+.95),p(t1,.77,y+.95),[0,0],[1,0],[1,1],[0,1],k)}};
   for(let i=0,o=0;i<C.nb;i++){
     const n=B[o],lod=B[o+1],sh=B[o+2],sty=B[o+3],wc=pal[B[o+4]],rc=pal[B[o+5]];
     const base=dv.getUint16(o+6,true)/10-X.hmin,h=dv.getUint16(o+8,true)/10-rank[i]*.12,mh=dv.getUint16(o+10,true)/10,rh=dv.getUint16(o+12,true)/10;o+=14;
@@ -132,11 +171,16 @@ function buildings(C){
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];
     // väggar
     const shop=lod===0&&!mh&&h>9&&sty!==3&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,g0=shop?base+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:base+mh))/fl)),v0=shop?0:(y0-(base+mh))/fl/4,off=Math.floor(rnd()*4)/4;
-    const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
+    const det=X.gfx&&lod===0&&nearRoute(P),DT=det?bin(cx,cy,'d'):0,BA=det?bin(cx,cy,'b'):0;const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
     for(let k=0;k<n;k++){if(H[k])continue;const a=P[k],b=P[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.25)continue;
       const nb=blind||L<1.8?0:Math.max(1,Math.round(L/bay)),u0=nb?off:.02,u1=nb?off+nb/4:.02;
       if(y1>g0)quad(W,V(a,g0),V(b,g0),V(b,y1),V(a,y1),[u0,nb?v0:.02],[u1,nb?v0:.02],[u1,nb?ns/4:.02],[u0,nb?ns/4:.02],wc,.96);
-      if(shop){const ks=Math.floor(rnd()*8)/8,m=Math.max(1,Math.round(L/3.6))/8;quad(SW,V(a,y0),V(b,y0),V(b,g0),V(a,g0),[ks,0],[ks+m,0],[ks+m,1],[ks,1],sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4))}}
+      if(shop){const SU=X.gfx?16:8,k0=Math.floor(rnd()*SU),ks=k0/SU,m=Math.max(1,Math.round(L/3.6))/SU;if(det)awnings(DT,a,b,L,g0,k0,Math.round(m*SU));quad(SW,V(a,y0),V(b,y0),V(b,g0),V(a,g0),[ks,0],[ks+m,0],[ks+m,1],[ks,1],sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4))}
+      if(det&&L>1.6){const G=[.92,.90,.86],z=(c,q)=>({r:c.r*q+(1-q)*.8,g:c.g*q+(1-q)*.78,b:c.b*q+(1-q)*.72}),lt=z(wc,.72);
+        if(y1-g0>2.4&&sty!==4&&sty!==6){ledge(DT,a,b,L,y1-.16,.36,.16,lt);ledge(DT,a,b,L,y1-.42,.20,.26,lt)}
+        if(shop)ledge(DT,a,b,L,g0-.10,.16,.24,z(wc,.45));else if(!mh&&y1-y0>4)ledge(DT,a,b,L,y0,.07,2.25,{r:.23,g:.22,b:.21});
+        if(sty===1&&nb&&ns>1)balconies(BA,DT,a,b,L,nb,Math.round(off*4),shop?g0:base+mh,(y1-(shop?g0:base+mh))/ns,ns);
+        if(L>9&&y1-g0>6&&sty!==4&&sty!==6)pipe(DT,a,b,L,y0,y1-.4)}}
     // tak
     const cap=(Q,y,col=rc,k=1)=>{const f=T3.ShapeUtils.triangulateShape(Q.map(p=>new T3.Vector2(p[0],p[1])),[]);for(const t of f)for(const j of t){R.p.push(Q[j][0],y,-Q[j][1]);R.n.push(0,1,0);R.u.push(...O);R.c.push(col.r*k,col.g*k,col.b*k)}};
     const ring=(A,ya,Q,yb,dorm)=>{for(let k=0;k<n;k++){const j=(k+1)%n,L=Math.hypot(A[j][0]-A[k][0],A[j][1]-A[k][1]);if(L<.05)continue;const m=dorm&&L>5?Math.max(1,Math.round(L/6.4))/2:0,U=m?[[0,0],[m,0],[m,1],[0,1]]:[O,O,O,O];
@@ -153,9 +197,10 @@ function buildings(C){
     else{const pr=sh===3?[[1,0],[.02,1]]:sh===4?[[1,0],[.97,.25],[.87,.5],[.66,.75],[.4,.92],[.03,1]]:[[1,0],[1.13,.15],[1.08,.32],[.75,.5],[.32,.68],[.1,.85],[.02,1]];
       const at=f=>P.map(p=>[cx+(p[0]-cx)*f,cy+(p[1]-cy)*f]);for(let k=0;k+1<pr.length;k++)ring(at(pr[k][0]),y1+rh*pr[k][1],at(pr[k+1][0]),y1+rh*pr[k+1][1])}
   }
-  const M={};const mat=m=>{if(M[m])return M[m];const t=new T3.MeshLambertMaterial({vertexColors:true,side:m==='r'?T3.DoubleSide:T3.FrontSide,map:m==='s'?shopTex():m==='r'?roofTex():facade(m)});if(X.gfx&&m!=='r')X.gfx.glass(t,TX['m'+(m==='s'?'shop':m)],m==='s');return M[m]=t};
-  for(const t of tiles.values()){const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(t.p,3));g.setAttribute('normal',new T3.Float32BufferAttribute(t.n,3));g.setAttribute('uv',new T3.Float32BufferAttribute(t.u,2));g.setAttribute('color',new T3.Float32BufferAttribute(t.c,3));
-    const m=new T3.Mesh(g,mat(t.m));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;X.scene.add(m)}
+  const M={};const rail=()=>{const t=X.canvasTex(128,128,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#fff';c.fillRect(0,0,W,9);c.fillRect(0,18,W,5);c.fillRect(0,H-9,W,6);for(let x=4;x<W;x+=16)c.fillRect(x,0,5,H)});t.wrapS=T3.RepeatWrapping;t.anisotropy=8;return t};
+  const mat=m=>{if(M[m])return M[m];if(m==='d')return M.d=lam(0xffffff,{vertexColors:true});if(m==='b')return M.b=lam(0xffffff,{vertexColors:true,map:rail(),transparent:true,alphaTest:.12,side:T3.DoubleSide});const t=new T3.MeshLambertMaterial({vertexColors:true,side:m==='r'?T3.DoubleSide:T3.FrontSide,map:m==='s'?shopTex():m==='r'?roofTex():facade(m)});if(X.gfx&&m!=='r')X.gfx.glass(t,TX['m'+(m==='s'?'shop':m)],m==='s',m);return M[m]=t};
+  for(const t of tiles.values()){if(!t.p.length)continue;const g=new T3.BufferGeometry();g.setAttribute('position',new T3.Float32BufferAttribute(t.p,3));g.setAttribute('normal',new T3.Float32BufferAttribute(t.n,3));g.setAttribute('uv',new T3.Float32BufferAttribute(t.u,2));g.setAttribute('color',new T3.Float32BufferAttribute(t.c,3));
+    const m=new T3.Mesh(g,mat(t.m));m.castShadow=m.receiveShadow=true;m.matrixAutoUpdate=false;if(t.m==='d'||t.m==='b'){m.userData.noenv=1;g.computeBoundingSphere();(X.gfx.X.det=X.gfx.X.det||[]).push(m)}X.scene.add(m)}
 }
 
 /* ---------- träd ---------- */
@@ -218,7 +263,7 @@ function ferry(L,stack=0xe9b833){const g=new T3.Group(),w=lam(0xf6f5f0),win=lam(
 // spårvagn på gatan
 function tram(col,col2=0xf2efe6,L=22){const g=new T3.Group(),b=lam(col),w=lam(col2),k=lam(0x26313a);for(const s of[-1,1]){const x=s*L*.255;add(g,box(L*.49,1.5,2.4),b,x,1.35);add(g,box(L*.49,1.1,2.36),k,x,2.6);add(g,box(L*.49,.55,2.4),w,x,3.4);for(let i=-2;i<=2;i++)add(g,box(.16,1.1,2.42),b,x+i*L*.095,2.6);add(g,box(L*.3,.35,1.6),lam(0x8a8f92),x,3.85);for(const q of[-1,1])add(g,box(1.8,.6,2),lam(0x2b2b2b),x+q*L*.14,.45)}
   add(g,box(.6,2.6,2),lam(0x333333),0,2);beam(g,lam(0x333333),[L*.1,4,0],[L*.2,5.6,0],.05);beam(g,lam(0x333333),[L*.2,5.6,-.8],[L*.2,5.6,.8],.05);return g}
-function along(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h-.2,-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.ty,f.tx);X.scene.add(g)}
+function along(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h+(X.gfx?.12:-.2),-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.ty,f.tx);X.scene.add(g)}
 function columns(g,L,n,h,col,z=2.6,y0=1){const c=lam(col);add(g,box(L+2,y0,z+2.4),lam(0xb7afa0),0,y0/2,z/2);for(let k=0;k<n;k++)add(g,cyl(.5,.6,h,12),c,(k/(n-1)-.5)*L,y0+h/2,z);add(g,box(L+1.6,1.3,z+1.6),c,0,y0+h+.65,z/2)}
 function gable(g,L,y,h,col,z=.6){const s=new T3.Shape();s.moveTo(-L/2,0);s.lineTo(L/2,0);s.lineTo(0,h);s.closePath();return add(g,new T3.ExtrudeGeometry(s,{depth:1.2,bevelEnabled:false}),lam(col),0,y,z)}
 function clock(g,r,x,y,z){const c=add(g,cyl(r,r,.16,24),lam(0xf4f1e6),x,y,z);c.rotation.x=Math.PI/2;const d=lam(0x1d1d1d);beam(g,d,[x,y,z+.14],[x,y+r*.72,z+.14],r*.05);beam(g,d,[x,y,z+.14],[x+r*.5,y+r*.2,z+.14],r*.07)}
@@ -548,7 +593,7 @@ function lake(f,o){const x=f.x-f.ty*o,y=f.y+f.tx*o;return X.terrainH(x,y)<1.2-X.
 // närmaste punkt på vägen
 const nearXY=(x,y)=>{let b={d:1e9};for(let i=0;i<X.d.x.length;i++){const q=Math.hypot(X.d.x[i]-x,X.d.y[i]-y);if(q<b.d)b={d:q,s:i*10}}return b};
 const near=(la,lo)=>{const[x,y]=xy(la,lo),b=nearXY(x,y),f=X.routeFrame(X.d,b.s);b.side=(x-f.x)*-f.ty+(y-f.y)*f.tx>0?1:-1;return b};
-function side(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h-.2,-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.tx,-f.ty)+Math.PI;X.scene.add(g)}
+function side(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h+(X.gfx?.12:-.2),-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.tx,-f.ty)+Math.PI;X.scene.add(g)}
 function pole(kind,la,lo){const b=near(la,lo),g=flag(kind,10.5);if(b.d<7)side(g,b,5.6);else put(g,la,lo,.5)} // aldrig mitt i vägen
 function boat(g,la,lo,r){put(g,la,lo,r,.5-X.hmin)}
 

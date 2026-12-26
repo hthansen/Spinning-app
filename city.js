@@ -100,6 +100,16 @@ function street(canvasTex){ // körbana med trottoarer, kantsten och cykelbana; 
     c.fillStyle='rgba(240,240,234,.85)';for(let y=0;y<h;y+=256)c.fillRect(w/2-3,y,6,110)})}
 
 /* ---------- hus ---------- */
+// Kartdatan har hus som ligger dubbelt eller delar vägg i exakt samma plan. Två ytor i samma plan flimrar när man rör sig,
+// så varje sådant hus får ett nummer (0, 1, 2 …) som inte delas med huset det krockar med, och dras in 12 cm per steg.
+function overlaps(L){ // L: {P,y0,y1,top,H}
+  const G=new Map(),hit=L.map(()=>[]),W=[],wall=(u,v)=>{const da=(v.a[1]-u.a[1])*u.x-(v.a[0]-u.a[0])*u.y,db=(v.b[1]-u.a[1])*u.x-(v.b[0]-u.a[0])*u.y;if(Math.abs(da)>.15||Math.abs(db)>.15)return false;
+    const p=(v.a[0]-u.a[0])*u.x+(v.a[1]-u.a[1])*u.y,q=(v.b[0]-u.a[0])*u.x+(v.b[1]-u.a[1])*u.y;return Math.min(u.l,Math.max(p,q))-Math.max(0,Math.min(p,q))>.3&&Math.min(L[u.i].y1,L[v.i].y1)-Math.max(L[u.i].y0,L[v.i].y0)>.3};
+  L.forEach((h,i)=>{const n=h.P.length;for(let k=0;k<n;k++){if(h.H[k])continue;const a=h.P[k],b=h.P[(k+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.3)continue;const w={i,a,b,l,x:(b[0]-a[0])/l,y:(b[1]-a[1])/l},s=new Set();
+    for(let t=0,m=Math.ceil(l/8);t<=m;t++)s.add(Math.floor((a[0]+(b[0]-a[0])*t/m)/16)*1e4+Math.floor((a[1]+(b[1]-a[1])*t/m)/16));
+    for(const g of s){const c=G.get(g);if(!c){G.set(g,[w]);continue}for(const v of c)if(v.i!==i&&v.x*w.x+v.y*w.y>.999&&!hit[i].includes(v.i)&&(wall(w,v)||wall(v,w)))hit[i].push(v.i);c.push(w)}}});
+  const R=[];L.forEach((h,i)=>{let r=0;const u=hit[i].map(j=>R[j]);while(u.includes(r))r++;R.push(r)});return R}
+const inset=(P,d)=>{const n=P.length;return P.map((p,k)=>{const a=P[(k+n-1)%n],b=P[(k+1)%n];let ax=p[0]-a[0],ay=p[1]-a[1],bx=b[0]-p[0],by=b[1]-p[1];const la=Math.hypot(ax,ay)||1,lb=Math.hypot(bx,by)||1;ax/=la;ay/=la;bx/=lb;by/=lb;const s=Math.min(3,1/Math.max(.2,1+ay*by+ax*bx));return[p[0]-(ay+by)*s*d,p[1]+(ax+bx)*s*d]})};
 function buildings(C){
   const B=b64(C.b),dv=new DataView(B.buffer),pal=C.pal.map(h=>{const c=lin('#'+h),g=(c.r+c.g+c.b)/3;return c.lerp(new T3.Color(g*1.15,g*1.12,g*1.05),.2)});
   const tiles=new Map(),TS=600;
@@ -108,13 +118,15 @@ function buildings(C){
     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0]||c[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2]||c[2]-a[2];
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     for(const[P,U]of[[a,ua],[b,ub],[c,uc],[a,ua],[c,uc],[d,ud]]){t.p.push(P[0],P[1],P[2]);t.n.push(nx,ny,nz);t.u.push(U[0],U[1]);t.c.push(col.r*k,col.g*k,col.b*k)}};
-  const O=[.01,.99];
+  const O=[.01,.99],pre=[];
+  for(let i=0,o=0;i<C.nb;i++){const n=B[o],u=k=>dv.getUint16(o+k,true)/10,base=u(6),h=u(8),mh=u(10),rh=u(12),f=o+14,po=f+((n+7)>>3),P=[],H=[];for(let k=0;k<n;k++){P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);H.push(B[f+(k>>3)]>>(k&7)&1)}pre.push({P,H,y0:mh?base+mh:base-1.5,y1:base+h-rh});o=po+n*4}
+  const rank=overlaps(pre);
   for(let i=0,o=0;i<C.nb;i++){
     const n=B[o],lod=B[o+1],sh=B[o+2],sty=B[o+3],wc=pal[B[o+4]],rc=pal[B[o+5]];
-    const base=dv.getUint16(o+6,true)/10-X.hmin,h=dv.getUint16(o+8,true)/10,mh=dv.getUint16(o+10,true)/10,rh=dv.getUint16(o+12,true)/10;o+=14;
-    const hid=k=>B[o+(k>>3)]>>(k&7)&1,po=o+((n+7)>>3),P=[];let ar=0,cx=0,cy=0;
+    const base=dv.getUint16(o+6,true)/10-X.hmin,h=dv.getUint16(o+8,true)/10-rank[i]*.12,mh=dv.getUint16(o+10,true)/10,rh=dv.getUint16(o+12,true)/10;o+=14;
+    const hid=k=>B[o+(k>>3)]>>(k&7)&1,po=o+((n+7)>>3);let P=[],ar=0,cx=0,cy=0;
     for(let k=0;k<n;k++)P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);
-    if(X.gfx)X.gfx.footprint(P);
+    if(X.gfx)X.gfx.footprint(P);if(rank[i])P=inset(P,.12*rank[i]);
     const H=[];for(let k=0;k<n;k++)H.push(hid(k));o=po+n*4;
     for(let k=0;k<n;k++){const a=P[k],b=P[(k+1)%n],z=a[0]*b[1]-b[0]*a[1];ar+=z;cx+=(a[0]+b[0])*z;cy+=(a[1]+b[1])*z}cx/=3*ar;cy/=3*ar;ar/=2;
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];

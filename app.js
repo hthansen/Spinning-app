@@ -537,6 +537,7 @@ function renderSetup(){
   $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). Watten räknas fram från din vilopuls, maxpuls och FTP i profilen, så håll dem aktuella. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
   ['pmax','prest','pkg','pftp','pname'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=S[key]});
   $('hist').innerHTML=histHTML();
+  renderVoices();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara publikljud']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
@@ -602,7 +603,10 @@ document.addEventListener('click',e=>{
   else if(ds.x4){S.x4=+ds.x4;save();renderSetup()}
   else if(ds.xr)x4Set(ds.xd,'rpe',+ds.xr);
   else if(ds.s){S.src=ds.s;save();renderSetup()}
-  else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(()=>{if(enVoice||'speechSynthesis' in window)speakEn("Hello! I'll be in the car behind you. Let's race.")},150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
+  else if(ds.ev){S.enVoice=ds.ev;save();audioInit();enVoice=enVoices.find(v=>v.voiceURI===ds.ev)||enVoice;renderVoices();voiceTest()}
+  else if(b.id==='evTest'){audioInit();voiceTest()}
+  else if(b.id==='evRadio'){S.radio=S.radio===false;save();renderVoices();audioInit();if(S.radio)setTimeout(radioClick,50)}
+  else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(voiceTest,150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
   else if(ds.gq){S.gfx=ds.gq;save();renderSetup()}
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
@@ -1148,12 +1152,20 @@ function sideHTML(kind,solo){
   <div class="demo" id="gearBox"><span id="gearL">Demo:</span><button id="easier">Lättare</button><button id="harder">Hårdare</button></div>`;
 }
 /* ---------- sound: voice + crowd ---------- */
-let AC=null,crowdG=null,svVoice=null,enVoice=null;
+let AC=null,crowdG=null,svVoice=null,enVoice=null,enVoices=[];
+/* iPhone ships joke voices (Fred, Zarvox, Bubbles ...) and old compact ones next to the good ones.
+   Rank the English voices: downloaded Premium/Enhanced and Siri voices first, British male voices preferred. */
+const VOICE_BAD=/albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|\bfred\b|junior|ralph|kathy|princess|grandma|grandpa|eddy|\bflo\b|\breed\b|rocko|sandy|shelley|deranged|hysterical|eloquence|novelty/i;
+function voiceQ(v){const k=v.name+' '+v.voiceURI;return /premium/i.test(k)?3:/enhanced|förbättrad|neural|natural|siri|online/i.test(k)||v.localService===false?2:VOICE_BAD.test(k)?0:1}
+function voiceScore(v){const k=v.name+' '+v.voiceURI;let s=[-100,0,30,40][voiceQ(v)];
+  s+=/^en[-_]GB/i.test(v.lang)?8:/^en[-_](IE|AU)/i.test(v.lang)?5:/^en[-_]US/i.test(v.lang)?3:0;
+  if(/daniel|arthur|oliver|george|malcolm|jamie|rishi|ryan|thomas|uk english male/i.test(k))s+=6;return s}
+const voiceTag=v=>['Robot','Standard','Förbättrad','Premium'][voiceQ(v)];
 function audioInit(){
   try{if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);
     const pick=()=>{const V=speechSynthesis.getVoices();svVoice=V.find(v=>/^sv/i.test(v.lang))||null;
-      const en=V.filter(v=>/^en[-_](GB|IE|AU)/i.test(v.lang)),en2=V.filter(v=>/^en/i.test(v.lang));
-      enVoice=en.find(v=>/daniel|arthur|male|oliver|george|rishi/i.test(v.name))||en[0]||en2.find(v=>/male|daniel|alex|fred/i.test(v.name))||en2[0]||null};pick();speechSynthesis.onvoiceschanged=pick}}catch(e){}
+      enVoices=V.filter(v=>/^en/i.test(v.lang)).map(v=>({v,s:voiceScore(v)})).sort((a,b)=>b.s-a.s).map(x=>x.v);
+      enVoice=(S.enVoice&&enVoices.find(v=>v.voiceURI===S.enVoice))||enVoices[0]||null;if(S.mode&&$('evs'))renderVoices()};pick();speechSynthesis.onvoiceschanged=pick}}catch(e){}
   try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();
     const len=AC.sampleRate*3,buf=AC.createBuffer(2,len,AC.sampleRate);
     for(let c=0;c<2;c++){const d=buf.getChannelData(c);let b=0;for(let i=0;i<len;i++){b=.97*b+.03*(Math.random()*2-1);d[i]=b*6*(.6+.4*Math.sin(i/AC.sampleRate*Math.PI*2*(1.3+c*.4)+c))}}
@@ -1170,14 +1182,21 @@ function speak(t){if(!S.sound||S.voice!=='sv'||!('speechSynthesis' in window))re
 /* English sports director in the team car */
 const DS={last:-1e9,keys:{}};
 const pick=a=>Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;
-function speakEn(t){try{const u=new SpeechSynthesisUtterance(t);u.lang=enVoice?enVoice.lang:'en-GB';if(enVoice)u.voice=enVoice;u.rate=1.06;u.pitch=.92;speechSynthesis.speak(u)}catch(e){}}
+function speakEn(t,urgent){try{const u=new SpeechSynthesisUtterance(t);u.lang=enVoice?enVoice.lang:'en-GB';if(enVoice)u.voice=enVoice;u.rate=urgent?1.08:.98;u.pitch=1;
+  const go=()=>{try{speechSynthesis.speak(u)}catch(e){}};if(S.radio!==false&&radioClick())setTimeout(go,170);else go()}catch(e){}}
+/* the short squelch of a team radio before the sports director talks */
+function radioClick(){if(!AC||!S.sound||AC.state!=='running')return false;try{const t=AC.currentTime,n=Math.floor(AC.sampleRate*.16),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<n;i++){const x=i/n;d[i]=(Math.random()*2-1)*(x<.08?x/.08:Math.pow(1-x,2))}
+  const src=AC.createBufferSource();src.buffer=b;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2200;bp.Q.value=1.4;const g=AC.createGain();g.gain.value=.11;
+  const o=AC.createOscillator(),og=AC.createGain();o.frequency.value=1250;og.gain.setValueAtTime(0,t);og.gain.linearRampToValueAtTime(.035,t+.01);og.gain.linearRampToValueAtTime(0,t+.06);
+  src.connect(bp);bp.connect(g);g.connect(AC.destination);o.connect(og);og.connect(AC.destination);src.start(t);o.start(t);o.stop(t+.07);return true}catch(e){return false}}
 function ds(key,lines,cool=40,prio=1){
   if(S.voice!=='ds'||!S.sound||!R||!('speechSynthesis' in window))return false;
   if(R.speed>5&&prio<3)return false;
   const t=performance.now()/1000;if(t-(DS.keys[key]??-1e9)<cool)return false;
   if(prio<3&&t-DS.last<(prio<2?9:5))return false;
   if(speechSynthesis.speaking){if(prio<3)return false;speechSynthesis.cancel()}
-  DS.keys[key]=t;DS.last=t;speakEn(dsName(dsPick(lines)));return true}
+  DS.keys[key]=t;DS.last=t;speakEn(dsName(dsPick(lines)),prio>=3);return true}
 const dsPick=a=>{if(!Array.isArray(a))return a;DS.recent=DS.recent||[];const f=a.filter(x=>!DS.recent.includes(x)),x=pick(f.length?f:a);DS.recent.push(x);if(DS.recent.length>12)DS.recent.shift();return x};
 /* {H} in a line becomes ", Henning" now and then (the name from the profile), otherwise nothing */
 const dsName=t=>t.replace(/\{H\}/g,()=>{const f=(S.name||'').split(' ')[0];return f&&Math.random()<.45?', '+f:''}).replace(/(^|[.!?]\s+)([a-z])/g,(m,a,b)=>a+b.toUpperCase());
@@ -1189,9 +1208,9 @@ const NUMW=['no','one','two','three','four','five','six','seven','eight','nine',
 const ORDW=['','first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth','eleventh','twelfth','thirteenth'];
 /* is this route a real climb? (flat trail loops should not hear about mountains and summits) */
 const dsHilly=()=>{if(!R)return true;if(R.hilly==null){const d=R.d,lo=Math.min(...d.ele),hi=Math.max(...d.ele);R.hilly=(hi-lo)/d.total>.025&&hi-lo>150}return R.hilly};
-const PEP_CLIMB=["Beautiful. This is what we trained for.","You look strong today{H}. Keep that rhythm.","Breathe. Relax the shoulders. Smooth pedal stroke.","Think about the view from the top. Every pedal stroke gets you closer.","Head up, hands relaxed, let the legs do the work.","This is your mountain today{H}. Own it!","One hairpin at a time. Don't think about the top, think about the next corner.","Great climbing{H}. Light on the pedals, like you're dancing up here.","Remember why you're here. You love this. Keep going!"];
-const PEP_FLAT=["Nice rhythm{H}. Smooth and light on the pedals.","Stay relaxed, soft hands on the bars. You're flying along.","Good tempo. Keep it steady, keep it efficient.","Beautiful. This is what we trained for.","Head up, shoulders down, let the legs do the work.","You look sharp today{H}. Keep that cadence ticking over."];
-const PEP_DIRT=["Loose surface. Stay smooth, keep the power even.","Nice and fluid{H}. Look ahead and pick your line.","Good riding. Relax the upper body and let the bike float."];
+const PEP_CLIMB=["Okay{H}, nice and smooth. You're climbing well.","Good. Keep that rhythm, it's working.","Relax the shoulders. Breathe out. Let the legs do it.","One corner at a time. Don't think about the top yet.","You look comfortable{H}. That's exactly how we want it.","Lovely tempo. Stay seated, stay patient.","This is your kind of climb. Keep turning it over.","Light on the pedals. Every metre up here is a metre they have to match.","Head up for a second. Look at that view. Right, back to work.","Steady{H}. The ones going too hard now will pay for it at the top."];
+const PEP_FLAT=["Nice rhythm{H}. Smooth and light on the pedals.","Good tempo. Stay low, stay efficient.","Soft hands on the bars. You're rolling nicely.","Looking good. Keep the cadence ticking over.","Easy on the effort here. Save it for when it counts.","Good riding{H}. Calm and smooth, that's the way."];
+const PEP_DIRT=["Loose surface here. Smooth power, no sudden kicks.","Look ahead and pick your line{H}.","Relax the upper body. Let the bike move underneath you.","Nice and fluid. Keep the weight back a touch on the rough bits."];
 const dsPep=extra=>{const p=(isDirt()?PEP_DIRT:[]).concat(dsHilly()?PEP_CLIMB:PEP_FLAT);return extra?p.concat(extra):p};
 function dsRace(c){
   const {me,remM,atk,gap,ahead,mate,myG,groups,order}=c;if(me.done)return;
@@ -1199,12 +1218,12 @@ function dsRace(c){
   const multi=TOUR&&TOUR.rt.stages.length>1;
   const mineG=groups[myG]||{riders:[me]},grp=mineG.riders.filter(r=>!r.me&&!r.done),G=R.dsG||(R.dsG={sig:null,since:0,said:null,prev:[],ahead:[],met:[],aloneT:-1e9});
   const pos=order.indexOf(me)+1;
-  if(remM<1000)return dsOnce('k1',["Flamme rouge! Final kilometre. Empty the tank{H}!","Last kilometre! Everything you have, leave nothing on the road!","One kilometre to go{H}! This is what you've worked for. Go!"],3);
+  if(remM<1000)return dsOnce('k1',pos<=3?["Flamme rouge! One kilometre{H}! You can win this. Everything now!","Last kilometre! You're right there. Empty the tank!"]:["Flamme rouge! Final kilometre. Empty the tank{H}!","Last kilometre! Everything you have, leave nothing on the road!","One kilometre to go{H}! Pass as many as you can. Go!"],3);
   if(atk&&R.t-(atk.atkT||0)<8&&atk.dist>me.dist-10){const n=sur(atk),inG=grp.includes(atk);
-    return limit?ds('atk'+atk.name,[`${n} attacks. Let him go, ride your own tempo. He'll pay for it later.`,`Don't follow ${n}! You're on the limit. Stay steady, he'll come back to you.`],60,3)
-    :ds('atk'+atk.name,[`${n} has gone! Get on his wheel, now!`,`Attack from ${n}! Close it down, don't give him a metre!`,`Allez! ${n} is going. Follow{H}, follow!`].concat(inG&&grp.length>1?[`${n} attacks the group! Be the first to react, don't wait for the others!`]:[]),60,3)}
-  if(limit){R.dsLim=R.dsLim||0;if(ds('limit',R.dsLim<2?["Easy, easy. You're in the red. Ease off a touch and breathe.","Careful{H}! You're right on the limit. Find your rhythm, don't blow up.","Steady now. Control the breathing. Ride your own pace for a minute, then we go again."]
-      :["It hurts, I know. But it hurts for them too. Stay steady.","You're suffering{H}, but you're still fighting. That's what counts.","Control what you can. Breathing, cadence, rhythm. Nothing else."],45*Math.min(4,1+R.dsLim),2))R.dsLim++;return}
+    return limit?ds('atk'+atk.name,[`${n} attacks. Let him go. Ride your own tempo, he'll pay for it later.`,`Don't follow ${n}! You're on the limit. Stay steady, he'll come back.`,`No, no, leave ${n}. Not now. Your own pace{H}.`],60,3)
+    :ds('atk'+atk.name,[`${n} has gone! Get on his wheel, now!`,`Attack from ${n}! Close it down, don't give him a metre!`,`Allez! ${n} is going. Follow{H}, follow!`,`${n}, ${n} is going! Jump on it!`,`Here we go, ${n} attacks! Go with him{H}!`].concat(inG&&grp.length>1?[`${n} attacks the group! Be the first to react, don't wait for the others!`]:[]),60,3)}
+  if(limit){R.dsLim=R.dsLim||0;if(ds('limit',R.dsLim<2?["Easy, easy. You're in the red. Ease off a touch and breathe.","Careful{H}! You're right on the limit. Find your rhythm, don't blow up.","Steady now. Control the breathing. Ride your own pace for a minute, then we go again.","Too hot{H}. Back off for ten seconds, then build again."]
+      :["It hurts, I know. But it hurts for them too. Stay steady.","You're suffering{H}, but you're still fighting. That's what counts.","Control what you can. Breathing, cadence, rhythm. Nothing else.","Dig in. Nobody's feeling fresh right now, believe me."],45*Math.min(4,1+R.dsLim),2))R.dsLim++;return}
   else if(hrp<.88&&wf>.5)R.dsLim=0;
   // who am I riding with? Name them when the group gets small, but only once it has been stable for a few seconds
   const sig=grp.map(r=>r.name).sort().join('|');
@@ -1225,17 +1244,17 @@ function dsRace(c){
     else if(dropped)L=[`Okay, they've gone a bit. You're with ${names} now. Work together and keep them in sight.`];
     else if(lost.length&&G.said!=null)L=[`${andJ(lost.map(x=>sur({name:x})))} ${lost.length>1?"are":"is"} gone. It's just you and ${names} now.`];
     else if(grp.length===1)L=grp[0].mate?[`It's you and ${names}. Perfect, stay on his wheel.`]:[`It's just you and ${names}. Share the work, but don't do more than your share.`];
-    else L=[`Okay, smaller group now. You're with ${names}.`,`Listen{H}. You're in a group of ${NUMW[grp.length+1]}: you, ${names}.`];
+    else L=[`Okay, smaller group now. You're with ${names}.`,`Listen{H}. You're in a group of ${NUMW[grp.length+1]}: you, ${names}.`,`Right, the group's split. With you now: ${names}.`];
     if(!L)G.said=sig;else if(ds('grp',L,25,2)){if(!grp.length)G.aloneT=R.t;grp.forEach(r=>G.met.includes(r.name)||G.met.push(r.name));G.said=sig;G.prev=grp.map(r=>r.name);G.ahead=aheadNow;return}
   }
   const weak=order.find(r=>!r.me&&!r.mate&&!r.done&&Math.abs(r.dist-me.dist)<40&&(r.state==='cracked'||r.wbal<r.wp*.3));
   if(remM<4500&&wf>.55&&hrp<.92&&(steepAhead||steepHere)&&weak)return ds('go',steepHere?[`${sur(weak)} is suffering! It's steep here. This is your moment. Attack now! Go{H}, go!`,`They're on the limit! Attack on this ramp! Now!`]:[`${sur(weak)} is suffering, and it gets steep just ahead. When it kicks up, you go!`],120,2);
   if(remM<2500&&wf>.6&&myG===0&&groups[0].riders.length>1)return ds('go2',steepAhead?["You've got the legs today. It kicks up just ahead. That's where you go full gas!"]:["Feel good{H}? Then pick your moment and go!","You've still got matches left. Choose your moment and make it count!"],120,2);
   const cr=order.find(r=>!r.me&&!r.mate&&r.state==='cracked'&&r.dist>me.dist-60&&r.dist<me.dist+80);
-  if(cr)return ds('cr'+cr.name,[`${sur(cr)} is cracking! Keep the pressure on.`,`${sur(cr)} is dropped. Good. Stay on it.`],300,1);
+  if(cr)return ds('cr'+cr.name,[`${sur(cr)} is cracking! Keep the pressure on.`,`${sur(cr)} is dropped. Good. Stay on it.`,`That's ${sur(cr)} gone backwards. One less{H}.`],300,1);
   if(mate&&mate.pulling)return ds('mate',[`${mate.name.split(' ')[0]} is doing the work for you. Stay glued to his wheel.`,`Good, sit behind ${mate.name.split(' ')[0]}. Save every watt for the finale.`],100,1);
-  if(ahead&&gap>8&&gap<45){const who=callN(ahead);return ds('gap',[`${Math.round(gap)} metres to ${who}. Close it steadily, don't burn a match.`,`Don't let that gap to ${who} grow. Bring it back calmly.`,`${who} is just up the road. Small steps, you'll get there.`],70,1)}
-  if(c.ah500>=9&&c.ah500-c.gr>=3&&dsHilly())return ds('steep',["Steep section coming. Shift your weight forward and keep the cadence up.","It kicks up ahead. Stay seated, steady power."],110,1);
+  if(ahead&&gap>8&&gap<45){const who=callN(ahead);return ds('gap',[`${Math.round(gap)} metres to ${who}. Close it steadily, don't burn a match.`,`Don't let that gap to ${who} grow. Bring it back calmly.`,`${who} is just up the road. Small steps, you'll get there.`,`Little gap to ${who}. No panic, just a few more watts for a minute.`],70,1)}
+  if(c.ah500>=9&&c.ah500-c.gr>=3&&dsHilly())return ds('steep',["Steep section coming. Shift your weight forward and keep the cadence up.","It kicks up ahead. Stay seated, steady power.","Ramp coming{H}. Click down a gear before it bites."],110,1);
   if(remM<5000&&c.tot>7000&&dsOnce('k5',pos<=3?"Five kilometres to go. You're right there{H}. Now the race really starts.":myG>0&&groups[myG].gap>60?"Five kilometres to go. Keep pushing{H}, every place counts.":"Five kilometres to go. Now the race really starts. Every place counts.",2))return;
   if(remM<2000&&dsOnce('k2',"Two kilometres. Stay focused, stay in position.",2))return;
   if(me.dist>c.tot/2&&c.tot>6000&&dsOnce('half',dsHilly()?"Halfway up. You're doing great{H}. Same rhythm, nothing silly yet.":"Halfway. You're doing great. Same rhythm, nothing silly yet.",1))return;
@@ -1243,15 +1262,15 @@ function dsRace(c){
   if(grp.length&&grp.length<=5&&G.said===sig){
     const rivals=grp.filter(r=>!r.mate);
     const fresh=rivals.slice().sort((a,b)=>b.wbal/b.wp*b.wkg-a.wbal/a.wp*a.wkg)[0],tired=rivals.find(r=>r.wbal<r.wp*.35&&r.state!=='attack');
-    if(tired&&rivals.length>1)return ds('tired'+tired.name,[`${sur(tired)} is struggling. Look at him, he's rocking on the bike. Keep the pace high.`,`${sur(tired)} looks tired. Don't let him recover.`],150,1);
-    if(fresh&&rivals.length>1)return ds('fresh',[`Watch ${sur(fresh)}. He looks the freshest in this group. If he goes, you go.`,`${sur(fresh)} is the danger man here. Stay close to him.`],150,1);
+    if(tired&&rivals.length>1)return ds('tired'+tired.name,[`${sur(tired)} is struggling. Look at him, he's rocking on the bike. Keep the pace high.`,`${sur(tired)} looks tired. Don't let him recover.`,`${sur(tired)}'s mouth is wide open. He's on his limit, you're not{H}.`],150,1);
+    if(fresh&&rivals.length>1)return ds('fresh',[`Watch ${sur(fresh)}. He looks the freshest in this group. If he goes, you go.`,`${sur(fresh)} is the danger man here. Stay close to him.`,`Keep ${sur(fresh)} in front of you. He's the one who'll go.`],150,1);
     if(myG>0&&rivals.length>=1)return ds('coop',[`Work with ${andJ(rivals.map(sur))}. Share the pulls and we close this together.`,`Talk to ${andJ(rivals.map(sur))}. Everyone takes a turn, and we bring the front back.`],150,1);
     if(myG===0&&remM<6000)return ds('podium',`Only ${andJ(grp.map(callN))} left with you. One of you ${NUMW[grp.length+1]} wins this. Why not you{H}?`,200,1);
   }
   if(myG>0&&groups[myG]&&groups[myG].gap>=3){const g0=groups[0].riders,front=g0.length<=3?andJ(g0.map(sur)):'the front group',s=Math.round(groups[myG].gap);
-    return ds('tvgap',`Time check. ${dsTime(s)} to ${front}. ${s<40?"We can bring this back!":multi?"Ride your race. Every second counts in the overall.":s>150?"Forget them. Race the riders around you.":"Ride your race. Steady tempo."}`,s>150?300:150,1)}
-  if(ahead&&gap<4)return ds('wheel',[`Perfect. Sit on ${callN(ahead)}'s wheel. Save everything.`,"Good position. Let them do the work."],100,1);
-  if(R.t>60)ds('pep',dsPep(myG===0?["Front of the race. This is exactly where we want you{H}.","You're riding like a pro today. Stay focused."]:["Keep fighting{H}. Races change in the last kilometres."]),80,1);
+    return ds('tvgap',`Time check. ${dsTime(s)} to ${front}. ${s<40?pick(["We can bring this back!","That's close. Patience, it'll come back.","Not much. Keep the pressure on{H}."]):multi?pick(["Ride your race. Every second counts in the overall.","Limit the losses. Seconds matter in the overall."]):s>150?pick(["Forget them. Race the riders around you.","Don't look at the front. Look at the next wheel."]):pick(["Ride your race. Steady tempo.","Keep it even. Long way to go.","No panic. Steady and we'll see."])}`,s>150?300:150,1)}
+  if(ahead&&gap<4)return ds('wheel',[`Perfect. Sit on ${callN(ahead)}'s wheel. Save everything.`,"Good position. Let them do the work.",`Nice and tucked in behind ${callN(ahead)}. Free ride{H}.`],100,1);
+  if(R.t>60)ds('pep',dsPep(myG===0?["Front of the race. This is exactly where we want you{H}.","You're riding like a pro today. Stay focused.","Great position. Stay out of the wind when you can."]:["Keep fighting{H}. Races change in the last kilometres.","Stay in it. People always crack late in a race."]),80,1);
 }
 function dsTT(delta,remM,who){const hrp=R.hr/S.pmax;
   if(remM<1000)return dsOnce('k1',"Last kilometre! Full gas to the line{H}!",3);
@@ -1266,14 +1285,21 @@ function dsTrain(s,p,cad){
   if(s.w)return ds('rw',p<s.w*.95?`Come on, lift it to ${s.w} watts!`:"Good. Stay on top of it.",25,1);
   if(s.kind==='hills'){if(s.hot)return ds('hill',["Here's the climb. Zone four, push now!","This is the steep part. Strong and steady, all the way up{H}."],60,2)}
   const hz=p,lo=s.z[0],hi=s.z[1];
-  if(R.cad>=30&&hz>hi+2)return ds('hot',"Too hot. Back off a little, stay in the zone.",50,1);
+  if(R.cad>=30&&hz>hi+2)return ds('hot',["Too hot. Back off a little, stay in the zone.","Bit too much{H}. Ease it back into the zone.","Easy. You're above target, bring it down a touch."],50,1);
   if(s.x4&&hz<lo&&R.cur().el<90)return; // pulsen släpar i början av blocket, jaga inte på
-  if(R.cad>=30&&s.kind!=='easy'&&hz<lo-2)return ds('low',"Come on, lift it a little. You're below target.",50,1);
-  if(cad<s.cad[0]-5)return ds('cad',"Spin a bit faster. Higher cadence.",70,1);
-  ds('pep',s.kind==='easy'?["Nice and easy. Let the legs recover.","Easy spin. Breathe deep, enjoy the view."]:dsPep(["Good work{H}. Right in the zone. That's quality training."]),90,1)}
+  if(R.cad>=30&&s.kind!=='easy'&&hz<lo-2)return ds('low',["Come on, lift it a little. You're below target.","A few more watts{H}. You're under the zone.","Push a bit harder. You've got more than that."],50,1);
+  if(cad<s.cad[0]-5)return ds('cad',["Spin a bit faster. Higher cadence.","Legs a bit quicker{H}. Lighter gear, faster feet.","Cadence is dropping. Spin it up."],70,1);
+  ds('pep',s.kind==='easy'?["Nice and easy. Let the legs recover.","Easy spin. Breathe deep, enjoy the view.","Recover now{H}. Drink something if you can."]:dsPep(["Good work{H}. Right in the zone. That's quality training.","Spot on. This is the work that makes you faster.","Perfect zone. Hold it right there{H}."]),90,1)}
 const dsHello=()=>{const h=new Date().getHours();return h<11?"Good morning":h<17?"Good afternoon":"Good evening"};
+function voiceTest(){if(!('speechSynthesis' in window))return;try{speechSynthesis.cancel()}catch(e){}speakEn(dsName(pick(["Radio check{H}. I'm in the car right behind you. Let's have a good one.","Hello{H}! I'll be in the car behind you. Stay calm, I'll tell you when to go.","Can you hear me{H}? Good. Today we ride smart, and we finish strong."])))}
+function renderVoices(){const el=$('evs');if(!el)return;el.classList.toggle('hide',S.voice!=='ds');
+  if(!('speechSynthesis' in window)){el.innerHTML='<p class="note">Den här webbläsaren har ingen talsyntes.</p>';return}
+  const top=enVoices.filter(v=>voiceQ(v)>0).slice(0,6),cur=enVoice&&enVoice.voiceURI;
+  el.innerHTML=`<h4 style="margin:12px 0 6px">Sportchefens röst</h4><div class="row" style="flex-wrap:wrap;gap:8px">${top.length?top.map(v=>`<button class="chip" data-ev="${esc(v.voiceURI)}" aria-pressed="${v.voiceURI===cur}">${esc(v.name.replace(/\s*\(.*\)/,''))} · ${voiceTag(v)}</button>`).join(''):'<span class="note">Tryck Testa rösten så letar appen fram rösterna.</span>'}</div>
+  <div class="row" style="gap:8px;margin-top:8px"><button class="vbtn" id="evTest">Testa rösten</button><button class="vbtn" id="evRadio" aria-pressed="${S.radio!==false}">Radioljud: ${S.radio!==false?'på':'av'}</button></div>
+  ${top.length&&!top.some(v=>voiceQ(v)>=2)?'<p class="note">Bara standardröster hittades. Ladda ner en bättre röst så låter sportchefen mycket mer mänsklig, se nedan.</p>':''}`}
 const sayOnce=(k,t)=>{if(!R)return;R.said=R.said||{};if(R.said[k])return;R.said[k]=1;speak(t)};
-function crowd(level){if(!crowdG)return;const v=S.sound&&R&&!R.paused?level:0;crowdG.gain.setTargetAtTime(v,AC.currentTime,.6)}
+function crowd(level){if(!crowdG)return;let v=S.sound&&R&&!R.paused?level:0;try{if(speechSynthesis.speaking)v*=.35}catch(e){}crowdG.gain.setTargetAtTime(v,AC.currentTime,.6)}
 function cheer(){if(!crowdG||!S.sound)return;crowdG.gain.cancelScheduledValues(AC.currentTime);crowdG.gain.setValueAtTime(.5,AC.currentTime);crowdG.gain.setTargetAtTime(0,AC.currentTime+2.5,1.2)}
 
 /* ---------- recording + FIT export ---------- */
@@ -2029,7 +2055,7 @@ function finishStage(){
     R.ai.forEach((r,i)=>{const f=TOUR.field[i];if(!f)return;const loss=.003+Math.random()*.01+Math.min(4,r.attacks||0)*.002+(r.spent?.01:0);f.ftp*=1-loss;f.wp*=1-loss*.5;f.wkg=f.ftp/f.kg});
     if(!last)LS.set('spin-tour',{rtId:TOUR.rt.id,gt:!!TOUR.rt.gt,stages:TOUR.rt.stages,fmt:TOUR.rt.fmt,dur:TOUR.rt.dur,field:TOUR.field,stage:TOUR.stage+1,gc:TOUR.gc,kom:TOUR.kom,pts:TOUR.pts});else{LS.set('spin-tour',null);newMix();save()}}
   speak(myPos===1?'Seger!':myPos<=3?'Pallplats!':'Plats '+myPos);
-  if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(dsName(myPos===1?(multi&&!last?"Yes! Yes! You've won the stage{H}! What a ride!":"Yes! Yes! You've won it{H}! What a ride!"):myPos<=3?`Podium! ${ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)} place. Brilliant ride today{H}.`:`${ORDW[myPos]?ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)+' place':'Position '+myPos}. ${sur(res[0])} won it. ${multi&&!last?"Good work today. Recover well, we go again tomorrow.":"Good work today{H}. Every race makes you stronger."}`))}if(myPos<=3)cheer();
+  if(S.voice==='ds'&&S.sound){try{speechSynthesis.cancel()}catch(e){}speakEn(dsName(myPos===1?(multi&&!last?"Yes! Yes! You've won the stage{H}! What a ride!":"Yes! Yes! You've won it{H}! What a ride!"):myPos<=3?`Podium! ${ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)} place. Brilliant ride today{H}.`:`${ORDW[myPos]?ORDW[myPos][0].toUpperCase()+ORDW[myPos].slice(1)+' place':'Position '+myPos}. ${sur(res[0])} won it. ${multi&&!last?"Good work today. Recover well, we go again tomorrow.":myPos>res.length/2?"Tough one today{H}. Recover well, and we come back stronger.":"Good work today{H}. Solid ride."}`))}if(myPos<=3)cheer();
   const avgP=Math.round(R.Psum/Math.max(1,R.Pn)||0);
   $('sumbox').innerHTML=`<h2>${myPos===1?'Seger!':myPos<=3?'Pallplats!':'Plats '+myPos}</h2>
    <div style="color:var(--mute)">${multi?'Etapp '+(TOUR.stage+1)+': ':''}${ROUTES.find(r=>r.id===R.id).name} · din tid ${fmt(me.time)}</div>

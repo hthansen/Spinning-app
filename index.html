@@ -207,6 +207,8 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
   .grade{left:8px;bottom:58px;padding:4px 10px 5px}.grade b{font-size:28px}.grade svg{width:112px;height:27px;margin-top:1px}.grade span{font-size:11px}.tips{bottom:10px;padding:6px 16px;font-size:15px}}
 #summary{position:fixed;inset:0;background:rgba(5,8,7,.86);display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
 #summary .box{max-width:680px;width:100%;background:#121a17;border:1px solid var(--line);border-radius:20px;padding:22px}
+#resume{position:fixed;inset:0;background:rgba(5,8,7,.92);display:grid;place-items:center;padding:16px;z-index:6;overflow:auto}#resume .box{max-width:560px;width:100%;background:#121a17;border:1px solid var(--line);border-radius:20px;padding:22px}#resume h2{font-size:36px;margin:0 0 4px;line-height:1}#resume p{margin:6px 0}#resume button:disabled{opacity:.4}
+html:has(#setup.hide),html:has(#resume:not(.hide)){overscroll-behavior:none}html:has(#resume:not(.hide)) body{overflow:hidden}
 #summary h2{font-size:40px;margin:0 0 4px;line-height:1}
 .sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
 .sgrid div{background:#1a2420;border-radius:12px;padding:8px 12px}
@@ -497,6 +499,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   <div id="gapline" class="hide" role="button" aria-label="Avstånd i loppet. Tryck för hela ställningen."></div>
 </div>
 
+<div id="resume" class="hide" role="dialog" aria-modal="true" aria-label="Fortsätt passet"><div class="box" id="resumeC"></div></div>
+
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
@@ -506,11 +510,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <script src="gfx.js?v=20261227b"></script>
 <script src="city.js?v=20261227b"></script>
 <script src="hall.js?v=20261226y"></script>
-<script src="velodrome.js?v=20261226y"></script>
+<script src="velodrome.js?v=20261227r"></script>
 <script src="drone.js?v=20261226y"></script>
 <script src="look.js?v=20261226y"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="app.js?v=20261227b"></script>
+<script src="resume.js?v=20261227r"></script>
+<script src="app.js?v=20261227r"></script>
 </body>
 </html>

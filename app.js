@@ -391,13 +391,14 @@ function sessionEntry(ab){
   return e}
 // Sparar passet som just kördes. Anropas innan R nollas. Ger tillbaka det sparade passet, eller null.
 function logSession(ab){
-  LS.set('spin-draft',null);if(R.t<=60||!R.rec.length)return null;
+  LS.set('spin-live',null);LS.set('spin-draft',null);if(R.t<=60||!R.rec.length)return null;
   const e=sessionEntry(ab);const L=getLog();L.push(e);
   try{navigator.storage?.persist?.().catch(()=>{})}catch(x){}
   return saveLog(L)?e:null}
+function saveDraft(){LS.set('spin-live',null);const dr=LS.get('spin-draft',null);if(dr&&dr.date){const L=getLog();L.push(dr);saveLog(L);LS.set('spin-draft',null);return true}return false}
 function migrateHistory(){
-  // Ett pass som aldrig avslutades (sidan stängdes eller laddades om) sparas som avbrutet
-  const dr=LS.get('spin-draft',null);if(dr&&dr.date){const L=getLog();L.push(dr);saveLog(L);LS.set('spin-draft',null)}
+  // Ett pass som aldrig avslutades går att fortsätta en stund (se spin-live), annars sparas det som avbrutet
+  if(!liveRide())saveDraft();
   // Stadsrutterna och Velamsund fick ny sträckning 22 dec 2026. Tider från den gamla banan går inte att jämföra, så de läggs åt sidan
   if(!LS.get('spin-city2',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-(kobenhavn|stockholm|velamsund)/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city2',1)}
   if(!LS.get('spin-city3',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-stockholm/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old2-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city3',1)} // ny sträckning i Stockholm
@@ -539,7 +540,7 @@ function histHTML(){
   <p class="note">Passen ligger bara i den här webbläsaren på den här enheten och kan försvinna om appen eller webbdata raderas. ${L.length?`Senaste säkerhetskopia: ${bk?esc(bk):'ingen än'}.`:''} Demo och framspolade pass räknas inte in.</p>`;
   return h;
 }
-function renderSetup(){
+function renderSetup(){renderResume();
   document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',S.mode===b.dataset.m));
   $('trainUI').classList.toggle('hide',S.mode!=='train');$('raceUI').classList.toggle('hide',S.mode!=='race');
   $('durs').innerHTML=DURS.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${S.dur===d}">${d} min</button>`).join('');
@@ -662,6 +663,10 @@ document.addEventListener('click',e=>{
   else if(b.id==='chalGo'){S.rkind='tt';S.rroute=CHAL.r;save();startRace()}
   else if(b.id==='chalX'){CHAL=null;history.replaceState(null,'',location.pathname+location.search);renderSetup()}
   else if(b.id==='contGo')resumeTour();
+  else if(b.id==='resGo')resumeRide();
+  else if(b.id==='resCon')connectBLE(false);
+  else if(b.id==='resAll')connectBLE(true);
+  else if(b.id==='resEnd'){LIVE=null;const ok=saveDraft();renderResume();renderSetup();toast(ok?'Passet är sparat under Min utveckling.':'Passet var för kort för att sparas.')}
   else if(b.id==='ftpSave'){S.pftp=+b.dataset.v;save();const h=LS.get('spin-ftp',[]);h.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',h);b.textContent='Sparat: FTP '+S.pftp+' W';b.disabled=true}
   else if(b.id==='fitB')downloadFIT();
   else if(b.id==='chalB')shareChallenge();
@@ -1479,6 +1484,33 @@ function sights(){
   if(p!=null&&m>p&&m-p<200&&R.speed<=10){const l=c.lm.filter(x=>x[0]>p&&x[0]<=m).pop();if(l){$('sightN').textContent=l[1];$('sightT').textContent=l[2];el.classList.add('on');$('view').classList.add('sighting');R.sOff=performance.now()+7000;if(l.length>5)R.gl={x:l[4],y:l[5],t:0}}}
   if(R.sOff&&performance.now()>R.sOff){R.sOff=0;el.classList.remove('on');$('view').classList.remove('sighting')}
 }
+/* ---------- fortsätt efter omladdning ----------
+   Passet sparas var femte sekund i spin-live. Laddas sidan om, eller stängs av telefonen, går det att köra vidare inom sex timmar. */
+const LIVEV=1,LIVESET=['goal','dur','x4','src','rkind','rroute','rdur','diff','vev','vlen','vip'];
+let LIVE=null,liveT=0;
+const liveRide=()=>{const s=LS.get('spin-live',null);return s&&s.v===LIVEV&&s.R&&ROUTES.some(r=>r.id===s.R.id)&&Date.now()-s.at<6*36e5?s:null};
+function saveLive(){if(!R||R.done||R.t<10)return;
+  LS.set('spin-live',{v:LIVEV,at:Date.now(),set:Object.fromEntries(LIVESET.map(k=>[k,S[k]])),cut:R.d.cut||0,tour:R.kind==='race'&&!R.velo?TOUR:null,velo:R.velo?VELO.live():null,chal:R.ghost&&R.ghost.chal?CHAL:null,R:RESUME.pack(R)})}
+function leaving(){if(!R||R.done)return;saveLive();if(R.rec.length>60)LS.set('spin-draft',sessionEntry(1))}
+addEventListener('pagehide',leaving);document.addEventListener('visibilitychange',()=>{if(document.hidden)leaving()});
+function renderResume(){const el=$('resume');el.classList.toggle('hide',!LIVE);if(!LIVE)return;
+  const o=LIVE.R,q=o.rec[o.rec.length-1],ble=LIVE.set.src!=='demo',on=!ble||sensor.devs.length>0;
+  const n=o.ev?o.ev.n:o.kind==='train'?gName(o.s.goal):LIVE.tour.rt.stages.length>1?`${LIVE.tour.rt.name}, etapp ${LIVE.tour.stage+1}`:LIVE.tour.tt?'Tempolopp':'Endagslopp';
+  $('resumeC').innerHTML=`<h2>Fortsätt passet?</h2><p>Sidan laddades om mitt i passet. Allt finns kvar.</p><p><b>${esc(n)}</b> · ${esc(rName(o.id))}</p>
+   <div class="sgrid" style="grid-template-columns:1fr 1fr"><div><span>Tid</span><b>${fmt(o.s.t)}</b></div><div><span>Distans</span><b>${nf((q?q[4]:0)/1000)} km</b></div></div>
+   ${ble?`<p>${on?`Ansluten: <b>${esc(sensor.devs.join(' · '))}</b>`:'Bluetooth släpper när sidan laddas om, så anslut pulsband eller cykel igen först.'}</p>`:''}
+   ${ble?`<div class="btns"><button id="resCon"${on?'':' class="pri"'}>${on?'Anslut en till':'Anslut enhet'}</button><button id="resAll">Visa alla enheter</button></div>`:''}
+   <div class="btns"><button id="resGo"${on?' class="pri"':' disabled'}>Fortsätt passet</button><button id="resEnd">Avsluta och spara</button></div>`}
+async function resumeRide(){const s=LIVE,id=s.R.id;LIVE=null;renderResume();Object.assign(S,s.set);
+  try{
+    if(!routeData[id])routeData[id]=await (await fetch(`data/${id}-route.json`)).json();
+    if(s.velo)await VELO.resume(s);
+    else if(s.R.kind==='train')await startTraining(id,s);
+    else{TOUR=s.tour;if(s.chal)CHAL=s.chal;await runStage(TOUR.stage,!!TOUR.tt,s)}
+  }catch(e){console.error(e);R=null;$('ride').classList.add('hide');$('setup').classList.remove('hide');LIVE=s;renderSetup();toast('Passet gick inte att ladda. Försök igen, eller avsluta och spara.')}}
+// Anropas när passet är uppbyggt på nytt, precis innan det rullar igång
+function restoreLive(s){RESUME.unpack(R,s.R);R.speed=1;R.paused=R.auto=S.src!=='demo';camPos=null;liveT=performance.now();
+  if(R.auto){$('pause').textContent='▶';$('tip').textContent='Trampa för att fortsätta'}toast('Du fortsätter från '+fmt(R.t))}
 function startLoop(){last=performance.now();requestAnimationFrame(loop)}
 function loop(now){
   if(!R)return;
@@ -1486,6 +1518,7 @@ function loop(now){
   let simDt=0;autoPause(rdt);
   if(!R.paused&&!R.done){let left=rdt*R.speed;while(left>0&&!R.done){const h=Math.min(.1,left);R.step(h);left-=h;simDt+=h}}
   if(!R)return;
+  if(now-liveT>5000){liveT=now;if(!R.paused)saveLive()}
   const dt=Math.min(.5,Math.max(rdt,simDt*.5));
   updateRiders3d(now,rdt);
   placeCamera(dt);drawFx(rdt);mudSpray(rdt);
@@ -1660,9 +1693,9 @@ function syncVideo(now){
 }
 
 /* ---------- training mode ---------- */
-async function startTraining(id){
+async function startTraining(id,sv){
   const d=await enterRide(id,'train');
-  const plan=buildPlan(S.goal,S.dur);
+  const plan=sv?sv.R.s.plan:buildPlan(S.goal,S.dur);
   const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0};
   me.v3d=myRider();scene.add(me.v3d.g);
   R={kind:'train',id,d,plan,me,all:[me],speed:1,total:plan.reduce((a,s)=>a+s.sec,0),t:0,hr:S.prest+30,cad:0,effort:0,gear:6,paused:false,laps:0,start:Date.now(),rec:[],p3:[],goal:S.goal,lvl:x4Lvl(S.x4),sk:[],
@@ -1734,7 +1767,8 @@ async function startTraining(id){
   drawProfile();
   $('tl').classList.remove('hide');$('tl').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.5:1}"></div>`).join('')+'<span class="now" id="tln"></span>';
   R.video=setupVideo(id);resetCtrls('train');
-  $('loading').classList.add('hide');ds('start',S.goal==='ftp'?"Ramp test. Every minute it gets twenty watts harder. Go until you can't. I'll be right here.":["Okay, let's get to work. Warm up easy, I'll talk you through it.",dsHello()+"{H}! Nice and easy to start. The work comes later."],0,3);startLoop();
+  if(sv){restoreLive(sv);lastSeg=R.cur().i}
+  $('loading').classList.add('hide');if(!sv)ds('start',S.goal==='ftp'?"Ramp test. Every minute it gets twenty watts harder. Go until you can't. I'll be right here.":["Okay, let's get to work. Warm up easy, I'll talk you through it.",dsHello()+"{H}! Nice and easy to start. The work comes later."],0,3);startLoop();
 }
 function trainSummary(){
   const ST=stash(R.ftpRes?'FTP '+R.ftpRes+' W':GOALS.find(g=>g.id===R.goal).name);
@@ -1806,10 +1840,10 @@ function stageMarks(d,fmt){
       if(hi&&e[i]-lo1>(w>60?12:15)&&e[i]-lo2>10&&i-last>80){last=i;M.push({at:i*10,k:'p',name:'Bergspris',pts:[5,3,2,1]})}}}
   return M.map(m=>({...m,got:[]}))}
 
-async function runStage(si,tt){
+async function runStage(si,tt,sv){
   TOUR.stage=si;const id=TOUR.rt.stages[si],disc=TOUR.rt.fmt[si],itt=isITT(disc);
   const chal=tt&&CHAL&&CHAL.r===id?CHAL:null;
-  const d=await enterRide(id,'race',chal?courseLen(id,chal.l/10):courseFor(id,TOUR.rt.dur,disc),tt);
+  const d=await enterRide(id,'race',sv?courseLen(id,sv.cut/10):chal?courseLen(id,chal.l/10):courseFor(id,TOUR.rt.dur,disc),tt);
   const J=jerseys(),multi=TOUR.rt.stages.length>1,solo=tt||itt,narrow=SURFK==='trail',laneMax=narrow?.85:SURFK==='gravel'?1.7:2.1;
   const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0,ftp:S.pftp,wp:20000,wbal:20000,sv:0,team:LOOK.team(),jer:jerOf(J,'Du')};
   const col=r=>r.jer?JER[r.jer]:r.team[0];
@@ -1832,7 +1866,7 @@ async function runStage(si,tt){
   const rnd=Math.random,estT=estTime(id,d.cut?d.cut/10:0);
   const dir={pace:.8,until:15+rnd()*40,hunt:0,wait:0,chase:.25+rnd()*.75,hot:.55+rnd()*1.1,allow:15+rnd()*45,brk:rnd()<.7?45+rnd()*Math.min(260,estT*.25):0,lastAtk:-15};
   if(disc==='sprint'){dir.hot*=.5;dir.brk=0} // korta sprintetapper hålls ihop till spurten
-  R.dir=dir;
+  R.dir=dir;R.live={dir};
   const hrCap=x=>hrMode()?1+(x-1)*.6:x; // utan wattmätare hinner pulsen inte med en riktig spurt
   const seen=r=>!me.done&&(Math.abs(r.dist-me.dist)<60||r.front);
   const say=(t,r,show)=>{R.events.push({t:R.t,text:t});if(!me.done&&R.speed<=10&&(show||(r&&seen(r))))bigAlert(t)};
@@ -2055,9 +2089,10 @@ async function runStage(si,tt){
   R.onDone=()=>finishStage();
   $('tl').classList.add('hide');R.video=null;$('vid').classList.add('hide');$('mini').classList.add('hide');$('cam').classList.add('hide');resetCtrls('race');
   $('ride').classList.toggle('race',!tt);$('gapline').classList.toggle('hide',!!tt);$('draft').classList.toggle('hide',solo);$('boardO').classList.add('hide');
+  if(sv)restoreLive(sv);
   drawProfile();
-  $('loading').classList.add('hide');bigAlert(itt?FMT[disc]+': start!':'Start!');
-  ds('start',solo?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:disc==='sprint'?["Short and fast today. Three intermediate sprints, then the big one. Stay near the front.","Sprint stage{H}. Pick your sprints, rest on the wheels in between."]:disc==='mtb'?["Off road today{H}. Smooth power, look ahead, and stay near the front.","Rough stuff today. Keep the pressure steady and don't get caught behind."]:disc==='flat'?["Flat stage today. Hide in the bunch, stay out of the wind, and save it all for the sprint.","Nice flat one{H}. Find a good wheel and don't let go of it."]:disc==='hill'?["Punchy course today. Short climbs, so be near the front when it kicks up.","Up and down all day{H}. Watch the attackers, they'll love this."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go{H}. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
+  $('loading').classList.add('hide');if(!sv)bigAlert(itt?FMT[disc]+': start!':'Start!');
+  if(!sv)ds('start',solo?["Time trial. Find your rhythm. Steady power, no heroics in the first kilometre.","Right, just you and the clock. Settle in and build into it."]:disc==='sprint'?["Short and fast today. Three intermediate sprints, then the big one. Stay near the front.","Sprint stage{H}. Pick your sprints, rest on the wheels in between."]:disc==='mtb'?["Off road today{H}. Smooth power, look ahead, and stay near the front.","Rough stuff today. Keep the pressure steady and don't get caught behind."]:disc==='flat'?["Flat stage today. Hide in the bunch, stay out of the wind, and save it all for the sprint.","Nice flat one{H}. Find a good wheel and don't let go of it."]:disc==='hill'?["Punchy course today. Short climbs, so be near the front when it kicks up.","Up and down all day{H}. Watch the attackers, they'll love this."]:si>0?["New day, new mountain. Legs might be heavy, trust them. Stay in the wheels early.","Stage "+(si+1)+". Patience early, we race in the final."]:["Right, here we go{H}. Stay calm, stay in the wheels, let them do the work early.","Okay, race on. Save your matches for the steep parts."],0,3);startLoop();
 }
 function finishStage(){
   const d=R.d,me=R.me;
@@ -2120,11 +2155,11 @@ function finishStage(){
 LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
 VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
-  enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
+  enterRide,restoreLive,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});
 routeData.velodrom=VELO.course(20);
-migrateHistory();
+migrateHistory();LIVE=liveRide();
 renderSetup();
 Promise.all(ROUTES.filter(r=>!routeData[r.id]).map(async r=>{try{routeData[r.id]=await (await fetch(`data/${r.id}-route.json`)).json()}catch(e){routeErr[r.id]=1}})).then(renderSetup);
 }

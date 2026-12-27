@@ -291,11 +291,15 @@ function buildRain(){const n=1100,p=new Float32Array(n*6),e=new Float32Array(n*2
 /* ---------- cyklister ---------- */
 const riders=[],WR=.335; // hjulradie
 // cykeln: allt som sitter fast i ramen, ett hjul och ett vevparti. Mått i meter, framåt = +z
-function bikeGeo(paint,trim,lk){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:'#17191c',rim=lk?lk.rims:'';
+function bikeGeo(paint,trim,lk,tt){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:'#17191c',rim=lk?lk.rims:'';
   const parts=[],add=(g,c,m)=>{if(m)g.applyMatrix4(m);const q=g.index?g.toNonIndexed():g,n=q.attributes.position.count,a=new Float32Array(n*3),C=lin(c);for(let i=0;i<n;i++)a.set([C.r,C.g,C.b],i*3);q.setAttribute('color',new T.BufferAttribute(a,3));parts.push(q)};
   const at=(x,y,z,rx=0,ry=0,rz=0,s)=>new T.Matrix4().compose(V(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,ry,rz)),s||V(1,1,1));
   const tube=(a,b,r0,r1,c,fl=1,n=8)=>{const A=V(...a),B=V(...b),d=B.clone().sub(A),L=d.length(),g=new T.CylinderGeometry(r1,r0,L,n);g.scale(fl,1,1);const z=d.normalize(),x=V(1,0,0),y=z.clone(),w=x.clone().cross(y).normalize();add(g,c,new T.Matrix4().makeBasis(x.copy(y).cross(w),y,w).setPosition(A.add(B).multiplyScalar(.5)))};
   const curve=(pts,r,c,n=14)=>add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),n,r,7),c);
+  const crankGeo=()=>{if(!tt)add(new T.TorusGeometry(.093,.006,5,30),'#aeb3b7',at(.03,0,0,0,Math.PI/2));add(new T.CylinderGeometry(.02,.02,.10,10),'#17191c',at(0,0,0,0,0,Math.PI/2));for(let k=0;k<4;k++){const a=k*1.571+.78;tube([.03,0,0],[.03,Math.cos(a)*.09,Math.sin(a)*.09],.009,.006,'#17191c')}
+      for(const s of[-1,1]){tube([s*.055,0,0],[s*.068,0,s*CR],.013,.010,'#2b2f33',.7);add(new T.BoxGeometry(.075,.014,.06),'#26292c',at(s*.115,0,s*CR))}
+    return X.mergeGeos(parts)};
+  if(tt){const q=ttBikeGeo(paint,trim,lk,{add,at,tube,curve,parts});return{frame:q.frame,wheel:q.disc,front:q.front,crank:crankGeo()}}
   const bb=[0,.275,0],st=[0,.80,-.145],hd=[0,.86,.40],h0=[0,.70,.425],rr=[0,WR,-.41],ff=[0,WR,.585],K='#17191c';
   tube(bb,st,.022,.017,paint,.8);tube(bb,h0,.031,.026,paint,.85);tube([0,.785,-.14],[0,.835,.395],.017,.019,paint,.8);tube(h0,hd,.026,.022,paint,.85);tube(st,[0,.925,-.17],.014,.014,K,.75);
   for(const s of[-1,1]){tube([s*.012,.275,-.03],[s*.055,WR,-.41],.012,.008,paint);tube([s*.012,.70,-.128],[s*.055,WR,-.41],.009,.007,trim);tube([s*.018,.69,.43],[s*.05,WR,.585],.014,.009,trim)}
@@ -317,9 +321,37 @@ function bikeGeo(paint,trim,lk){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:
   else for(let k=0;k<16;k++){const a=k/16*6.283,s=k%2?1:-1;tube([s*.022,0,0],[0,Math.cos(a)*(WR-.07),Math.sin(a)*(WR-.07)],.0016,.0016,'#a9adb0',1,3)}
   for(let k=0;k<3;k++){const a=k*2.094;add(new T.BoxGeometry(.0235,.03,.06),'#dfe2e4',at(0,Math.cos(a)*(WR-.048),Math.sin(a)*(WR-.048),a+Math.PI/2))} // dekaler så att hjulen syns snurra
   add(new T.CylinderGeometry(.018,.018,.06,10),'#33373b',at(0,0,0,0,0,Math.PI/2));const wheel=X.mergeGeos(parts.splice(0));
-  add(new T.TorusGeometry(.093,.006,5,30),'#aeb3b7',at(.03,0,0,0,Math.PI/2));add(new T.CylinderGeometry(.02,.02,.10,10),K,at(0,0,0,0,0,Math.PI/2));for(let k=0;k<4;k++){const a=k*1.571+.78;tube([.03,0,0],[.03,Math.cos(a)*.09,Math.sin(a)*.09],.009,.006,K)}
-  for(const s of[-1,1]){tube([s*.055,0,0],[s*.068,0,s*CR],.013,.010,'#2b2f33',.7);add(new T.BoxGeometry(.075,.014,.06),'#26292c',at(s*.115,0,s*CR))}
-  return{frame,wheel,crank:X.mergeGeos(parts)}}
+  return{frame,wheel,crank:crankGeo()}}
+// tempocykeln: djupa profilrör, skivhjul bak, högt profilhjul fram och tempostyre. Armbågarna vilar på plattorna (se AERO)
+function ttBikeGeo(paint,trim,lk,{add,at,tube,curve,parts}){const tape=lk?lk.tape:'#1f2226',seat=lk?lk.tape:'#17191c',rim=lk?lk.rims:'#15171a',K='#17191c',half=Math.PI/2;
+  const bb=[0,.275,0],top=[0,.775,-.10],hd=[0,.80,.41],h0=[0,.655,.435];
+  tube(bb,[0,.50,-.075],.060,.052,paint,.36,14);tube([0,.50,-.075],top,.052,.042,paint,.38,14);tube([0,.76,-.097],[0,.945,-.135],.040,.034,K,.36,12); // sadelrör och sadelstolpe
+  tube([0,.285,.02],[0,.69,.405],.058,.050,paint,.40,14);tube([0,.765,-.10],[0,.775,.40],.036,.040,paint,.46,12);tube(h0,hd,.056,.050,paint,.46,14);
+  tube([0,.375,.055],[0,.505,.175],.040,.038,trim,.62,12); // aeroflaska i ramen
+  for(const s of[-1,1]){tube([s*.014,.275,-.02],[s*.055,WR,-.41],.022,.013,paint,.45);tube([s*.012,.56,-.085],[s*.055,WR,-.41],.021,.012,trim,.42);tube([s*.030,.665,.44],[s*.052,WR,.585],.030,.017,trim,.40,10)}
+  add(new T.SphereGeometry(.036,12,8),trim,at(0,.665,.44,0,0,0,V(1.25,.75,1.25)));
+  // styrstam och basstyre med handtag
+  tube([0,.80,.405],[0,.835,.41],.030,.028,K,.7,12);tube([0,.838,.38],[0,.845,.49],.030,.026,K,.8,12);tube([-.19,.845,.49],[.19,.845,.49],.030,.030,K,1,12);parts[parts.length-1].translate(0,-.845,0).scale(1,.42,1).translate(0,.845,0);
+  for(const s of[-1,1]){curve([[s*.185,.845,.485],[s*.205,.845,.52],[s*.208,.850,.58],[s*.208,.868,.64]],.0145,tape,12);tube([s*.208,.862,.635],[s*.208,.815,.665],.007,.005,'#8b9095')}
+  // stolpar, armbågsplattor, förlängare med uppåtböjd ände och växelknappar
+  for(const s of[-1,1]){const[ex,ey,ez]=AERO.pad;tube([s*.045,.845,.48],[s*.052,ey-.03,.48],.014,.014,K);
+    add(new T.BoxGeometry(.10,.012,.115),K,at(s*ex,ey-.004,ez+.02,-.10));add(new T.BoxGeometry(.012,.036,.105),K,at(s*(ex+.05),ey+.012,ez+.02,-.10));
+    curve([[s*(ex-.012),ey-.022,ez-.02],[s*.060,ey-.018,ez+.11],[s*.046,ey+.004,ez+.20],[s*AERO.hand[0],AERO.hand[1]-.03,AERO.hand[2]],[s*AERO.hand[0],AERO.hand[1]+.055,AERO.hand[2]+.035]],.0125,tape,18)}
+  add(new T.BoxGeometry(.052,.012,.08),'#0c0d0e',at(0,AERO.pad[1]+.022,.62,-.2));tube([-.065,AERO.pad[1]-.004,.62],[.065,AERO.pad[1]-.004,.62],.008,.008,K);
+  const sd=new T.SphereGeometry(1,14,8);sd.scale(.066,.024,.085);add(sd,seat,at(0,.955,-.165));tube([0,.952,-.19],[0,.958,.02],.046,.024,seat,1);
+  for(let k=0;k<4;k++)add(new T.CylinderGeometry(.050-k*.008,.050-k*.008,.004,18),'#8d9296',at(.026+k*.006,WR,-.41,0,0,half));
+  tube([.028,.385,.02],[.028,.385,-.41],.0035,.0035,'#6c7175',1,4);tube([.028,.165,.02],[.028,.262,-.405],.0035,.0035,'#6c7175',1,4);tube([.026,WR,-.41],[.03,.24,-.385],.012,.008,K);
+  const frame=X.mergeGeos(parts.splice(0)),hub=()=>add(new T.CylinderGeometry(.018,.018,.06,10),'#33373b',at(0,0,0,0,0,half)),tyre=()=>add(new T.TorusGeometry(WR-.013,.0135,7,48),'#141414',at(0,0,0,0,half));
+  tyre();add(new T.CylinderGeometry(WR-.022,WR-.022,.024,48,1,true),rim,at(0,0,0,0,0,half)); // skivhjulet
+  for(const s of[-1,1]){add(new T.ConeGeometry(WR-.021,.014,48,1,true),rim,at(s*.019,0,0,0,0,-s*half));for(let k=0;k<3;k++)add(new T.RingGeometry(.17,.235,10,1,k*2.094,.85),k?'#8d9499':'#e4e7e8',at(s*.0215,0,0,0,s*half))}
+  hub();const disc=X.mergeGeos(parts.splice(0));
+  tyre();const deep=WR-.118;add(new T.CylinderGeometry(WR-.022,WR-.022,.024,48,1,true),rim,at(0,0,0,0,0,half));add(new T.CylinderGeometry(deep,deep,.012,40,1,true),rim,at(0,0,0,0,0,half)); // högprofil fram
+  for(const s of[-1,1]){const g=new T.CylinderGeometry(deep,WR-.021,.006,48,1,true);add(g,rim,at(s*.009,0,0,0,0,-s*half));for(let k=0;k<3;k++)add(new T.RingGeometry(.235,.292,8,1,k*2.094,.62),k?'#8d9499':'#e4e7e8',at(s*.0135,0,0,0,s*half))}
+  for(let k=0;k<12;k++){const a=k/12*6.283,s=k%2?1:-1;tube([s*.022,0,0],[0,Math.cos(a)*(deep+.01),Math.sin(a)*(deep+.01)],.0022,.0022,'#3b4044',1,3)}
+  hub();const front=X.mergeGeos(parts.splice(0));
+  add(new T.RingGeometry(.028,.112,36,1),'#24282b',at(.031,0,0,0,half));add(new T.TorusGeometry(.110,.005,5,36),'#aeb3b7',at(.03,0,0,0,half)); // stor, tät klinga
+  return{frame,disc,front}}
+const AERO={pad:[.150,.882,.485],hand:[.036,.985,.815]}; // armbågarnas och händernas plats i tempoställning
 const CR=.17,SC=1.045; // vevlängd och kroppens skala
 function helmetGeo(c1,c2){ // aerohjälm med luftspringor och glasögon, i huvudets koordinater
   const g=new T.SphereGeometry(1,56,24,0,Math.PI*2,0,Math.PI*.56),p=g.attributes.position,col=new Float32Array(p.count*3),a=lin(c1),b=lin(c2),k=lin('#0d0e10');
@@ -328,6 +360,12 @@ function helmetGeo(c1,c2){ // aerohjälm med luftspringor och glasögon, i huvud
   g.computeVertexNormals();g.setAttribute('color',new T.BufferAttribute(col,3));g.translate(0,.108,.022);
   const s=new T.CylinderGeometry(.080,.076,.042,16,1,true,-1.15,2.3),n=s.attributes.position.count,c=new Float32Array(n*3);for(let i=0;i<n;i++)c.set([.012,.016,.022],i*3);s.setAttribute('color',new T.BufferAttribute(c,3));s.scale(1,1,1.15);s.translate(0,.083,.034);
   return X.mergeGeos([g.toNonIndexed(),s.toNonIndexed()])}
+function ttHelmetGeo(c1,c2){ // tempohjälm: slät, lång svans ner mot ryggen och stort visir
+  const g=new T.SphereGeometry(1,48,28,0,Math.PI*2,0,Math.PI*.60),p=g.attributes.position,col=new Float32Array(p.count*3),a=lin(c1),b=lin(c2),k=lin('#0a0c10');
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),t=Math.max(0,-z);
+    p.setXYZ(i,x*.102*(1-.50*t*t),y*.114*(1-.34*t*t)-t*t*.050,z*(z<0?.132+.105*t:.138));
+    const vis=z>.50&&y<.50&&y>-.35,C=vis?k:Math.abs(x)<.16&&y>0||t>.80?b:a;col.set([C.r,C.g,C.b],i*3)}
+  g.computeVertexNormals();g.setAttribute('color',new T.BufferAttribute(col,3));g.translate(0,.108,.022);return g.toNonIndexed()}
 function bodyGeo(){if(num.body)return num.body;const R=A.fj.rider,J=R.J,K=A.fj.keep;
   const v=n=>V(...J[n]),arm=new Set(K.map((n,i)=>/UpperArm|Forearm|Hand/.test(n)?i:-1)),leg=new Set(K.map((n,i)=>/Thigh|Calf|Foot/.test(n)?i:-1)),along=(p,a,b)=>{const d=b.clone().sub(a);return p.clone().sub(a).dot(d)/d.lengthSq()};
   num.body=R.lods.map(g=>{const{b}=geoOf(A.fb,g,A.fj.scale),j=new Uint8Array(A.fb,g.j,g.n*4),w=new Uint8Array(A.fb,g.w,g.n*4),po=b.attributes.position,part=new Float32Array(g.n*2);
@@ -337,15 +375,15 @@ function bodyGeo(){if(num.body)return num.body;const R=A.fj.rider,J=R.J,K=A.fj.k
       if(l>.3){const t=along(p,v(s+' Thigh'),v(s+' Calf'));part[i*2+1]=Math.max(.01,t<1?t:1+Math.max(0,along(p,v(s+' Calf'),v(s+' Foot'))))}}
     for(let i=0;i<g.n;i++){const y=po.getY(i),h=J.Head[1],x=po.getX(i),z=po.getZ(i);if(y<h+.085)continue;const k=1-.16*clamp((y-h-.085)/.03,0,1);po.setXYZ(i,x*k,h+.085+(y-h-.085)*.86,.02+(z-.02)*k)}
     b.setAttribute('aP',new T.BufferAttribute(part,2));b.boundingSphere=new T.Sphere(V(0,1,0),1.6);return b});return num.body}
-function kitMat(c1,c2,polka,lk){ // tröja, byxor, strumpor och skor ritas efter var på kroppen punkten sitter
+function kitMat(c1,c2,polka,lk,tt){ // tröja, byxor, strumpor och skor ritas efter var på kroppen punkten sitter
   const lera=X.surf==='gravel'||X.surf==='trail'; // stänk på benen och upp längs ryggen
   const m=new T.MeshLambertMaterial({map:folkTex()}),a=lin(c1),b=lin(c2),dark=!lk&&b.r+b.g+b.b<.12,n=lk?11:1+(riders.length*37+10)%98,no=X.canvasTex(64,64,c=>{c.fillStyle='#f4f4f0';c.fillRect(0,0,64,64);c.fillStyle='#111';c.font='700 46px "Barlow Condensed",Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,32,35)});
   const vec=c=>{const q=lin(c);return V(q.r,q.g,q.b)},skin=V(1,.93,.88);if(lk){const s=vec(lk.skin),o=vec('#d9a07a');skin.multiply(s).divide(o)}
-  const kit={pt:{value:lk&&!polka?['band','plain','half','hoops','sash'].indexOf(lk.pat):0},kS:{value:lk?vec(lk.shorts):V(.016,.017,.02)},kO:{value:lk?vec(lk.socks):V(.90,.90,.90)},kE:{value:lk?vec(lk.shoes):V(.86,.87,.88)},kH:{value:skin}};
+  const kit={pt:{value:lk&&!polka?['band','plain','half','hoops','sash'].indexOf(lk.pat):0},kS:{value:lk?vec(lk.shorts):V(.016,.017,.02)},kO:{value:lk?vec(lk.socks):V(.90,.90,.90)},kE:{value:lk?vec(lk.shoes):V(.86,.87,.88)},kH:{value:skin},sl:{value:tt?1.94:.62}}; // sl = ärmens längd, tempodräkten har långa ärmar
   m.userData.nr=no;m.customProgramCacheKey=()=>'dress'+lera;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,kit,{c1:{value:a},c2:{value:dark?a.clone().multiplyScalar(.22):b},pk:{value:polka?1:0},nr:{value:no}});
     sh.vertexShader='attribute vec2 aP;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=aP;vR=position;vRn=normal;');
-    sh.fragmentShader='uniform sampler2D nr;uniform vec3 c1,c2;uniform vec3 kS,kO,kE,kH;uniform float pk,pt;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    sh.fragmentShader='uniform sampler2D nr;uniform vec3 c1,c2;uniform vec3 kS,kO,kE,kH;uniform float pk,pt,sl;varying vec2 vP;varying vec3 vR,vRn;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
      {vec3 jc=c1;float ax=abs(vR.x);bool arm=vP.x>.005,leg=vP.y>.005;
       if(pk>.5){vec2 g=vec2(atan(vR.x,vR.z)*.17+(arm?vR.y:0.0),vR.y)/.075;g.x+=step(1.0,mod(g.y,2.0))*.5;jc=mix(vec3(.70,.02,.035),vec3(.93),smoothstep(.27,.31,length(fract(g)-.5)));}
       else if(pt>3.5){if(!arm)jc=mix(jc,c2,smoothstep(.004,.0,abs(vR.x*.8+vR.y-1.22)-.05));}
@@ -356,30 +394,32 @@ function kitMat(c1,c2,polka,lk){ // tröja, byxor, strumpor och skor ritas efter
       if(vRn.z<-.2&&!arm){if(abs(vR.y-1.09)<.003&&ax<.13)jc*=.5;if(ax<.055&&vR.y>.965&&vR.y<1.065)jc=texture2D(nr,vec2(.5-vR.x/.11,(vR.y-.965)/.10)).rgb;} // fickor och nummerlapp
       float cloth=1.0;vec3 sh2=kS;
       if(leg){if(vP.y<.66)diffuseColor.rgb=vP.y>.60?c1*.8:sh2;else if(vP.y>1.885||vR.y<.115)diffuseColor.rgb=vR.y<.022?vec3(.03):kE;else if(vP.y>1.50)diffuseColor.rgb=vP.y<1.56?c1:kO;else cloth=0.0;}
-      else if(arm){if(vP.x<.62)diffuseColor.rgb=jc;else if(vP.x>1.93)diffuseColor.rgb=vP.x>2.25?diffuseColor.rgb*.95:c1*.35+.01;else cloth=0.0;}
+      else if(arm){if(vP.x<sl)diffuseColor.rgb=jc;else if(vP.x>1.93)diffuseColor.rgb=vP.x>2.25?diffuseColor.rgb*.95:c1*.35+.01;else cloth=0.0;}
       else if(vR.y<1.0)diffuseColor.rgb=mix(sh2,jc,smoothstep(.955,.965,vR.y));
       else if(vR.y<1.485+max(0.0,-vRn.z)*.03)diffuseColor.rgb=jc;else cloth=0.0;
       if(cloth>.5){float f=sin(vR.y*92.0+sin(vR.x*41.0)*2.2+vR.z*30.0)*sin(vR.x*63.0+vR.y*21.0);diffuseColor.rgb*=1.0+f*.045;}else diffuseColor.rgb*=kH;
       ${lera?'vec3 mq=vR*95.0;float ms=0.0;for(int k=0;k<2;k++){vec3 mi=floor(mq),mf=fract(mq)-.5;vec3 mr=fract(sin(vec3(dot(mi,vec3(127.1,311.7,74.7)),dot(mi,vec3(269.5,183.3,246.1)),dot(mi,vec3(113.5,271.9,124.6))))*43758.5453);float mk=leg?.10+.62*smoothstep(1.0,1.9,vP.y):vRn.z<0.0&&!arm?.05+.40*exp(-ax*ax*160.0):.05;ms=max(ms,step(1.0-mk,mr.x)*smoothstep(.12+.3*mr.y,.02+.2*mr.y,length(mf-(mr-.5)*.4)));mq*=2.3;}diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.052,.028),max(ms*.9,leg?.45*smoothstep(1.4,2.0,vP.y):0.0));':''}}`)};
   return m}
+// ryggens lutning i tempoställning, från bäckenet och upp: grund, ur sadeln (st), armbågarna på plattorna (dr)
+const TL=[[.50,-.14,.32],[.74,-.18,.44],[.92,-.20,.44],[1.02,-.22,.40]];
 const X1=()=>num.v||(num.v={a:V(),b:V(),c:V(),d:V(),e:V(),m:new T.Matrix4(),q:new T.Quaternion(),q2:new T.Quaternion()});
 // vridning som tar viloriktningen (d,p) till målriktningen; p är åt vilket håll leden pekar
 function basis(d,p,out){const t=X1(),y=t.a.copy(d).normalize(),z=t.b.copy(p).addScaledVector(y,-p.dot(y)).normalize(),x=t.c.copy(y).cross(z);return out.setFromRotationMatrix(t.m.makeBasis(x,y,z))}
 // en cyklist till sidan Min cyklist, med egen ritare och utan att störa världen
 function sample(ctx,lk){const x=X,ft=num.ft,fr=num.ftr,n=riders.length;X=ctx;num.ft=ctx.ft;num.ftr=ctx.ft?ctx.renderer:null;
   try{const R=rider(lk.jersey,lk.detail,null,false,lk);ctx.ft=num.ft;return R}finally{riders.length=n;X=x;num.ft=ft;num.ftr=fr}}
-// lk = egna val från look.js (bara du själv), annars bestäms allt av lagets två färger
-function rider(c1,c2,nm,polka,lk){
+// lk = egna val från look.js (bara du själv), annars bestäms allt av lagets två färger. tt = tempocykel, tempohjälm och tempoställning
+function rider(c1,c2,nm,polka,lk,tt){
   const hx=c=>'#'+new T.Color(c).getHexString(),h1=hx(c1),h2=hx(c2),dk=new T.Color(c2);const g=new T.Group(),bodyG=new T.Group();g.add(bodyG);
   const J=A.fj.rider.J,K=A.fj.keep,rest={};for(const k in J)rest[k]=V(...J[k]);
-  const paint=lk?lk.frame:dk.r+dk.g+dk.b<.45?h1:h2,trim=lk?lk.trim:dk.r+dk.g+dk.b<.45?'#1b1d20':h1;const B=bikeGeo(paint,trim,lk),bm=num.bm||(num.bm=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x4a4f55,shininess:55}));
+  const paint=lk?lk.frame:dk.r+dk.g+dk.b<.45?h1:h2,trim=lk?lk.trim:dk.r+dk.g+dk.b<.45?'#1b1d20':h1;const B=bikeGeo(paint,trim,lk,tt),bm=num.bm||(num.bm=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x4a4f55,shininess:55}));
   const mk=(geo,m,cs=true)=>{const o=new T.Mesh(geo,m);o.castShadow=cs;o.receiveShadow=true;o.userData.noenv=1;bodyG.add(o);return o};
-  mk(B.frame,bm);const w1=mk(B.wheel,bm),w2=mk(B.wheel,bm),cr=mk(B.crank,bm);w1.position.set(0,WR,-.41);w2.position.set(0,WR,.585);cr.position.set(0,.275,0);
+  mk(B.frame,bm);const w1=mk(B.wheel,bm),w2=mk(B.front||B.wheel,bm),cr=mk(B.crank,bm);w1.position.set(0,WR,-.41);w2.position.set(0,WR,.585);cr.position.set(0,.275,0);
   // skelettet är platt: varje ben får sin plats och vridning direkt av pose()
-  const bones=K.map(()=>new T.Bone()),bi=Object.fromEntries(K.map((k,i)=>[k,bones[i]])),sk=new T.Skeleton(bones,K.map(k=>new T.Matrix4().makeTranslation(-rest[k].x,-rest[k].y,-rest[k].z))),kit=kitMat(c1,c2,polka,lk);
+  const bones=K.map(()=>new T.Bone()),bi=Object.fromEntries(K.map((k,i)=>[k,bones[i]])),sk=new T.Skeleton(bones,K.map(k=>new T.Matrix4().makeTranslation(-rest[k].x,-rest[k].y,-rest[k].z))),kit=kitMat(c1,c2,polka,lk,tt);
   const root=new T.Group();bodyG.add(root);bones.forEach(b=>{b.scale.setScalar(SC);root.add(b)});
   const lod=bodyGeo().map(geo=>{const m=new T.SkinnedMesh(geo,kit);m.bind(sk,new T.Matrix4());m.frustumCulled=false;m.castShadow=m.receiveShadow=true;bodyG.add(m);return m});lod[1].visible=false;
-  const hm=new T.Mesh(helmetGeo(lk?lk.helmet:h1,lk?(lk.helmet==='#1d2023'?'#6f7a80':'#1b1d20'):paint===h1?'#1b1d20':h2),bm);hm.castShadow=true;hm.userData.noenv=1;hm.position.copy(rest.Head).negate().add(V(0,1.592,.012));bi.Head.add(hm);
+  const hm=new T.Mesh((tt?ttHelmetGeo:helmetGeo)(lk?lk.helmet:h1,lk?(lk.helmet==='#1d2023'?'#6f7a80':'#1b1d20'):paint===h1?'#1b1d20':h2),bm);hm.castShadow=true;hm.userData.noenv=1;hm.position.copy(rest.Head).negate().add(V(0,1.592,.012));bi.Head.add(hm);
   let label=null;if(nm){label=new T.Sprite(new T.SpriteMaterial({map:X.labelTex(nm,'rgba(0,0,0,.55)','#ffffff',256,48,30),depthWrite:false,transparent:true}));label.scale.set(1.6,.3,1);label.position.y=2.05;g.add(label)}
   // viloriktningar
   const dq=(a,b,p)=>basis(rest[b].clone().sub(rest[a]),p,new T.Quaternion()).invert(),RQ={},Z=V(0,0,1);
@@ -390,19 +430,20 @@ function rider(c1,c2,nm,polka,lk){
   // två leder: från start till mål med böjen åt pole
   const limb=(A0,to,b1,b2,L1,L2,po,r1,r2,s)=>{dir.copy(to).sub(A0);const D=Math.min(dir.length(),(L1+L2)*.998);dir.normalize();const x=(L1*L1+D*D-L2*L2)/(2*D),h=Math.sqrt(Math.max(0,L1*L1-x*x));tmp.copy(po).addScaledVector(dir,-po.dot(dir)).normalize();
     mid.copy(A0).addScaledVector(dir,x).addScaledVector(tmp,h);el.copy(A0).addScaledVector(dir,D);b1.position.copy(A0);basis(p0.copy(mid).sub(A0),po,b1.quaternion).multiply(r1);b2.position.copy(mid);basis(p0.copy(el).sub(mid),po,b2.quaternion).multiply(r2);return el};
-  const H=V(),R={g,bodyG,crank:V(0,.275,0),phase:Math.random()*6,label,st:0,dr:0,gfx:1,_w:0};
+  const H=V(),R={g,bodyG,crank:V(0,.275,0),phase:Math.random()*6,label,st:0,dr:0,gfx:1,_w:0,tt:!!tt};
   R.pose=(ang,st=0,dr=0)=>{
-    const bob=Math.sin(ang*2)*.004*(1+2*st),rock=Math.sin(ang)*(.010+.030*st);H.set(rock,1.005+.10*st+bob,-.185+.20*st);
+    const bob=Math.sin(ang*2)*.004*(1+2*st),rock=Math.sin(ang)*(.010+.030*st);tt?H.set(rock,1.012+.10*st+bob,-.125+.14*st):H.set(rock,1.005+.10*st+bob,-.185+.20*st);
     // ryggen rundas gradvis från bäckenet till nacken
-    const lean=[.42-.10*st+.12*dr,.62-.12*st+.18*dr,.80-.14*st+.22*dr,.90-.16*st+.24*dr];let par='Pelvis';const pos=bi.Pelvis.position.copy(H);bi.Pelvis.quaternion.setFromAxisAngle(ax,lean[0]);bi.Pelvis.rotateZ(rock*1.5);
+    const lean=tt?TL.map(([u,v,w])=>u+v*st+w*dr):[.42-.10*st+.12*dr,.62-.12*st+.18*dr,.80-.14*st+.22*dr,.90-.16*st+.24*dr];let par='Pelvis';const pos=bi.Pelvis.position.copy(H);bi.Pelvis.quaternion.setFromAxisAngle(ax,lean[0]);bi.Pelvis.rotateZ(rock*1.5);
     ['Spine','Spine1','Spine2'].forEach((n,i)=>{off(p1,par,n,bi[par].quaternion);bi[n].position.copy(bi[par].position).add(p1);bi[n].quaternion.setFromAxisAngle(ax,lean[i+1]);bi[n].rotateZ(-rock*.8*(i+1)*.5);par=n});
-    off(p1,'Spine2','Neck',bi.Spine2.quaternion);bi.Neck.position.copy(bi.Spine2.position).add(p1);bi.Neck.quaternion.setFromAxisAngle(ax,.52+.12*dr-.12*st);off(p1,'Neck','Head',bi.Neck.quaternion);bi.Head.position.copy(bi.Neck.position).add(p1);bi.Head.quaternion.setFromAxisAngle(ax,.16+.06*dr);bi.Head.rotateZ(rock*.6);
+    off(p1,'Spine2','Neck',bi.Spine2.quaternion);bi.Neck.position.copy(bi.Spine2.position).add(p1);bi.Neck.quaternion.setFromAxisAngle(ax,.52+(tt?.62:.12)*dr-.12*st);off(p1,'Neck','Head',bi.Neck.quaternion);bi.Head.position.copy(bi.Neck.position).add(p1);bi.Head.quaternion.setFromAxisAngle(ax,.16+(tt?.16:.06)*dr);bi.Head.rotateZ(rock*.6);
     for(const s of['L','R']){const sg=s==='L'?1:-1,q=RQ[s];
       // arm: händerna på reglagen, eller nere i bocken i hög fart
-      off(p1,'Spine2',s+' Clavicle',bi.Spine2.quaternion);const cl=bi[s+' Clavicle'];cl.position.copy(bi.Spine2.position).add(p1);cl.quaternion.copy(bi.Spine2.quaternion);cl.rotateY(-sg*.22);
+      off(p1,'Spine2',s+' Clavicle',bi.Spine2.quaternion);const cl=bi[s+' Clavicle'];cl.position.copy(bi.Spine2.position).add(p1);cl.quaternion.copy(bi.Spine2.quaternion);cl.rotateY(-sg*(tt?.22+.26*dr:.22));
       off(p1,s+' Clavicle',s+' UpperArm',cl.quaternion);const sh=p1.add(cl.position).clone();
       tgtv.set(sg*(.205+.006*dr),lerp(.965,.835,dr),lerp(.545,.515,dr));pole.set(sg*(.55+.2*dr),-.75,-.45);
-      const hp=limb(sh,tgtv,bi[s+' UpperArm'],bi[s+' Forearm'],a1,a2,pole,q.ua,q.fa,sg);const ha=bi[s+' Hand'];ha.position.copy(hp);basis(p0.set(-sg*.06,lerp(-.22,-.62,dr),1),pole.set(sg,.25,0),ha.quaternion).multiply(q.ha);
+      if(tt){tgtv.set(sg*lerp(.208,AERO.hand[0]+.012,dr),lerp(.905,AERO.hand[1]+.005,dr),lerp(.585,AERO.hand[2]-.06,dr));pole.set(sg*lerp(.55,.10,dr),-.75,lerp(-.45,-.02,dr))}
+      const hp=limb(sh,tgtv,bi[s+' UpperArm'],bi[s+' Forearm'],a1,a2,pole,q.ua,q.fa,sg);const ha=bi[s+' Hand'];ha.position.copy(hp);basis(tt?p0.set(-sg*.04,lerp(-.30,.42,dr),1):p0.set(-sg*.06,lerp(-.22,-.62,dr),1),pole.set(sg,.25,0),ha.quaternion).multiply(q.ha);
       // ben: foten sitter fast i pedalen och hälen sjunker i nedtrampet
       const a=ang+(sg>0?0:Math.PI),sn=Math.sin(a),cs=Math.cos(a),pit=.24-.20*sn+.10*cs;off(p1,'Pelvis',s+' Thigh',bi.Pelvis.quaternion);const hip=p1.add(H).clone();
       // pedalens läge: vevarmen för sg ligger längs +z*sg när a = 0

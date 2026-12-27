@@ -99,7 +99,7 @@ function getRT(){const k=S.rkind,r=ROUTES.find(x=>x.id===S.rroute)||ROUTES[0],du
 function savedTour(){const sv=LS.get('spin-tour',null);if(!sv||!Array.isArray(sv.field)||!sv.gc)return null;
   const gt=sv.gt??sv.rtId==='gt',st=sv.stages||(gt?GT_ORDER:null);if(!st||!st[sv.stage]||st.some(id=>!ROUTES.some(r=>r.id===id)))return null;
   return{sv,rt:{id:'tour',name:gt?'Grand Tour':'Etapplopp',stages:st,fmt:sv.fmt||st.map(kindOf),gt,dur:sv.dur??0}}}
-const DIFFS=[{id:'easy',name:'Lätt',f:.9},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.07}];
+const DIFFS=[{id:'xeasy',name:'Extra lätt',f:.78},{id:'easy',name:'Lätt',f:.9},{id:'mid',name:'Medel',f:1.0},{id:'hard',name:'Svår',f:1.07}];
 const TEAMS=[['#e8202a','#ffffff'],['#1d4fd8','#ffd200'],['#111111','#36c06a'],['#ffd200','#111111'],['#00a7e1','#ffffff'],['#7a1fa2','#ff8ad8']];
 const sur=r=>r.name.split(' ').slice(1).join(' ')||r.name;
 const NAMES=[['Luc Moreau','FR'],['Matteo Rinaldi','IT'],['Jonas Lindqvist','SE'],['Pablo Ibarra','ES'],['Tom de Vries','NL'],['Sam Keller','CH'],['Elia Bassi','IT'],['Yann Rivière','FR'],['Kasper Holm','DK'],['Diego Arroyo','CO'],['Nils Brandt','DE'],['Owen Gale','GB'],
@@ -2117,7 +2117,7 @@ function finishStage(){
 // Förhandsvisningen visar alltid cyklisten på torr asfalt, vilken rutt man än körde senast
 LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
-VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[1]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
+VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
   enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});

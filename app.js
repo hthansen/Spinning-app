@@ -20,7 +20,7 @@ const ROUTES=[
  {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'sydney',name:'Sydney',where:'Runda från Operahuset, Australien',tag:'Harbour Bridge åt båda hållen, Luna Park, The Rocks, Queen Victoria Building och Botaniska trädgården',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'valkenburg',name:'Cauberg',where:'Runda från Valkenburg, Nederländerna',tag:'Klassikerbackar som i Amstel Gold Race: Geulhemmerberg, Bemelerberg och Cauberg till mål',steep:4,pins:0,finish:'FINISH',loop:true,kind:'hill'},
- {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat'},
+ {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat',mask:true},
  {id:'velodrom',name:'Velodromen',where:'Inomhusbana',tag:'250 meter träbana med 42 graders dosering i kurvorna',steep:0,pins:0,finish:'MÅL',surf:'track',loop:true}
 ];
 // underlag: rullmotstånd, maxfart (kurvor/stenar) och utseende
@@ -42,6 +42,7 @@ const GOALS=[
  {id:'x4',name:'Norsk 4×4',d:'Det norska testet: fyra block på 4 minuter nära max. Kör det som test, eller bygg upp dig dit steg för steg.',z:5},
  {id:'climb',name:'Backstyrka',d:'Låg kadens och tungt tryck, som i en riktig backe.',z:3},
  {id:'hills',name:'Backintervaller',d:'Hårt i zon 4 på rutternas brantaste partier, lugnt däremellan.',z:4},
+ {id:'hrcal',name:'Kalibrera puls',d:'15 min: lugnt, medel och hårt. Skriv in vad cykeln visar när pulsen planat ut, så lär sig appen din puls och räknar fram FTP.',z:3},
  {id:'ftp',name:'FTP-test',d:'Rampstest: +20 W varje minut tills du inte orkar. Kräver watt från cykeln.',z:5}
 ];
 // 4×4 och vägen dit: n block på w minuter med r minuter lugnt emellan. Sista steget är testet.
@@ -145,6 +146,9 @@ function buildPlan(goal,dur){
   else if(goal==='ftp'){P.length=0;P.push(seg('Uppvärmning',6,[55,65],3,[85,95],'easy'));const w0=Math.max(60,Math.round(S.pftp*.45/10)*10);
     for(let i=0;i<30;i++){const w=w0+i*20,f=w/S.pftp;const s1=seg(`Steg ${i+1}: ${w} W`,1,[Math.min(94,Math.round(48+f*40)),Math.min(100,Math.round(55+f*40))],Math.min(10,Math.max(3,Math.round(2+f*6))),[85,100],'ramp');s1.w=w;P.push(s1)}
     P.push(seg('Nedvarvning',6,[50,62],2,[85,95],'easy'));return P}
+  else if(goal==='hrcal'){P.length=0;P.push(seg('Uppvärmning',3,[55,65],3,[85,95],'easy'));
+    [['Lugnt',[58,66],3],['Medel',[68,77],5],['Hårt',[78,87],7]].forEach(([n,z,r],i)=>{const c=seg(`Steg ${i+1} av 3: ${n}`,4,z,r,[85,95],'cal');c.calN=i;P.push(c)});
+    P.push(seg('Nedvarvning',3,[50,62],2,[85,95],'easy'));return P}
   else if(goal==='x4'){const L=X4[x4Lvl(S.x4)];P[0]=seg('Uppvärmning',10,[55,70],3,[85,95],'easy');
     for(let i=0;i<L.n;i++){P.push({...seg(`Block ${i+1}/${L.n}`,L.w,L.z,8,[85,100]),x4:true});if(i<L.n-1)P.push(seg('Aktiv vila',L.r,[60,70],3,[80,95],'easy'))}
     P.push(seg('Nedvarvning',5,[50,62],2,[85,95],'easy'));return P}
@@ -183,10 +187,12 @@ function hrLine(){const c=S.hrcal||[];if(c.length<2)return null;const hs=c.map(x
 function hrWatt(hr){const L=hrLine();const base=L?Math.max(S.pftp*.2,Math.min(S.pftp*1.4,L.a*hr+L.b)):S.pftp*hrShape(hr);return base*(1+(S.hrk||0)/100)}
 function hrCalApply(){const L=hrLine(),c=S.hrcal||[];if(!c.length)return;
   S.pftp=Math.max(80,Math.min(500,Math.round((L?L.a*lthr()+L.b:c.reduce((a,[hr,w])=>a+w/hrShape(hr),0)/c.length)/5)*5));S.hrk=0;save()}
-function hrCalOpen(){if(!R||!hrMode()||fresh('power'))return;const hr=Math.round(R.hrm?R.hrm.hs:R.hr);if(!fresh('hr')){toast('Ingen puls just nu, anslut pulsbandet först.');return}
-  const box=$('hrcal');box.classList.remove('hide');$('hrcalHr').textContent=hr;box.dataset.hr=hr;const i=$('hrcalW');i.value='';i.focus()}
+function hrCalOpen(hrIn,title){if(!R)return;const test=hrIn!=null;if(!test&&(!hrMode()||fresh('power')))return;
+  const hr=Math.round(test?hrIn:R.hrm?R.hrm.hs:R.hr);if(S.src!=='demo'&&!fresh('hr')){toast('Ingen puls just nu, anslut pulsbandet först.');return}
+  const box=$('hrcal');box.classList.remove('hide');box.classList.toggle('big',test);$('hrcalT').textContent=title||'Vad visar cykeln för watt?';$('hrcalHr').textContent=hr;box.dataset.hr=hr;box.dataset.test=test?1:'';$('hrcalX').textContent=test?'Hoppa över':'Avbryt';$('hrcalSub').textContent=test?'Skriv in watten som cykeln visar nu.':'Håll jämnt en stund innan du skriver.';const i=$('hrcalW');i.value='';i.focus()}
 function hrCalSave(){const box=$('hrcal'),w=Math.round(+$('hrcalW').value),hr=+box.dataset.hr;box.classList.add('hide');
-  if(!(w>=30&&w<=800)||!(hr>S.prest))return;const c=S.hrcal=(S.hrcal||[]);c.push([hr,w]);if(c.length>8)c.shift();hrCalApply();
+  if(!(w>=30&&w<=800)||!(hr>S.prest))return;
+  if(box.dataset.test){(R.calPts=R.calPts||[]).push([hr,w]);toast(`Sparat: ${hr} slag = ${w} W.`);return}const c=S.hrcal=(S.hrcal||[]);c.push([hr,w]);if(c.length>8)c.shift();hrCalApply();
   toast(`Sparat: ${hr} slag = ${w} W. ${hrLine()?'Appen följer nu din egen kurva.':'Mät gärna en gång till vid en annan ansträngning, minst 12 slag ifrån.'} FTP uppskattad till ${S.pftp} W.`)}
 document.addEventListener('click',e=>{const c=e.target.closest('.card');if(c&&c.querySelector('#pw'))hrCalOpen()});
 $('hrcalW').addEventListener('keydown',e=>{if(e.key==='Enter')hrCalSave()});
@@ -262,6 +268,7 @@ function routeFit0(r,goal,dur,d){
   let why=r.loop?(cover>=1?`Du hinner ett helt varv och fortsätter på nästa.`:`Du hinner cirka ${Math.round(cover*100)} % av varvet (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`):cover>=1?`Du hinner upp, sedan rullar du vidare från dalen igen.`:`Du kommer cirka ${Math.round(cover*100)} % upp (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`;
   const longR=d.total>17000,steepR=r.steep>=7.6;
   if(goal==='ftp')why='Rutten är bara kuliss, testet styrs av watt. Välj den du gillar.';
+  else if(goal==='hrcal')why='Rutten är bara kuliss. Platt är bäst, då är det lättare att hålla jämnt.'+(r.steep<=2?' Den här är platt.':'');
   else if(goal==='hills')why+=steepR?' Många branta partier, perfekt för backintervaller.':' Färre riktigt branta partier, intervallerna blir kortare.';
   else if(goal==='vo2'||goal==='x4'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
   else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
@@ -540,12 +547,12 @@ function renderSetup(){
   const plan=buildPlan(S.goal,S.dur),tot=plan.reduce((a,s)=>a+s.sec,0);
   $('planbar').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.55:1}"></div>`).join('');
   const work=plan.filter(s=>s.kind!=='easy');
-  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4');
+  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4'||S.goal==='hrcal');
   $('x4box').classList.toggle('hide',S.goal!=='x4');
   if(S.goal==='x4'){const l=x4Lvl(S.x4),la=x4Last(),nx=la?x4Next(la):-1,done=new Set(getLog().filter(e=>e.goal==='x4'&&!isTest(e)&&x4Done(e)).map(e=>x4Lvl(e.lvl)));
     $('x4steps').innerHTML=X4.map((L,i)=>`<button class="chip" data-x4="${i}" aria-pressed="${i===l}">${i===X4T?'Test: 4×4 min':`${i+1}: ${x4Dose(i)}`}${i===nx?' · nästa':done.has(i)?' ✓':''}</button>`).join('');
     $('x4note').textContent=(la?'Appen föreslår nästa steg efter hur det gick senast. Du kan alltid välja ett annat.':'Kör testet direkt om du är van vid hårda intervaller. Annars börja på steg 1, så föreslår appen när det är dags att gå vidare.')+' Pulsmålen utgår från maxpulsen i din profil. Passet är hårt: har du hjärtbesvär eller är osäker, prata med läkare först.'}
-  $('planlbl').innerHTML=S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
+  $('planlbl').innerHTML=S.goal==='hrcal'?`<span>Tre steg på 4 min: lugnt, medel, hårt. Håll jämnt; när pulsen planat ut frågar appen vad cykeln visar för watt.</span><span>15 min</span>`:S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
     S.goal==='hills'?`<span>Zon 4 på partier över ca 7,5 %, zon 2 däremellan · RPE 7 i backarna</span><span>${Math.round(tot/60)} min</span>`:
     S.goal==='x4'?`<span>${x4Dose(x4Lvl(S.x4))} på ${Math.round(S.pmax*work[0].z[0]/100)}–${Math.round(S.pmax*work[0].z[1]/100)} slag (${work[0].z[0]}–${work[0].z[1]} % av maxpuls) · RPE 8 · ${X4[x4Lvl(S.x4)].r} min lugnt emellan</span><span>${Math.round(tot/60)} min</span>`:
     `<span>${work.length>1?work.length+' block':work[0].name} · ${work[0].z[0]}–${work[0].z[1]} % av maxpuls · RPE ${work[0].rpe}</span><span>${Math.round(tot/60)} min</span>`;
@@ -553,7 +560,7 @@ function renderSetup(){
    .map(([k,n,d])=>`<button class="goal" data-s="${k}" aria-pressed="${S.src===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('bleBox').classList.toggle('hide',S.src==='demo');
   $('devs').innerHTML=sensor.devs.map(n=>`<span>${esc(n)}</span>`).join('');
-  $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). Watten räknas fram från din vilopuls, maxpuls och FTP i profilen, så håll dem aktuella. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
+  $('srcnote').textContent=S.src==='hr'?'Tryck Anslut enhet och välj pulsbandet eller klockan (på Fenix 6: håll UP, Inställningar, Sensorer och tillbehör, Handledspuls, Sänd puls). När rutan nedan visar en grön bock är du klar att köra. Watten räknas fram från din puls och profilen; tryck på wattrutan under passet för att rätta den mot cykelns skärm. Pulsen ligger några sekunder efter, så spurter och attacker kommer lite trögt. Fortsätt trampa så rullar du framåt; tappar appen pulsen pausas passet. FTP-testet kräver riktig watt.':S.src==='ble'?'Anslut en enhet i taget. Webbläsarens Bluetooth fungerar i Chrome på Android och dator, men inte på iPhone eller iPad. Utan wattdata räknas watten fram från kadens och motståndet du ställer in i appen (samma nivå som ratten på cykeln).':'';
   ['pmax','prest','pkg','pftp','pname','plthr','hrk'].forEach(k=>{const key=k==='pname'?'name':k;if(document.activeElement!==$(k))$(k).value=k==='plthr'&&!S.plthr?'':(S[key]??0)});
   $('plthr').placeholder='auto: '+lthr();
   $('ftpLv').innerHTML=FTPLV.map(([n,w])=>{const v=Math.round(w*(S.pkg-8)/5)*5;return `<button class="vbtn" data-ftplv="${v}" aria-pressed="${S.pftp===v}">${n}<small> ${v} W</small></button>`}).join('');
@@ -636,6 +643,7 @@ document.addEventListener('click',e=>{
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
   else if(ds.ftplv){S.pftp=+ds.ftplv;save();const fh=LS.get('spin-ftp',[]);fh.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',fh);renderSetup();toast('FTP satt till '+S.pftp+' W. Gör FTP-testet när du har watt från en cykel för ett exakt värde.')}
+  else if(b.id==='calGo'){S.mode='train';S.goal='hrcal';save();const f=ROUTES.find(r=>r.id==='annecy')?'annecy':ROUTES[0].id;startTraining(f)}
   else if(b.id==='hrcalClr'){S.hrcal=[];save();renderSetup()}
   else if(b.id==='hrcalOk')hrCalSave();
   else if(b.id==='hrcalX')$('hrcal').classList.add('hide');
@@ -697,7 +705,9 @@ const diag={lines:[],ch:{}};
 const hex=v=>{let o=[];for(let i=0;i<Math.min(v.byteLength,20);i++)o.push(v.getUint8(i).toString(16).padStart(2,'0'));return o.join(' ')};
 function dlog(t){diag.lines.push(new Date().toLocaleTimeString('sv-SE')+' '+t);if(diag.lines.length>30)diag.lines.shift();renderDiag()}
 function renderDiag(){const el=$('diag');if(!el||S.src==='demo')return;
-  const live=`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
+  const hrOnly=fresh('hr')&&!fresh('power')&&(S.src==='hr'||!fresh('cad'));
+  const live=hrOnly?`<div class="okline">✓ Pulsen är ansluten: <b>${sensor.hr} slag</b>. Klart att köra!</div><div>Watt räknas fram från pulsen: nu cirka <b>${Math.round(hrWatt(sensor.hr))} W</b>. Kadens behövs inte.</div>`
+    :`<b>Live:</b> watt ${fresh('power')?sensor.power:'–'} · kadens ${fresh('cad')?Math.round(sensor.cad):'–'} · puls ${fresh('hr')?sensor.hr:'–'}`;
   const chs=Object.entries(diag.ch).map(([k,c])=>`<div>${esc(k)}: <b>${c.n}</b> st${c.last?' · '+c.last:''}</div>`).join('');
   el.innerHTML=`<div>${live}</div>${chs?'<h4>Data från enheterna</h4>'+chs:''}${diag.lines.length?'<h4>Logg</h4>'+diag.lines.slice(-14).map(l=>`<div>${esc(l)}</div>`).join(''):''}`;
   el.classList.toggle('hide',!sensor.devs.length&&!diag.lines.length)}
@@ -743,7 +753,7 @@ async function connectBLE(all){
     if(!got.size)dlog('Inga standardtjänster för watt, kadens eller puls hittades.');
     if(cp){try{await cp.writeValue(new Uint8Array([0x00]));dlog('FTMS: begärde kontroll');await new Promise(r=>setTimeout(r,300));await cp.writeValue(new Uint8Array([0x07]));dlog('FTMS: start skickad')}catch(e){dlog('FTMS-kontroll: '+emsg(e))}}
     sensor.devs.push(`${name}: ${[...got].join(', ')||'ingen data'}`);
-    toast(got.size?'Ansluten: '+name+(got.has('puls')&&got.size===1?'. Pulsen syns under Live.':'. Trampa så syns watt och kadens under Live.'):'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
+    toast(got.size?'Ansluten: '+name+(got.has('puls')&&got.size===1?'. Pulsen är ansluten, klart att köra!':'. Trampa så syns watt och kadens under Live.'):'Ansluten till '+name+' men inga kända datakällor. Skicka en skärmbild på diagnosrutan.');renderSetup();
     setTimeout(()=>{const tot=Object.entries(diag.ch).filter(([k])=>k.startsWith(name.slice(0,14))).reduce((a,[,c])=>a+c.n,0);dlog(tot?`${tot} paket mottagna från ${name}`:`Inga paket från ${name} på 8 s. `+(got.has('puls')?'Fukta bandets elektroder och sätt det på bröstet.':'Trampa och kontrollera att konsolen är i Bluetooth-läge.'))},8000);
   }catch(e){toast('Ingen enhet ansluten: '+emsg(e));dlog('Fel: '+emsg(e))}
 }
@@ -797,7 +807,7 @@ function buildWorld(id,course,A,gfx){
   scene.fog=new THREE.Fog(horizon,1500,d.size*3.2);
   camera=new THREE.PerspectiveCamera(60,1,.5,120000);
   // sky dome
-  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
+  if(gfx){W.gfx=GFX.begin({scene,renderer,camera,S,d,id,canvasTex,mergeGeos,labelTex,terrainH,routeFrame,resize,surf:SURFK});W.sky=W.gfx.sky;sunL=W.gfx.sun}else{
   const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{sun:{value:new THREE.Vector3(-.4,.55,.35).normalize()}},
     vertexShader:'varying vec3 vd;void main(){vd=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:`uniform vec3 sun;varying vec3 vd;void main(){float h=max(vd.y,0.0);vec3 top=vec3(.17,.38,.75),hor=vec3(.81,.87,.91);
@@ -814,33 +824,34 @@ function buildWorld(id,course,A,gfx){
   scene.add(sunL);scene.add(sunL.target)}
   const detail=noiseTex();detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.encoding=THREE.LinearEncoding;
   const N=d.N,size=d.size;
-  W={...W,d,N,size,dem:new Float32Array(A.dem.length)};
+  W={...W,nat:false,d,N,size,dem:new Float32Array(A.dem.length)};
   for(let i=0;i<A.dem.length;i++)W.dem[i]=A.dem[i]/(d.dq||2);
   // road heights: smoothed terrain along the route
   const n=d.x.length,rh=new Float32Array(n);
   for(let i=0;i<n;i++)rh[i]=terrainH(d.x[i],d.y[i]);
   for(let pass=0;pass<3;pass++){const c=rh.slice();for(let i=0;i<n;i++){let s=0,k=0;for(let j=-4;j<=4;j++){const q=i+j;if(q>=0&&q<n){s+=c[q];k++}}rh[i]=s/k}}
   if(d.rh)rh.set(d.rh); // färdig vägprofil med broar
-  W.rh=rh;
+  W.rh=rh;const nat=W.nat=!!(gfx&&W.gfx.nat);
   // carve terrain under the road
   const cell=size/(N-1);
-  for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
+  if(!nat)for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
     for(let a=Math.floor(gx)-3;a<=Math.ceil(gx)+3;a++)for(let b=Math.floor(gy)-3;b<=Math.ceil(gy)+3;b++){if(a<0||b<0||a>=N||b>=N)continue;
       const dx=(a-gx)*cell,dy=(b-gy)*cell,dist=Math.hypot(dx,dy);const r0=(SURFK==='trail'?1.5:SURFK==='gravel'?3.5:SURFK==='city'?4.5:6)+cell*.75,r1=r0+cell*1.2;if(dist>r1)continue;const k=b*N+a;
       const t=Math.max(0,Math.min(1,(dist-r0)/(r1-r0)));const target=rh[i]-.8;W.dem[k]=Math.min(W.dem[k],target+(W.dem[k]-target)*t*t)}}
   // inner terrain
   const tex=new THREE.Texture(A.img);tex.needsUpdate=true;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
+  if(nat){W.gfx.pts=roadPts(d);W.gfx.satT=tex;NAT.terrain({dem:W.dem,N,size,tex,img:A.img,otex,odem:A.odem,osz,mask:A.mask})}else{
   const geo=new THREE.PlaneGeometry(size,size,N-1,N-1);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,W.dem[i]);geo.computeVertexNormals();
   const ter=new THREE.Mesh(geo,A.mask?(gfx?GFX:CITY).water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;ter.userData.noenv=1;scene.add(ter);
   // outer terrain (to the horizon)
-  const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
   const og=new THREE.PlaneGeometry(osz,osz,on-1,on-1);og.rotateX(-Math.PI/2);const op=og.attributes.position;
   for(let i=0;i<op.count;i++){let h=A.odem[i]/2-500;const x=op.getX(i),z=op.getZ(i);const inside=Math.max(Math.abs(x),Math.abs(z))<size/2-cell;if(inside)h-=60;op.setY(i,h)}
-  og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})));
+  og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})))}
   // road
   buildRoad(d,rh);
-  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd)buildTrees(d,A.img);
+  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd&&!nat)buildTrees(d,A.img);
   buildProps(id,d,rh);
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
@@ -849,31 +860,33 @@ function buildWorld(id,course,A,gfx){
   resize();
 }
 function terrainH(x,y){
-  if(W.velo)return 0;
+  if(W.velo)return 0;if(W.nat)return NAT.grund(x,y);
   const {N,size,dem}=W;const fx=(x/size+.5)*(N-1),fy=(.5-y/size)*(N-1);
   const i=Math.max(0,Math.min(N-2,Math.floor(fx))),j=Math.max(0,Math.min(N-2,Math.floor(fy)));const tx=Math.min(1,Math.max(0,fx-i)),ty=Math.min(1,Math.max(0,fy-j));
   return dem[j*N+i]*(1-tx)*(1-ty)+dem[j*N+i+1]*tx*(1-ty)+dem[(j+1)*N+i]*(1-tx)*ty+dem[(j+1)*N+i+1]*tx*ty;
 }
 function routeFrame(d,dist){ // position + unit tangent
   if(d.frame)return d.frame(dist);
-  const x=lerpArr(d.x,dist),y=lerpArr(d.y,dist);
+  const x=W.nat?crArr(d.x,dist):lerpArr(d.x,dist),y=W.nat?crArr(d.y,dist):lerpArr(d.y,dist);
   const x2=lerpArr(d.x,Math.min(d.total,dist+12)),y2=lerpArr(d.y,Math.min(d.total,dist+12)),x1=lerpArr(d.x,Math.max(0,dist-12)),y1=lerpArr(d.y,Math.max(0,dist-12));
   let tx=x2-x1,ty=y2-y1;if(Math.abs(tx)+Math.abs(ty)<.5){tx=lerpArr(d.x,dist-10)-lerpArr(d.x,dist-30);ty=lerpArr(d.y,dist-10)-lerpArr(d.y,dist-30)}const L=Math.hypot(tx,ty)||1;return{x,y,h:lerpArr(W.rh,dist),tx:tx/L,ty:ty/L};
 }
+// mjuk kurva genom punkterna (var tionde meter)
+const crArr=(a,s)=>{const n=a.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),t=Math.max(0,Math.min(1,s/10-i)),p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],u=a[Math.min(n,i+2)];return .5*(2*q+(r-p)*t+(2*p-5*q+4*r-u)*t*t+(3*q-p-3*r+u)*t*t*t)};
+function roadPts(d){const o=[];for(let s=0;s<=d.total;s+=2.5){const f=routeFrame(d,s);if(SURFK==='city'){f.x=crArr(d.x,s);f.y=crArr(d.y,s)}o.push([f.x,f.y,f.h,f.tx,f.ty,s])}return o} // mjuka gathörn
 function buildRoad(d,rh){
-  // finer resampling (2.5 m) for smooth curves
-  const step=2.5,pts=[];const cr=(a,s)=>{const n=a.length-1,i=Math.min(n-1,Math.floor(s/10)),t=s/10-i,p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],u=a[Math.min(n,i+2)];return .5*(2*q+(r-p)*t+(2*p-5*q+4*r-u)*t*t+(3*q-p-3*r+u)*t*t*t)};
-  for(let s=0;s<=d.total;s+=step){const f=routeFrame(d,s);if(SURFK==='city'){f.x=cr(d.x,s);f.y=cr(d.y,s)} // mjuka gathörn
-    pts.push([f.x,f.y,f.h,f.tx,f.ty,s])}
+  if(W.nat&&!isDirt())return NAT.road(W.gfx.pts,W.gfx.satT);
+  const pts=roadPts(d);
   const across=SURFK==='trail'?[[-1.7,-.35,0],[-1.1,0,.1],[-.6,0,.22],[.6,0,.78],[1.1,0,.9],[1.7,-.35,1]]
     :SURFK==='city'?[[-5.2,-.25,0],[-4.4,0,.03],[-3.2,0,.2],[3.2,0,.8],[4.4,0,.97],[5.2,-.25,1]]
     :SURFK==='gravel'?[[-3.8,-.7,0],[-2.9,0,.05],[-2.1,0,.2],[2.1,0,.8],[2.9,0,.95],[3.8,-.7,1]]
     :[[-6.2,-1.4,0],[-4.6,0,.02],[-3.2,0,.2],[3.2,0,.8],[4.6,0,.98],[6.2,-1.4,1]]; // offset,dh,u
+  if(W.nat)for(const a of across)if(a[1]<0)a[1]=SURFK==='trail'?-.10:-.16; // ligger i nivå med marken
   const v=[],uv=[],idx=[],col=[];const C=across.length;
   pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/(isDirt()?16:8))});
     if(i<pts.length-1)for(let k=0;k<C-1;k++){const a=i*C+k,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}});
-  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();if(W.gfx)g=MARK.roadGeo(pts);
-  if(isDirt()){const road=new THREE.Mesh(g,mudMaterial(SURFK));road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();if(W.gfx&&!W.nat)g=MARK.roadGeo(pts);
+  if(isDirt()){const mm=mudMaterial(SURFK),road=new THREE.Mesh(g,W.nat?NAT.mud(mm):mm);road.renderOrder=W.nat?-1:0;road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
   const rt=SURFK==='city'?CITY.street(canvasTex):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
     const x0=w*.2,x1=w*.8;c.fillStyle='#3a3c3f';c.fillRect(x0,0,x1-x0,h);
     for(let k=0;k<5000;k++){const g2=40+Math.random()*50;c.fillStyle=`rgba(${g2},${g2},${g2+3},.5)`;c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,2,2)}
@@ -945,7 +958,7 @@ function buildPuddles(d){
     for(let i=0;i<n;i++){const j=(i+1)%n;idx.push(o,o+1+i,o+1+j);for(let q=0;q<2;q++){const e=o+1+q*n;idx.push(e+i,e+n+i,e+j,e+j,e+n+i,e+n+j)}}
     list.push({s,off,a,b})}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,4));g.setIndex(idx);
-  const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,specular:0xffffff,shininess:160,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
+  const pm=new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,depthWrite:false,side:THREE.DoubleSide,specular:0xffffff,shininess:160,envMap:skyEnv(),combine:THREE.MixOperation,reflectivity:.5,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}),m=new THREE.Mesh(g,W.nat?NAT.puddle(pm):pm);
   m.receiveShadow=true;scene.add(m);W.puddles=list;
 }
 // Lera som sprutar från hjulen, mest genom pölarna, och stänk på "linsen" när du själv kör igenom en
@@ -1020,12 +1033,12 @@ function buildProps(id,d,rh){
     if(dot<-.4){if(!pins.length||s-pins[pins.length-1].s>140)pins.push({s,cross:a.tx*b.ty-a.ty*b.tx});else if(dot<pins[pins.length-1].dot)pins[pins.length-1]={s,cross:a.tx*b.ty-a.ty*b.tx,dot}}
     if(pins.length&&pins[pins.length-1].dot===undefined)pins[pins.length-1].dot=dot}
   // roadside reflector posts every 25 m, low stone walls on the outside of hairpins
-  if(SURFK==='road'){const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
+  if(SURFK==='road'&&!W.nat){const step=25,n=Math.floor(d.total/step)*2;const pg=new THREE.BoxGeometry(.14,1.0,.14);pg.translate(0,.5,0);
     const pm=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({color:0xf2f2ee}),n);const M=new THREE.Matrix4();let i=0;
     for(let s=10;s<d.total-10&&i<n;s+=step)for(const side of[-1,1]){const f=routeFrame(d,s);M.makeTranslation(f.x-f.ty*5.4*side,f.h-.05,-(f.y+f.tx*5.4*side));pm.setMatrixAt(i++,M)}
     pm.count=i;pm.castShadow=true;scene.add(pm);
     const bg=new THREE.BoxGeometry(.1,.16,.16);bg.translate(0,.82,0);const bm=new THREE.InstancedMesh(bg,new THREE.MeshBasicMaterial({color:0xd81e2a}),n);for(let k=0;k<i;k++){pm.getMatrixAt(k,M);bm.setMatrixAt(k,M)}bm.count=i;scene.add(bm)}
-  if(SURFK==='road'){const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
+  if(SURFK==='road'&&!W.nat){const wallGeo=new THREE.BoxGeometry(.5,.8,2.6);wallGeo.translate(0,.4,0);const segs=[];
     pins.forEach(p=>{for(let s=p.s-45;s<=p.s+45;s+=2.5){if(s<0||s>d.total)continue;segs.push([s,p.cross>0?-1:1])}});
     const wm=new THREE.InstancedMesh(wallGeo,new THREE.MeshLambertMaterial({color:0x9a958a}),Math.max(1,segs.length));const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),U=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),Sc=new THREE.Vector3(1,1,1);
     segs.forEach(([s,side],i)=>{const f=routeFrame(d,s);Q.setFromAxisAngle(U,Math.atan2(f.tx,-f.ty));P.set(f.x-f.ty*5.9*side,f.h-.1,-(f.y+f.tx*5.9*side));M.compose(P,Q,Sc);wm.setMatrixAt(i,M)});
@@ -1033,11 +1046,11 @@ function buildProps(id,d,rh){
   const cnt=Math.min(pins.length,R0.pins);
   pins.slice(-cnt).forEach((p,i)=>{const num=cnt-i;const g=new THREE.Group();
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.4,6),poleM);pole.position.y=1.2;g.add(pole);
-    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;g.add(board);
-    place(g,p.s,p.cross>0?-1:1,7.5)});
-  if(isDirt())buildWoods(d);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.4,.9),new THREE.MeshLambertMaterial({map:labelTex(String(num),'#1b5e3a','#ffffff',256,160,110),side:THREE.DoubleSide}));board.position.y=2.6;board.rotation.y=Math.PI;g.add(board);
+    place(g,p.s,p.cross>0?-1:1,W.nat?5.4:7.5)});
+  if(isDirt()&&!W.nat)buildWoods(d);
   if(assets[id].cd)W.city=CITY.build({THREE,scene,d,id,C:assets[id].cd,terrainH,routeFrame,canvasTex,mergeGeos,labelTex,gfx:W.gfx?GFX:null});
-  roadPaint(d,/Italien/.test(R0.where));buildVerge(d);
+  roadPaint(d,/Italien/.test(R0.where));if(!W.nat)buildVerge(d);
 }
 // kilometerbågar, flamme rouge, mål och publik. at = visas bara när ryttaren närmar sig (banan kan gå flera varv)
 function timed(g,at){g.userData.at=at;W.timed.push(g);return g}
@@ -1074,8 +1087,8 @@ function roadPaint(d,it){
     return new THREE.MeshLambertMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})});
   for(let s=200,k=0;s<d.total-40;s+=20){const late=d.total-s<3000,steep=gradeAt(d,s)>.085;if(Math.random()>(late?.14:steep?.05:.004))continue;
     // följer vägytan: fyra hörn längs vägen
-    const w=1.5,v=[],uv=[],n=4;for(let i=0;i<=n;i++){const f=routeFrame(d,s+i*1.5);for(const o of[-w,w]){v.push(f.x-f.ty*o,f.h+.07,-(f.y+f.tx*o));uv.push(o<0?1:0,i/n)}}
-    const idx=[];for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
+    const w=1.5,v=[],uv=[],n=4;for(let i=0;i<=n;i++){const f=routeFrame(d,s+i*1.5);for(const o of[-w,0,w]){v.push(f.x-f.ty*o,f.h+(W.nat?.105-.009*Math.abs(o):.07),-(f.y+f.tx*o));uv.push(.5-o/w/2,i/n)}} // nya vägen är välvd
+    const idx=[];for(let i=0;i<n;i++)for(const a of[i*3,i*3+1])idx.push(a,a+3,a+1,a+1,a+3,a+4);
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,mats[k++%mats.length]);m.receiveShadow=true;scene.add(m);s+=30}
 }
@@ -1167,7 +1180,7 @@ function stdRider(c1,c2,name,polka,lk){
   return R;
 }
 
-// knappen som byter ljus under passet (bara rutter med den nya grafiken)
+// knappen som byter ljus under passet (när den nya grafiken är på)
 function lightBtn(){const L=GFX.LIGHT[GFX.light];$('lightb').textContent=L.i;$('lightb').setAttribute('aria-label','Byt ljus. Nu: '+L.n)}
 function nextLight(){const k=Object.keys(GFX.LIGHT),n=k[(k.indexOf(GFX.light)+1)%k.length];S.light=n;save();toast(GFX.setLight(n).n);lightBtn()}
 /* ---------- ride state (shared) ---------- */
@@ -1413,7 +1426,7 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
-  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load())}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load(ROUTES.find(r=>r.id===id)?.surf==='city'))}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
   buildWorld(id,d,A,gfx);$('ride').classList.toggle('velo',!!W.velo);
   camPos=null;$('lightb').classList.toggle('hide',!gfx||!!d.velo);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();
@@ -1676,6 +1689,10 @@ async function startTraining(id){
     const inp=playerInputs(dt,s.w||hrPower(tHr,90),tHr,(s.cad[0]+s.cad[1])/2);R.P=inp.P;R.psrc=inp.src;me.cad=R.cad;
     if(R.ramp){const el=R.cur().el;if(el>12&&R.P<s.w*.88)R.failT+=dt;else R.failT=Math.max(0,R.failT-dt*.5);if(R.failT>12)R.endRamp()}
     if(!R.ftpRes&&s.kind==='easy'&&si===R.plan.length-1&&S.goal==='ftp')R.endRamp();
+    if(s.kind==='cal'){const c=R.cur(),W=R.calWin=(R.calWin&&R.calWin.si===si)?R.calWin:Object.assign([],{si});W.push([c.el,R.hr]);while(W.length&&W[0][0]<c.el-30)W.shift();
+      const hs=W.map(x=>x[1]),flat=c.el>=120&&W.length>5&&W[W.length-1][0]-W[0][0]>=25&&Math.max(...hs)-Math.min(...hs)<=4;
+      if(!(R.calAsk||{})[si]&&(flat||c.left<=20)){(R.calAsk=R.calAsk||{})[si]=1;const hr=hs.reduce((a,b)=>a+b,0)/hs.length;
+        hrCalOpen(hr,`${s.name.replace(': ',', ')}. Vad visar cykeln för watt?`);sayOnce('cal'+si,'Pulsen har planat ut. Läs av watten på cykeln och skriv in den');ds('cal'+si,"Heart rate is steady. Read the watts on the bike and type them in.",0,3)}}
     const g=gradeAt(d,me.dist);stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);
     if(me.dist>=d.total&&d.velo){me.dist-=d.total;R.laps++}
     if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast(ROUTES.find(r=>r.id===R.id)?.loop?'Varvet klart! Vi kör ett till.':'Toppen! Vi tar en runda till från dalen.')}
@@ -1704,6 +1721,7 @@ async function startTraining(id){
       if(S.src!=='demo'&&!fresh('power'))tip='Testet behöver watt från cykeln. '+tip}
     else if(s.kind==='hills'&&!s.hot){const ns=nextSteep(me.dist);if(ns!=null&&R.cad>=30)tip=ns<250?`Brant parti om ${Math.round(ns)} m, gör dig redo!`:`Nästa branta parti om ${nf(ns/1000)} km`;if(ns!=null&&ns<250)sayOnce('st'+Math.round((me.dist+ns)/200),'Brant parti strax, gör dig redo')}
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
+    if(s.kind==='cal')tip=(R.calAsk||{})[i]?'Fortsätt jämnt till nästa steg':`Håll jämn ansträngning, RPE ${s.rpe}. Appen frågar när pulsen planat ut`;
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
     {const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('pw').innerHTML=`${Math.round(p3)}<small>W</small>`;$('pwk').innerHTML=`${nf(p3/(S.pkg-8),1)} W/kg<span class="lng"> · FTP ${S.pftp} W</span>`;$('pSrc').textContent=R.psrc||''}
@@ -1721,11 +1739,15 @@ function trainSummary(){
   // 4×4 där ett block eller en vila hoppats över räknas som avbrutet, annars går testerna inte att jämföra
   const cut=R.goal==='x4'&&R.sk.some(k=>k>=R.plan[0].sec&&k<R.total-R.plan[R.plan.length-1].sec);
   const E=logSession(cut||R.aborted&&!R.ftpRes&&R.t<R.total-R.plan[R.plan.length-1].sec) /* att hoppa över nedvarvningen är inte att avbryta */;
-  const ftpBox=R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'';
+  let calBox='';if(R.goal==='hrcal'){const pts=R.calPts||[];
+    if(pts.length){S.hrcal=pts.slice();hrCalApply();
+      calBox=`<div class="ftpres"><span>Din puls är kalibrerad</span><b>FTP cirka ${S.pftp} W</b><small>${pts.map(([hr,w])=>`${hr} slag = ${w} W`).join(' · ')}${hrLine()?' · appen följer din egen kurva':' · gör testet igen med fler steg för en egen kurva'}. Sparat i profilen.</small></div>`}
+    else calBox='<p class="note">Inga watt skrevs in, så inget sparades. Gör testet igen och skriv in vad cykeln visar i varje steg.</p>'}
+  const ftpBox=calBox+(R.goal==='ftp'?(R.ftpRes?`<div class="ftpres"><span>Din nya FTP</span><b>${R.ftpRes} W</b><small>${nf(R.ftpRes/(S.pkg-8),2)} W/kg · förut ${S.pftp} W</small><button class="go" id="ftpSave" data-v="${R.ftpRes}">Spara som min FTP</button></div>`:'<p class="note">Testet avslutades innan rampen var klar, så ingen FTP räknades fram.</p>'):'');
   speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:dsName("Session done{H}. One more in the bank. Great work today."));
   if(E&&E.goal==='x4'&&!isTest(E)){S.x4=x4Next(E);save()}
   const L=R.log,hrs=L.hr,secs=Math.max(1,hrs.length);
-  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
+  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':R.goal==='hrcal'?'Kalibrering klar':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
   <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf((R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
   <div><span>Snittpuls</span><b>${ST.avgHr||'–'}</b></div><div><span>Maxpuls</span><b>${ST.maxHr||'–'}</b></div><div><span>I målzon</span><b>${Math.round(L.inZone/secs*100)} %</b></div></div>
   ${L.zone.map((s,k)=>`<div class="zrow"><span>Zon ${k+1}</span><div style="width:${Math.max(1,s/secs*100)}%;background:${ZHEX[k]}"></div><span>${fmt(s)}</span></div>`).join('')}
@@ -2095,7 +2117,7 @@ function finishStage(){
 // Förhandsvisningen visar alltid cyklisten på torr asfalt, vilken rutt man än körde senast
 LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
-VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[1]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
+VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
   enterRide,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});

@@ -1,4 +1,4 @@
-# Licenser för modellerna i folk.* och trad.*
+# Licenser för modellerna i folk.*, trad.*, barr.* och natur*.webp
 
 ## Människor och cyklist: Microsoft Rocketbox
 
@@ -36,7 +36,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Blad och bark: ez-tree
+## Blad, bark, barr, grästuvor och jord (trad.*, barr.*, natur*.webp): ez-tree
 
 MIT License
 
@@ -63,3 +63,5 @@ SOFTWARE.
 ## Fototexturer till mark, väg och fasader (mark.webp, markh.webp): Poly Haven, CC0 1.0
 
 Asphalt 02, Concrete Pavement, Cobblestone Square, Leafy Grass, Gravel Floor 02, White Plaster 02 och Brick Wall 006 från https://polyhaven.com, släppta fritt under CC0 (https://polyhaven.com/license). Hämtade via speglingen https://github.com/zuujis-cc0 och ombyggda med tools/mark/build.py.
+
+Klipptexturen i natur.webp och naturh.webp är uträknad i tools/natur/tex.py.

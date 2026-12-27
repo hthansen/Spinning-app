@@ -36,7 +36,7 @@ def meta(kn):
     k,n=kn;t=rng(k,max(0,n-65536),n);l=struct.unpack('<I',t[-8:-4])[0]
     if l+8>len(t):t=rng(k,n-l-8,n)
     return pq.read_metadata(io.BytesIO(t[-l-8:]))
-for th,t in [('buildings','building'),('buildings','building_part'),('base','water'),('base','land_use'),('base','land'),('base','infrastructure'),('transportation','segment')]:
+for th,t in [('buildings','building'),('buildings','building_part'),('base','water'),('base','land_use'),('base','land'),('base','infrastructure'),('transportation','segment'),('places','place')]:
     t0=time.time();fs=ls(f'{REL}theme={th}/type={t}/')
     with ThreadPoolExecutor(24) as ex:ms=list(ex.map(meta,fs))
     jobs=[]

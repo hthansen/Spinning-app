@@ -82,7 +82,7 @@ function begin(ctx){ // {scene,renderer,camera,S,d,canvasTex,mergeGeos,terrainH,
   T=window.THREE;X=ctx;active=true;seed=77;riders.length=0;
   for(const k of['uSunD','uSunC','uHor','uTop','uGlow','uCc','uCam'])U[k].value=V();
   const r=X.renderer;r.shadowMap.type=T.PCFShadowMap;noise();
-  X.nat=X.surf!=='city';U.uNoise.value=num.noise;MARK.begin(T,X,U,X.nat?NAT.A:null);if(X.nat)NAT.begin(T,X,U,hook);
+  X.nat=X.surf!=='city';U.uNoise.value=num.noise;MARK.begin(T,X,U,X.nat?NAT.A:null);if(X.nat)NAT.begin(T,X,U,hook);X.kbh=X.id==='kobenhavn'&&KBH.ready?KBH.begin(T,X,U,hook):null;
   X.scene.fog=new T.FogExp2(0xffffff,.0002);
   const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:U,vertexShader:'varying vec3 vd;void main(){vd=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:SKY+'varying vec3 vd;void main(){vec3 c=skyCol(normalize(vd));if(uLin>.5)c=pow(c,vec3(2.2));gl_FragColor=vec4(c,1.0);}'});
@@ -113,7 +113,7 @@ const hook=(m,key,frag,vert)=>{const prev=m.onBeforeCompile;m.customProgramCache
     if(vert)sh.vertexShader=vert(sh.vertexShader);sh.fragmentShader=(GLSL_U+frag(sh.fragmentShader,sh)).replace(/\bcameraPosition\b/g,'uCam')};return m};
 function water(m,maskImg){
   const t=new T.Texture(maskImg);t.format=T.RedFormat;t.needsUpdate=true;t.generateMipmaps=true;t.anisotropy=8;(X.masks=X.masks||[]).push(t);
-  return hook(m,X.nat?'natvatten':'vatten',(f,sh)=>{sh.uniforms.wMask={value:t};return'uniform sampler2D wMask;\n'+(X.nat?NAT.uni(sh,X.d.size)+NAT.mapless(f):f).replace(MARK.AFTER,MARK.AFTER+'\n'+(X.nat?NAT.TERR:MARK.TERR)).replace('#include <output_fragment>',`#include <output_fragment>
+  return hook(m,X.nat?'natvatten':X.kbh?'vatten-kbh':'vatten',(f,sh)=>{sh.uniforms.wMask={value:t};return'uniform sampler2D wMask;\n'+(X.nat?NAT.uni(sh,X.d.size)+NAT.mapless(f):f).replace(MARK.AFTER,MARK.AFTER+'\n'+(X.nat?NAT.TERR:MARK.TERR)).replace('#include <output_fragment>',`#include <output_fragment>
     float wm=smoothstep(.42,.58,texture2D(wMask,vUv).r);
     gl_FragColor.rgb*=1.0-uWet*.28*(1.0-wm);
     if(wm>0.0){vec3 vd=vWp-cameraPosition;float far=length(vd);vd/=far;vec2 p=vWp.xz;
@@ -121,7 +121,7 @@ function water(m,maskImg){
       vec2 rp=((a-.5)*.9+(b-.5)*.7+(c-.5)*(.5+uRain*.9)/(1.0+far*.02))*(.34/(1.0+far*.0025));
       vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.03+.97*pow(1.0-max(dot(-vd,nn),0.0),4.2);
       vec3 rd=reflect(vd,nn);rd.y=abs(rd.y)+.07;rd=normalize(rd);
-      vec3 env=envAt(rd,1.0+uRain*1.5);
+      vec3 env=envAt(rd,1.0+uRain*1.5);${X.kbh?'env=mix(env,mix(envAt(normalize(vec3(rd.x*.35,1.0,rd.z*.35)),3.0),pow(uHor,vec3(2.2)),.45),.55);':''}
       vec3 wc=mix(vec3(.010,.045,.060)+pow(uHor,vec3(2.2))*.05,env*.88,min(.80,fr));
       wc+=uSunC*pow(max(dot(rd,uSunD),0.0),260.0)*(.06+2.14*exp(-far*.002))*(1.0-uRain); // uppifrån (drönarvyn) får solblänket inte bli en vit fläck
       gl_FragColor.rgb=mix(gl_FragColor.rgb,wc,wm);}`)})}
@@ -139,9 +139,9 @@ function glass(m,mask,shop,kind){(X.masks=X.masks||[]).push(mask);
     gl_FragColor.rgb*=1.0-uWet*.12;`)},v=>'flat varying float vHus;\n'+MARK.FACV(v).replace('#include <project_vertex>','#include <project_vertex>\nvHus=dot(floor(color.rgb*40.0+.5),vec3(3.77,9.13,5.31));'))}
 // gatan: blöt i regn med spegelblanka fläckar, ljuspölar under lyktorna (stolpar var 32:a meter)
 function road(m){
-  return hook(m,'gata',f=>MARK.VAR+f.replace('#include <map_fragment>','').replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.ROAD).replace('#include <output_fragment>',`#include <output_fragment>
+  return hook(m,X.kbh?'gata-kbh':'gata',f=>MARK.VAR+(X.kbh?KBH.COMMON:'')+f.replace('#include <map_fragment>','').replace(MARK.AFTER,MARK.AFTER+'\n'+(X.kbh?KBH.ROAD:MARK.ROAD)).replace('#include <output_fragment>',`#include <output_fragment>
     {float s=vUv.y*8.0,lat=(vUv.x-.5)*10.4;
-     vec3 pool=vec3(0.0);for(int k=0;k<2;k++){float sd=k==0?-1.0:1.0;float ds=mod(s-12.0-sd*4.0+16.0,32.0)-16.0,dl=lat-sd*-4.7;pool+=vec3(1.0,.70,.38)*exp(-(ds*ds+dl*dl)/22.0);}
+     vec3 pool=vec3(0.0);for(int k=0;k<${X.kbh?0:2};k++){float sd=k==0?-1.0:1.0;float ds=mod(s-12.0-sd*4.0+16.0,32.0)-16.0,dl=lat-sd*-4.7;pool+=vec3(1.0,.70,.38)*exp(-(ds*ds+dl*dl)/22.0);}
      gl_FragColor.rgb+=diffuseColor.rgb*pool*uNight*1.1;
      if(uWet>.01){vec3 vd=normalize(vWp-cameraPosition);float n=texture2D(uNoise,vWp.xz*.035).r*.65+texture2D(uNoise,vWp.xz*.17).r*.35;
       float pd=smoothstep(.50,.74,n)*uWet;vec2 rp=(texture2D(uNoise,vWp.xz*.9+uT*.35).rg-.5)*(.03+.10*uRain)*(1.0-.4*pd);
@@ -150,6 +150,7 @@ function road(m){
       vec3 env=mix(envAt(rd,3.6)*.55,envAt(rd,1.6)*.80,pd);gl_FragColor.rgb=mix(gl_FragColor.rgb,env,min(.62,fr*(.5+.5*pd))*uWet);}}`),MARK.VTX)}
 // trottoarer från kantstenen fram till husväggen
 function walks(){
+  if(X.kbh)return X.kbh.build();
   const m=hook(new T.MeshLambertMaterial({map:num.noise}),'trottoar',f=>MARK.VAR+f.replace('#include <map_fragment>','').replace(MARK.AFTER,MARK.AFTER+'\n'+MARK.WALK).replace('#include <output_fragment>',`#include <output_fragment>
     {float ds=mod(vUv.y+vRt.y-12.0+16.0,32.0)-16.0;gl_FragColor.rgb+=diffuseColor.rgb*vec3(1.0,.70,.38)*exp(-(ds*ds+(vUv.x-1.3)*(vUv.x-1.3))/16.0)*uNight*1.1;gl_FragColor.rgb*=1.0-.38*uWet;
      if(uWet>.01){vec3 vd=normalize(vWp-cameraPosition);float fr=.03+.6*pow(1.0-max(-vd.y,0.0),4.0);gl_FragColor.rgb=mix(gl_FragColor.rgb,envAt(vec3(vd.x,abs(vd.y)+.05,vd.z),3.4)*.6,fr*uWet*.6);}}`),MARK.VTX);
@@ -225,7 +226,7 @@ function buildPeople(c){
   const clear=(x,y)=>{let m=99;const a=Math.floor(x/12),b=Math.floor(y/12);for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++)for(const k of rg.get(i+','+j)||[]){const n=Math.min(d.x.length-1,k+1),ux=d.x[n]-d.x[k],uy=d.y[n]-d.y[k],l=ux*ux+uy*uy||1,t=clamp(((x-d.x[k])*ux+(y-d.y[k])*uy)/l,0,1);m=Math.min(m,Math.hypot(d.x[k]+ux*t-x,d.y[k]+uy*t-y))}return m};
   const last=[],who=()=>{let k;do k=Math.floor(rnd()*J.folk.length);while(last.includes(k));last.push(k);if(last.length>7)last.shift();return k}; // aldrig samma person två gånger tätt intill
   const bridge=s=>[...(X.br||[]),...(X.dk||[])].some(([a,b])=>s>a*10-25&&s<b*10+25);
-  const add=(s,side,o,clip,face)=>{if(s<4||s>c.total-3)return;const f=X.routeFrame(c,s),x=f.x-f.ty*o*side,y=f.y+f.tx*o*side;if(hit(x,y)||clear(x,y)<3.75)return;
+  const add=(s,side,o,clip,face)=>{if(s<4||s>c.total-3)return;const f=X.routeFrame(c,s),w=X.kbh&&X.kbh.side(c.idx?c.idx[Math.min(c.idx.length-1,Math.round(s/10))]*10:s,side);if(X.kbh){if(!w)return;o=w[0]+.55+(o-3.95)/1.2*Math.max(0,Math.min(4.5,w[1]-w[0])-1.1)}const x=f.x-f.ty*o*side,y=f.y+f.tx*o*side;if(hit(x,y)||clear(x,y)<3.75)return;
     const wh=X.walk(x,y),h=wh!=null?wh:X.terrainH(x,y);if(Math.abs(h-f.h)>4)return;if(wh==null&&(bridge(s)||Math.abs(h-f.h)>.55))return;
     // vänd mot vägen, gående följer trottoaren
     const nx=f.ty*side,ny=-f.tx*side,hd=face==null?Math.atan2(nx,-ny)+(rnd()-.5)*.7:Math.atan2(f.tx,-f.ty);
@@ -276,7 +277,7 @@ function fillPeople(cx,cy,R=175,near){ // near(p) = om personen ska ha full deta
   return hit.length>L.pn?hit[L.pn][0]:R}
 
 /* ---------- lyktornas sken och regn ---------- */
-function buildGlow(){const d=X.d,p=[];for(let s=12;s<d.total-12;s+=32)for(const side of[-1,1]){const f=X.routeFrame(d,s+side*4);p.push(f.x-f.ty*4.7*side,f.h+5.05,-(f.y+f.tx*4.7*side))}
+function buildGlow(){const d=X.d,p=X.kbh?X.kbh.lamps.flat():[];if(!X.kbh)for(let s=12;s<d.total-12;s+=32)for(const side of[-1,1]){const f=X.routeFrame(d,s+side*4);p.push(f.x-f.ty*4.7*side,f.h+5.05,-(f.y+f.tx*4.7*side))}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));
   const m=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`varying float a;void main(){vec4 q=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*q;float z=-q.z;gl_PointSize=clamp(1500.0/z,2.0,260.0);a=exp(-z*.0035)*smoothstep(2.0,9.0,z);
 #include <logdepthbuf_vertex>
@@ -435,8 +436,9 @@ function cubeStep(cam,all){
 function frame(camera,me,rdt,paused){
   if(!active)return;measure(rdt,paused);U.uT.value=performance.now()/1000%3600;const c=camera.position;U.uCam.value.copy(c);
   if(cur&&tgt){let ch=false;const k=1-Math.exp(-rdt*1.6);for(const q of KEYS){const d=tgt[q]-cur[q];if(Math.abs(d)>1e-5){cur[q]+=d*k;ch=true}}for(const q of[...COLS,'d'])for(let i=0;i<3;i++)cur[q][i]+=(tgt[q][i]-cur[q][i])*k;if(ch||X.cube.full)applyLight()}
-  if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z);if(X.nat){NAT.fill(c.x,-c.z,lvl);for(const m of X.far||[])m.visible=Math.hypot(m.position.x-c.x,m.position.z-c.z)<[3600,2400,1500][lvl]}
+  if(!X.fillAt||Math.hypot(X.fillAt[0]-c.x,X.fillAt[1]+c.z)>6){X.fillAt=[c.x,-c.z];fillTrees(c.x,-c.z);fillPeople(c.x,-c.z);if(X.kbh)X.kbh.fill(c.x,-c.z,lvl);if(X.nat){NAT.fill(c.x,-c.z,lvl);for(const m of X.far||[])m.visible=Math.hypot(m.position.x-c.x,m.position.z-c.z)<[3600,2400,1500][lvl]}
     for(const m of X.det||[]){const b=m.geometry.boundingSphere,e=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius;m.visible=e<LV[lvl].dt;m.castShadow=e<60}}
+  if(X.kbh)X.kbh.tick(rdt,c.x,-c.z,lvl);
   for(const r of riders)r.lod(c.distanceTo(r.g.position));
   cubeStep(c,X.cube.full);X.cube.full=false;X.sky.position.copy(c)}
-return{hall,hallFrame,loadFolk,crowd,fillPeople,bikeGeo,lin,U,LV,get A(){return A},LIGHT,wants,load,off,begin,ready,rider,sample,hook,LEAF,water,glass,road,trees,tree,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();
+return{city:lk=>{const n=riders.length,R=rider(lk.jersey,lk.detail,null,false,lk);riders.length=n;return R},hall,hallFrame,loadFolk,crowd,fillPeople,bikeGeo,lin,U,LV,get A(){return A},LIGHT,wants,load,off,begin,ready,rider,sample,hook,LEAF,water,glass,road,trees,tree,footprint,sunAt,frame,setLight,get active(){return active},get light(){return name},get level(){return lvl},setLevel,get X(){return X}}})();

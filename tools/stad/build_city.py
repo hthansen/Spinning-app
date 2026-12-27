@@ -10,7 +10,12 @@ exec(open(''+HERE+'/terrain.py').read().split('name,gpxf,tile')[0])
 random.seed(7);rng=np.random.default_rng(7)
 ST=n=='stockholm';CPH=n=='kobenhavn';OSL=n=='oslo';SYD=n=='sydney'
 # ---------- slinga ----------
-L=json.load(open(f'{HERE}/{n}-line.json'))
+# finns ingen {stad}-line.json (från route.py) ligger rundan fast: den som redan finns i datamappen används, så att gamla tider gäller
+LAS=None
+if not os.path.exists(f'{HERE}/{n}-line.json'):
+    LAS=json.load(open(f'{OUT}/{n}-route.json'));LSN=json.load(open(f'{OUT}/{n}-city.json'))['sn'];_mo=111320*math.cos(math.radians(LAS['lat0']))
+    L=[[LAS['lon0']+x/_mo,LAS['lat0']+y/111320,([b for a,b in LSN if a<=i*10] or [None])[-1],False] for i,(x,y) in enumerate(zip(LAS['x'],LAS['y']))]
+else:L=json.load(open(f'{HERE}/{n}-line.json'))
 la=[p[1] for p in L];lo=[p[0] for p in L];lat0=(min(la)+max(la))/2;lon0=(min(lo)+max(lo))/2
 ML=111320.0;MO=ML*math.cos(math.radians(lat0));tox=lambda a:(np.asarray(a)-[lon0,lat0])*[MO,ML]
 P=tox([[p[0],p[1]] for p in L]);d=np.r_[0,np.cumsum(np.hypot(*np.diff(P,axis=0).T))]
@@ -24,6 +29,8 @@ D=np.arange(0,d[-1],2.0);Q=np.c_[np.interp(D,d,np.r_[Q[:,0],Q[0,0]]),np.interp(D
 Q=nd.gaussian_filter1d(Q,6,axis=0,mode='wrap')
 Qc=np.r_[Q,Q[:1]];d=np.r_[0,np.cumsum(np.hypot(*np.diff(Qc,axis=0).T))];NR=int(round(d[-1]/10));D=np.linspace(0,d[-1],NR+1)
 R=np.c_[np.interp(D,d,Qc[:,0]),np.interp(D,d,Qc[:,1])];Rsrc=np.interp(D,d,np.r_[src,src[-1]])
+if LAS:
+    lat0,lon0=LAS['lat0'],LAS['lon0'];MO=ML*math.cos(math.radians(lat0));R=np.c_[LAS['x'],LAS['y']];NR=len(R)-1;Rsrc=np.arange(NR+1)*10.
 line=shapely.LineString(R);print('slinga',NR*10,'m')
 v=np.diff(np.r_[R,R[1:7]],axis=0);u=lambda k:np.array([v[i:i+3].sum(0) for i in range(k)]);
 A=u(NR);B=np.roll(A,-3,axis=0);cs=(A*B).sum(1)/np.hypot(*A.T)/np.hypot(*B.T);print('skarpaste sväng inom 30 m:',round(math.degrees(math.acos(max(-1,cs.min())))),'grader vid',cs.argmin()*10)
@@ -122,7 +129,7 @@ def senti(b,s,tiles):
 tiles=['56/H/LH'] if SYD else ['34/V/CL','33/V/XF'] if ST else ['32/V/NM','32/V/PM'] if OSL else ['33/U/UB','33/V/UC']
 tone=lambda a:np.clip((lambda g:g+(a**.85-g)*1.2)((a**.85).mean(2,keepdims=True)),0,1)
 sat=tone(np.clip(senti(bounds,1024,tiles)*1.15/255,0,1));sat=cv2.resize((sat*255).astype(np.uint8),(SZ,SZ),interpolation=cv2.INTER_CUBIC)
-im=cv2.addWeighted(np.minimum(sat,150),.3,np.full_like(sat,(134,130,122)),.7,0)
+k_=.10 if CPH else .3;im=cv2.addWeighted(np.minimum(sat,150),k_,np.full_like(sat,(134,130,122)),1-k_,0) # Köpenhamn: jämn stenläggning mellan husen
 lu=rd('land_use');la_=rd('land')
 GR={'park','garden','grass','cemetery','recreation_ground','golf_course','village_green','meadow','flowerbed','greenfield','dog_park','allotments','pitch','playground','zoo'}
 ov=im.copy();green=np.zeros((SZ,SZ),np.uint8)
@@ -232,7 +239,27 @@ OVR={
 
  'Det Kongelige Teater':('D9C8A0','5E7F78',3),'Hotel d’Angleterre':('F3EFE6','42504E',1),'Magasin Du Nord':('DDCDA8','4C5A5A',1),'Charlottenborg':('9C4A36','3C3F44',0),'Den Franske Ambassade':('E8DDC2','3C3F44',1),'Hardorffs Hus':('EBE4D4','3C3F44',1),'Nimb Hotel':('F5F2EA','F0ECE2',3),'H.C. Andersen Slottet':('A5553C','4A4D52',2),'Københavns Hovedbanegård':('A5553C','4A4D52',3),'Radisson SAS Royal':('8FA39C','4A4D52',4),'Søpavillonen':('F1EDE2','74B39C',1),'Tycho Brahe Planetarium':('D2A074','6A6A66',0),'Frihedsstøtten':('A5553C','A5553C',0),'Stockholms stadshus':('9C4A35','74B39C',3),'Stockholms slott':('CDA887','4A4B4E',3),'Nordiska museet':('B9A184','6B7F78',3),'Vasamuseet':('7A4A3A','6F9C8A',2),'Riddarholmskyrkan':('A8503A','3A3B3E',3),'Tyska kyrkan':('A85A40','74B39C',3),'Storkyrkan':('E2BC7C','3A3B3E',3),
  'Københavns Rådhus':('A5553C','4A4D52',3),'Christiansborg Slot':('B9B3A6','74B39C',3),'Rosenborg Slot':('A8503A','74B39C',3),'Vor Frelsers Kirke':('9E4D38','3C3F44',3),'Marmorkirken':('CFC8B8','74B39C',3),'Børsen':('A5553C','74B39C',3),'Rundetårn':('D9B889','3C3F44',0),'Vor Frue Kirke':('E4D9BF','74B39C',3),'Operaen':('B9B6AE','55585C',4),'Radisson Blu':('8B8F94','3C3F44',4)}
+# Köpenhamn: hus längs rundan som kartan saknar höjd eller kulör på. (höjd, takhöjd, takform), (vägg, tak, fasadstil). Ungefärliga
+FIXH.update({'Dagmarhus':(25,0,0),'Industriens Hus':(30,0,0),'Cirkusbygningen':(27,11,4),'Axelborg':(29,5,1),'Copenhagen Plaza':(24,5,1),'Panoptikonbygningen':(42,0,0),'Buen':(21,0,0),'Astoria':(19,0,0),'Grand Hotel':(21,5,1),'Vesterport':(27,0,0),'Hotel Mayfair':(21,5,1),'Scandic Copenhagen':(62,0,0),
+ 'Fagligt Fælles Forbund':(21,0,0),'Dannerhuset':(17,5,1),'Katolsk Apostolisk Kirke':(16,6,2),'Tivoli Food Hall':(11,0,0),'Den Frie':(9,3,1),'A. P. Møller Mærsk':(27,0,0),'By & Havn':(17,0,0),'Søkortarkivet':(20,5,1),'Designmuseum Danmark':(12,5,1),'Admiral':(24,8,1),'Visitationsbygningen':(7,3,1),
+ 'Prins Wilhelms Palæ':(20,5,1),'Erichsens Palæ':(17,4,1),'Nationalbanken':(24,0,0),'C.F. Tietgens Hus':(22,5,1),'Udenrigsministeriet':(27,0,0),'NH Collection Copenhagen':(24,0,0),'Bartholomæusgården':(22,5,1),'Lagkagehuset':(23,0,0),'Kvinderegensen':(17,4,1),'Deloitte':(26,0,0),'HK Danmark':(27,0,0),
+ 'BLOX':(29,0,0),'Danhostel Copenhagen City':(52,0,0),'Krystallen':(24,0,0),'Nobis Hotel Copenhagen':(22,5,1),'Holckenhus':(27,6,1),'Hovedbrandstationen':(19,5,1),'Dehns Palæ':(18,4,1),'Bernstorffs Palæ':(17,4,1),'Go Hotel Østerport':(10,0,0),'Københavns Museum':(18,5,1),'Nationalmuseet':(16,5,1),'Den Amerikanske Ambassade':(17,0,0),'Acciseboden':(6.5,2.6,1)})
+# byggnadsdelar utan höjd: hus -> {delens yta i kvm: höjd}
+PH={'Skuespilhuset':{7112:9,5418:13,1400:18,751:30},'Ny Carlsberg Glyptotek':{56:22,35:22,97:22,103:22},'Axel Towers':{50:50},'Radisson Blu':{80:14,4079:14}}
+OVR.update({'Dagmarhus':('C9CBC4','4A4D52',0),'Industriens Hus':('8E9BA3','4A4D52',4),'Cirkusbygningen':('E0CDA6','6F7873',3),'Axelborg':('B7A07E','5E4A3C',1),'Copenhagen Plaza':('9C4A36','3C3F44',2),'Panoptikonbygningen':('B7B2A8','4A4D52',4),'Buen':('C4C0B6','4A4D52',4),'Astoria':('CFC8B4','4A4D52',0),
+ 'Grand Hotel':('EFE6D2','4A4D52',1),'Vesterport':('86968A','5E7F78',4),'Scandic Copenhagen':('BFBDB6','4A4D52',4),'Dannerhuset':('A5503C','3C3F44',2),'Katolsk Apostolisk Kirke':('A5553C','4A4D52',3),'Den Frie':('8A3B2E','3C3F44',0),'A. P. Møller Mærsk':('DDE3E6','C9CDCF',4),'By & Havn':('A9AAA4','4A4D52',0),
+ 'Designmuseum Danmark':('E0CE9C','8E3D2A',0),'Admiral':('A86A4A','8E3D2A',2),'Visitationsbygningen':('D9B25F','A8462D',0),'Prins Wilhelms Palæ':('DCCB9E','3C3F44',1),'Dehns Palæ':('E3D6BC','2E2F32',1),'Bernstorffs Palæ':('E3D6BC','2E2F32',1),'Skuespilhuset':('5E4C40','3C3A38',2),'Det Gule Palæ':('E0B860','2E2F32',1),
+ 'Erichsens Palæ':('EAE4D4','4A4D52',1),'Nationalbanken':('59605F','3C3F44',4),'Holmens Kirke':('A05A42','74B39C',3),'C.F. Tietgens Hus':('A0523C','3C3F44',2),'Udenrigsministeriet':('7E6656','4A4D52',4),'NH Collection Copenhagen':('A3563F','4A4D52',2),'Bartholomæusgården':('A5553C','3C3F44',2),
+ 'Lagkagehuset':('E2C24A','4A4D52',8),'Kong Haakons Kirke':('A5553C','8E3D2A',3),'Kvinderegensen':('A05A42','A8462D',2),'BLOX':('B9CBC2','8E9497',4),'Danhostel Copenhagen City':('CFC9BC','4A4D52',0),'Krystallen':('C4D2D6','8E9497',4),'Nobis Hotel Copenhagen':('E6E0D0','4A4D52',1),
+ 'Ny Carlsberg Glyptotek':('B0694E','4A5F58',3),'Holckenhus':('C9B48A','3C3F44',1),'Hovedbrandstationen':('A5553C','3C3F44',2),'Københavns Museum':('A5553C','3C3F44',2),'Nationalmuseet':('DCC796','3C3F44',1),'Den Engelske Kirke':('9C9A90','6F7873',3),'Svenska Kyrkan':('A5553C','74B39C',3),
+ 'Go Hotel Østerport':('6A5A4E','4A4D52',4),'Den Amerikanske Ambassade':('D8D6CE','4A4D52',4),'Acciseboden':('E2B84E','A8462D',0),'Marmorkirken':('CFC8B8','74B39C',3),'Kolonnaden':('DECCB0','74B39C',0),
+ **{f'{k} Palæ':('DECCB7','2E2F32',7) for k in("Christian den VIII's","Frederik den VIII's","Christian den VII's","Christian den IX's")}})
 ov_=json.load(open(f'{HERE}/skip.json')) if os.path.exists(f'{HERE}/skip.json') else {};SK=set(ov_.get(n,[]))
+# butiksfönster bara där det finns butiker, kaféer eller restauranger (Overture places), se SHOPS
+SHOPS=re.compile('restaurant|store|bar$|eatery|shop|cafe|bakery|bank|art_gallery|pharmacy|fast_food|beauty|supermarket|market|pub')
+shp=None
+if CPH and os.path.exists(f'{HERE}/{n}-place.parquet'):shp=STRtree([geo(r) for r in rd('place') if SHOPS.search(r['basic_category'] or '')])
+def noshop(q):return 0 if shp is None else 4*(len(shp.query(q,predicate='dwithin',distance=5))==0)
 hall={};pts=[];hv=[]
 for r,g in zip(bld,BG):
     h=r['height'] or 0;f=r['num_floors'] or 0
@@ -272,11 +299,11 @@ def fronts(nmn,g,h,rr):
         sc=L_*max(0,cs)-np.hypot(*t)*.12
         if best is None or sc>best[0]:best=(sc,a,b)
     _,a,b=best;m=(a+b)/2;FR[nmn]=[round(float(x),1) for x in(*a,*b,float(samp(dem,*m)[0])-hmin,h,rr)];print('front',nmn,round(float(np.hypot(*(b-a)))),'m, väg',round(line.distance(shapely.Point(m))))
-def add(g,h,mh,rfh,sh,wc,rc,sty):
+def add(g,h,mh,rfh,sh,wc,rc,sty,sd=None):
     for q in polys(g):
         q=shapely.simplify(q,.35)
         if q.geom_type!='Polygon' or q.is_empty:continue
-        rec.append([q,h,mh,rfh,sh,wc,rc,sty])
+        rec.append([q,h,mh,rfh,sh,wc,rc,sty,sd])
 LG=shapely.MultiPoint(R[RG]);corr=line.buffer(7.2,quad_segs=3);shapely.prepare(corr)
 for r,g in zip(bld,BG):
     if r['is_underground'] or not polys(g):continue
@@ -289,6 +316,7 @@ for r,g in zip(bld,BG):
     if OSL and A_<60 and c.distance(shapely.Point(*tox([10.70739,59.92434])))<15:continue # portstugan, porten byggs i city.js
     if nmn=='Stortinget':r['has_parts']=False;r['height']=20;r['num_floors']=0
     W,RF,sty=style(c.x,c.y,r);o=OVR.get(nmn)
+    if CPH and re.match(r'Bygning \d',nmn):o=('D2A566','A8462D',2) # gamla Kommunehospitalet: gult tegel
     if r['facade_color']:W=tonec(r['facade_color'])
     if r['roof_color']:RF=tonec(r['roof_color'])
     if r['class'] in('church','cathedral','chapel'):sty=3
@@ -313,12 +341,15 @@ for r,g in zip(bld,BG):
                 p=parts[i]
                 if (nam(p) or '') in SK:continue
                 ph=p['height'] or (p['num_floors'] or 0)*3.5 or max(r['height'] or 0,(r['num_floors'] or 0)*3.5) or 14
-                gg=PG[i];ex=math.sqrt(gg.area);sh=SH.get(p['roof_shape'],0);mh=p['min_height'] or 0
-                rr=p['roof_height'] or {0:0,1:min(4,ex*.3),2:min(5,ex*.3),3:ex*.9,4:ex*.5,5:ex*.9}[sh]
+                gg=PG[i];ex=math.sqrt(gg.area);sh=SH.get(p['roof_shape'],0);sd=None
+                if CPH and p['roof_shape']=='skillion' and p['roof_direction'] is not None and (p['roof_height'] or 0)>.8:sh=6;sd=p['roof_direction']
+                mh=p['min_height'] or 0
+                rr=p['roof_height'] or {0:0,6:0,1:min(4,ex*.3),2:min(5,ex*.3),3:ex*.9,4:ex*.5,5:ex*.9}[sh]
                 if mh<4 and ph>4 and gg.intersects(corr):gg=gg.difference(corr)
                 if nmn=='Munchmuseet' and ph>55:FT[nmn]=tox([10.7520,59.9068]);fronts(nmn,gg,ph,0)
                 if ST and ph==72:add(gg,ph,mh,0,0,'BFD3D6','4A4D52',4);continue # Hötorgsskraporna
-                add(gg,ph,mh,min(rr,ph-mh),sh,tonec(p['facade_color']) if p['facade_color'] and not o else W,tonec(p['roof_color']) if p['roof_color'] and not (o and dark(p['roof_color'])) else RF,sty)
+                if CPH:ph=PH.get(nmn,{}).get(round(PG[i].area),ph)
+                add(gg,ph,mh,min(rr,ph-mh),sh,tonec(p['facade_color']) if p['facade_color'] and not o else W,tonec(p['roof_color']) if p['roof_color'] and not (o and dark(p['roof_color'])) else RF,sty,sd)
             rest=g.difference(cov.buffer(.3))
             if rest.area<.25*A_:continue
             g=rest.buffer(-1).buffer(1)
@@ -377,6 +408,7 @@ for i,lod,c,o,slit in sel:
         if b_.geom_type!='Polygon' or b_.is_empty or len(b_.exterior.coords)-1!=nP:sh=0;r[1]-=r[3]*.4 if r[3]<5 else 0
     if sh==2 and nP!=4:sh=1 if False else 0
     if r[3]<.4:sh=0
+    if sh==6 and (slit or r[8] is None):sh=0;r[1]-=r[3]*.5
     e=hid[o:o+nP].copy();e[list(slit)]=True;bits=bytearray((nP+7)//8)
     for k in range(nP):
         if e[k]:bits[k//8]|=1<<(k%8)
@@ -385,7 +417,9 @@ for i,lod,c,o,slit in sel:
     base=float(samp(dem,*GE[i].centroid.coords[0])[0])
     base=min(base,float(samp(dem,c[:,0],c[:,1]).min()+.0)) if r[2]<1 else base
     base=max(base,1.0)
-    buf+=struct.pack('<BBBBBBHHHH',nP,lod,sh,r[7],col(r[5]),col(r[6]),round(base*10),round(r[1]*10),round((r[2]-1.6 if OSL and r[2]>3 else r[2])*10),round(r[3]*10) if sh else 0)+bits+np.round(c*5).astype('<i2').tobytes()
+    buf+=struct.pack('<BBBBBBHHHH',nP,lod|noshop(GE[i]),sh,r[7],col(r[5]),col(r[6]),round(base*10),round(r[1]*10),round((r[2]-1.6 if OSL and r[2]>3 else r[2])*10),round(r[3]*10) if sh else 0)+bits+np.round(c*5).astype('<i2').tobytes()
+    if sh==6: # snedtak: höjden i varje hörn, 0-255 av takets höjd. Riktningen är den som taket lutar nedåt mot
+        t_=c@np.array([math.sin(math.radians(r[8])),math.cos(math.radians(r[8]))]);buf+=np.round(255*(t_.max()-t_)/max(.01,t_.max()-t_.min())).astype(np.uint8).tobytes()
 if tops:tops['stadshuset'][1]=round(float(samp(dem,tops['stadshuset'][0],tops['stadshuset'][2])[0])-hmin+rec[i_top][1],1)
 print('hus',cnt,'ca trianglar',tri,'bytes',len(buf),'färger',len(pal));assert len(pal)<256
 # ---------- träd ----------
@@ -430,6 +464,7 @@ for i in range(NR):
     k=min(len(L)-1,int(np.searchsorted(s0,Rsrc[i])));nmn=L[k][2]
     if nmn and (not sn or sn[-1][1]!=nmn):sn.append([i*10,nmn])
 sn=[a for a,b in zip(sn,sn[1:]+[[NR*10,'']]) if b[0]-a[0]>=60];sn=[a for i,a in enumerate(sn) if not i or sn[i-1][1]!=a[1]]
+if LAS:sn=LSN
 lm=[]
 for name,la1,lo1,rad,txt,*at in json.load(open(f'{HERE}/lm.json'))[n]:
     p=tox([lo1,la1]);dd=np.hypot(*(R-p).T);k=int(dd.argmin())

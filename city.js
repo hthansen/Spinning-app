@@ -62,6 +62,16 @@ function facade(kind){ // 4 fönsteraxlar x 4 våningar, nästan vit så att hus
         c.fillStyle='rgba(240,236,225,.9)';c.fillRect(x+w/2-2,y-w/2,4,h+w/2);for(let j=1;j<4;j++)c.fillRect(x,y+j*h/4,w,3)}
       for(const y of[0,q*2]){c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,y+5,S,4);c.fillStyle='rgba(255,255,255,.7)';c.fillRect(0,y,S,5)}
       return}
+    if(kind===7){ // Amalienborgs palats: rusticerad bottenvåning, hög paradvåning, låg mezzanin. Hela väggen är en ruta hög
+      const fr=(x,y,w,h,o)=>{c.fillStyle='rgba(0,0,0,.2)';c.fillRect(x-7,y-4,w+17,h+13);c.fillStyle='#fbf8ef';c.fillRect(x-7,y-7,w+14,h+14);glass(x,y,w,h);c.fillStyle='#f3f0e6';c.fillRect(x+w/2-2,y,4,h);for(let j=1;j<o;j++)c.fillRect(x,y+h*j/o,w,2.5)};
+      c.fillStyle='#efeade';c.fillRect(0,304,S,S-304);for(let y=304;y<S-40;y+=17){c.fillStyle='rgba(60,50,35,.30)';c.fillRect(0,y,S,2.4)}for(let y=304,j=0;y<S-40;y+=17,j++)for(let x=(j%2)*21;x<S;x+=42){c.fillStyle='rgba(60,50,35,.20)';c.fillRect(x,y,2,17)}
+      c.fillStyle='#d5cfc2';c.fillRect(0,S-40,S,40);
+      for(let k=0;k<4;k++){const x=k*q+q*.31,w=q*.38;c.fillStyle='rgba(255,255,255,.9)';c.fillRect(k*q-9,34,18,258);c.fillStyle='rgba(0,0,0,.13)';c.fillRect(k*q+9,34,3,258);c.fillStyle='#fff';c.fillRect(k*q-14,34,28,12);c.fillRect(k*q-13,282,26,10); // pilastrar
+        fr(x,50,w,40,2);fr(x,138,w,128,4);c.fillStyle='#fff';if(k%2){c.beginPath();c.moveTo(x-14,126);c.lineTo(x+w/2,106);c.lineTo(x+w+14,126);c.fill()}else c.fillRect(x-14,116,w+28,10);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(x-14,126,w+28,3);
+        fr(x,344,w,84,3)}
+      for(const[y,h]of[[0,16],[24,8],[290,14]]){c.fillStyle='#fff';c.fillRect(0,y,S,h);c.fillStyle='rgba(0,0,0,.24)';c.fillRect(0,y+h,S,4)}
+      return}
+    if(kind===8)for(let f=0;f<4;f++){c.fillStyle='#d9a83a';c.fillRect(0,f*q,S,q*.5)} // Lagkagehuset: gula och vita band
     for(let f=0;f<4;f++){
       for(let k=0;k<4;k++){const w=kind===5?q*.46:kind===2?q*.42:q*.36,h=kind===5?q*.66:q*.6,x=k*q+(q-w)/2,y=f*q+q*.2;
         c.fillStyle='rgba(0,0,0,.22)';c.fillRect(x-6,y-3,w+15,h+12); // skugga ger djup
@@ -162,7 +172,7 @@ function buildings(C){
     let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
     for(const[P,U]of[[a,ua],[b,ub],[c,uc],[a,ua],[c,uc],[d,ud]]){t.p.push(P[0],P[1],P[2]);t.n.push(nx,ny,nz);t.u.push(U[0],U[1]);t.c.push(col.r*k,col.g*k,col.b*k)}};
   const O=[.01,.99],pre=[];
-  for(let i=0,o=0;i<C.nb;i++){const n=B[o],u=k=>dv.getUint16(o+k,true)/10,base=u(6),h=u(8),mh=u(10),rh=u(12),f=o+14,po=f+((n+7)>>3),P=[],H=[];for(let k=0;k<n;k++){P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);H.push(B[f+(k>>3)]>>(k&7)&1)}pre.push({P,H,y0:mh?base+mh:base-1.5,y1:base+h-rh});o=po+n*4}
+  for(let i=0,o=0;i<C.nb;i++){const n=B[o],sh=B[o+2],u=k=>dv.getUint16(o+k,true)/10,base=u(6),h=u(8),mh=u(10),rh=u(12),f=o+14,po=f+((n+7)>>3),P=[],H=[];for(let k=0;k<n;k++){P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);H.push(B[f+(k>>3)]>>(k&7)&1)}pre.push({P,H,y0:mh?base+mh:base-1.5,y1:base+h-rh});o=po+n*(sh===6?5:4)}
   const rank=overlaps(pre);
   // utstickande delar på husen närmast vägen: lister, sockel, markiser, balkonger, stuprör
   const RG=new Set();if(X.gfx)for(let i=0;i<X.d.x.length;i++){const a=Math.floor(X.d.x[i]/20),b=Math.floor(X.d.y[i]/20);for(let u=-2;u<3;u++)for(let v=-2;v<3;v++)if(u*u+v*v<7)RG.add((a+u)*1e4+b+v)}
@@ -182,21 +192,26 @@ function buildings(C){
       slab(D,a,b,L,t0,t1,0,.80,y-.12,y,{r:.42,g:.40,b:.37},true);quad(R,p(t0,.77,y),p(t1,.77,y),p(t1,.77,y+.95),p(t0,.77,y+.95),[0,0],[m,0],[m,1],[0,1],k);
       quad(R,p(t0,0,y),p(t0,.77,y),p(t0,.77,y+.95),p(t0,0,y+.95),[0,0],[1,0],[1,1],[0,1],k);quad(R,p(t1,.77,y),p(t1,0,y),p(t1,0,y+.95),p(t1,.77,y+.95),[0,0],[1,0],[1,1],[0,1],k)}};
   for(let i=0,o=0;i<C.nb;i++){
-    const n=B[o],lod=B[o+1],sh=B[o+2],sty=B[o+3],wc=pal[B[o+4]],rc=pal[B[o+5]];
+    const n=B[o],lod=B[o+1]&3,nos=B[o+1]&4,sh=B[o+2],sty=B[o+3],wc=pal[B[o+4]],rc=pal[B[o+5]];
     const base=dv.getUint16(o+6,true)/10-X.hmin,h=dv.getUint16(o+8,true)/10-rank[i]*.12,mh=dv.getUint16(o+10,true)/10,rh=dv.getUint16(o+12,true)/10;o+=14;
     const hid=k=>B[o+(k>>3)]>>(k&7)&1,po=o+((n+7)>>3);let P=[],ar=0,cx=0,cy=0;
     for(let k=0;k<n;k++)P.push([dv.getInt16(po+k*4,true)/5,dv.getInt16(po+k*4+2,true)/5]);
     if(X.gfx)X.gfx.footprint(P);if(rank[i])P=inset(P,.12*rank[i]);
-    const H=[];for(let k=0;k<n;k++)H.push(hid(k));o=po+n*4;
+    const H=[];for(let k=0;k<n;k++)H.push(hid(k));o=po+n*4;const F=[];if(sh===6)for(let k=0;k<n;k++)F.push(B[o++]/255); // snedtak: takets höjd i varje hörn
     for(let k=0;k<n;k++){const a=P[k],b=P[(k+1)%n],z=a[0]*b[1]-b[0]*a[1];ar+=z;cx+=(a[0]+b[0])*z;cy+=(a[1]+b[1])*z}cx/=3*ar;cy/=3*ar;ar/=2;
     const y0=mh?base+mh:base-1.5,y1=base+h-rh,top=base+h,W=bin(cx,cy,sty),R=bin(cx,cy,'r'),V=(p,y)=>[p[0],y,-p[1]];
     // väggar
-    const shop=lod===0&&!mh&&h>9&&sty!==3&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,det=X.gfx&&lod===0&&nearRoute(P),bb=base+(det&&!mh?lift(P,base,h):0),g0=shop?bb+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=Math.max(1,Math.round((y1-(shop?g0:bb+mh))/fl)),v0=shop?0:(y0-(bb+mh))/fl/4,off=Math.floor(rnd()*4)/4;
+    const shop=lod===0&&!nos&&!mh&&h>9&&sty!==3&&sty!==7&&!(sty>=4&&sty!==5&&X.id==='oslo')&&ar>70,det=X.gfx&&lod===0&&nearRoute(P),bb=base+(det&&!mh?lift(P,base,h):0),g0=shop?bb+4.1:y0,bay=sty===3?5:sty===4?6:sty===5?2.5:sty===7?3.7:3.1,fl=sty===3?6:sty===4?3.6:3.3,ns=sty===7?4:Math.max(1,Math.round((y1-(shop?g0:bb+mh))/fl)),v0=shop?0:(y0-(bb+mh))/(sty===7?(y1-bb-mh)/4:fl)/4,off=Math.floor(rnd()*4)/4;
     const DT=det?bin(cx,cy,'d'):0,BA=det?bin(cx,cy,'b'):0;const SW=shop?bin(cx,cy,'s'):0,blind=(y1-y0)<2.4||ar<14;
     for(let k=0;k<n;k++){if(H[k])continue;const a=P[k],b=P[(k+1)%n],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<.25)continue;
       const nb=blind||L<1.8?0:Math.max(1,Math.round(L/bay)),u0=nb?off:.02,u1=nb?off+nb/4:.02;
       if(y1>g0)quad(W,V(a,g0),V(b,g0),V(b,y1),V(a,y1),[u0,nb?v0:.02],[u1,nb?v0:.02],[u1,nb?ns/4:.02],[u0,nb?ns/4:.02],wc,.96);
-      if(shop){const SU=X.gfx?16:8,k0=Math.floor(rnd()*SU),ks=k0/SU,m=Math.max(1,Math.round(L/3.6))/SU;if(det)awnings(DT,a,b,L,g0,k0,Math.round(m*SU));if(bb>base)quad(W,V(a,y0),V(b,y0),V(b,bb-1.5),V(a,bb-1.5),O2,O2,O2,O2,wc);quad(SW,V(a,bb-1.5),V(b,bb-1.5),V(b,g0),V(a,g0),[ks,0],[ks+m,0],[ks+m,1],[ks,1],sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4))}
+      if(shop){const SU=X.gfx?16:8,k0=Math.floor(rnd()*SU),ks=k0/SU,m=Math.max(1,Math.round(L/3.6))/SU;if(bb>base)quad(W,V(a,y0),V(b,y0),V(b,bb-1.5),V(a,bb-1.5),O2,O2,O2,O2,wc);
+        const sc=sty===5?new T3.Color(.2+wc.r*.95,.2+wc.g*.95,.2+wc.b*.95):new T3.Color(.6+wc.r*.4,.6+wc.g*.4,.6+wc.b*.4),at2=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],nn=Math.round(m*SU);
+        // Köpenhamn: skyltfönster bara intill riktiga butiker, annars vanliga fönster i bottenvåningen
+        for(let i=0,j;i<nn;i=j){const on=!X.kbh||!det||X.kbh.shopAt(...at2((i+.5)/nn));j=i+1;while(j<nn&&(!X.kbh||!det||X.kbh.shopAt(...at2((j+.5)/nn)))===on)j++;const p=at2(i/nn),q=at2(j/nn),l=L*(j-i)/nn;
+          if(on){if(det)awnings(DT,p,q,l,g0,k0+i,j-i);quad(SW,V(p,bb-1.5),V(q,bb-1.5),V(q,g0),V(p,g0),[ks+i/SU,0],[ks+j/SU,0],[ks+j/SU,1],[ks+i/SU,1],sc)}
+          else{const w=Math.max(1,Math.round(l/bay));quad(W,V(p,bb+.5),V(q,bb+.5),V(q,g0),V(p,g0),[off,0],[off+w/4,0],[off+w/4,.25],[off,.25],wc,.96);quad(W,V(p,bb-1.5),V(q,bb-1.5),V(q,bb+.5),V(p,bb+.5),O2,O2,O2,O2,wc,.62)}}}
       if(det&&L>1.6){const G=[.92,.90,.86],z=(c,q)=>({r:c.r*q+(1-q)*.8,g:c.g*q+(1-q)*.78,b:c.b*q+(1-q)*.72}),lt=z(wc,.72);
         if(y1-g0>2.4&&sty!==4&&sty!==6){ledge(DT,a,b,L,y1-.16,.36,.16,lt);ledge(DT,a,b,L,y1-.42,.20,.26,lt)}
         if(shop)ledge(DT,a,b,L,g0-.10,.16,.24,z(wc,.45));else if(!mh&&y1-y0>4)ledge(DT,a,b,L,y0,.07,2.25+bb-base,{r:.23,g:.22,b:.21});
@@ -207,6 +222,8 @@ function buildings(C){
     const ring=(A,ya,Q,yb,dorm)=>{for(let k=0;k<n;k++){const j=(k+1)%n,L=Math.hypot(A[j][0]-A[k][0],A[j][1]-A[k][1]);if(L<.05)continue;const m=dorm&&L>5?Math.max(1,Math.round(L/6.4))/2:0,U=m?[[0,0],[m,0],[m,1],[0,1]]:[O,O,O,O];
       quad(R,V(A[k],ya),V(A[j],ya),V(Q[j],yb),V(Q[k],yb),...U,rc)}};
     if(!sh){cap(P,top,rc,.92);continue}
+    if(sh===6){const f=T3.ShapeUtils.triangulateShape(P.map(p=>new T3.Vector2(p[0],p[1])),[]);for(const t of f){const a=t.map(j=>V(P[j],y1+rh*F[j]));quad(R,a[0],a[1],a[2],a[2],O,O,O,O,rc)}
+      for(let k=0;k<n;k++){const j=(k+1)%n;if(F[k]+F[j]>.02)F[k]>.01?quad(W,V(P[k],y1),V(P[j],y1),V(P[j],y1+rh*F[j]),V(P[k],y1+rh*F[k]),O2,O2,O2,O2,wc,.96):quad(W,V(P[j],y1),V(P[j],y1+rh*F[j]),V(P[k],y1),V(P[k],y1),O2,O2,O2,O2,wc,.96)}continue}
     if(sh===1){const ins=Math.min(3.6,Math.sqrt(ar)*.22),Q=P.map((p,k)=>{const a=P[(k+n-1)%n],b=P[(k+1)%n];let ax=p[0]-a[0],ay=p[1]-a[1],bx=b[0]-p[0],by=b[1]-p[1];const la=Math.hypot(ax,ay)||1,lb=Math.hypot(bx,by)||1;ax/=la;ay/=la;bx/=lb;by/=lb;
         const mx=-ay-by,my=ax+bx,d=1+(-ay*-by+ax*bx);const s=Math.min(3,1/Math.max(.2,d));return[p[0]+mx*s*ins,p[1]+my*s*ins]});
       ring(P,y1,Q,top,lod===0&&rh>2.4&&sty!==3);cap(Q,top,rc,.9);
@@ -291,7 +308,7 @@ function clock(g,r,x,y,z){const c=add(g,cyl(r,r,.16,24),lam(0xf4f1e6),x,y,z);c.r
 function flag(kind,h=9){const g=new T3.Group();beam(g,lam(0xf2f2f2),[0,0,0],[0,h,0],.06);const t=X.canvasTex(64,40,(c,W,H)=>{if(kind==='au'){c.fillStyle='#012169';c.fillRect(0,0,W,H);c.lineWidth=5;c.strokeStyle='#fff';for(const[a,b,d,e]of[[0,0,32,20],[32,0,0,20],[16,0,16,20],[0,10,32,10]]){c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()}c.lineWidth=2.4;c.strokeStyle='#c8102e';for(const[a,b,d,e]of[[16,0,16,20],[0,10,32,10]]){c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()}c.fillStyle='#fff';for(const[x,y,r]of[[16,30,4.5],[48,8,2.6],[48,33,2.6],[41,19,2.6],[55,17,2.6],[51,23,1.6]]){c.beginPath();c.arc(x,y,r,0,7);c.fill()}return}const se=kind==='se',no=kind==='no';c.fillStyle=se?'#1a5ca8':no?'#ba0c2f':'#c8102e';c.fillRect(0,0,W,H);c.fillStyle=se?'#fecc02':'#fff';const e=no?3:0;c.fillRect(20-e,0,8+2*e,H);c.fillRect(0,16-e,W,8+2*e);if(no){c.fillStyle='#00205b';c.fillRect(20,0,8,H);c.fillRect(0,16,W,8)}});
   const pg=new T3.PlaneGeometry(2.6,1.6,8,1);pg.translate(1.35,0,0);const p=pg.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,Math.sin(p.getX(i)*2.3)*.18);pg.computeVertexNormals();add(g,pg,new T3.MeshLambertMaterial({map:t,side:T3.DoubleSide}),0,h-.9);return g}
 function sign(text,w,h,bg,fg){return new T3.Mesh(new T3.PlaneGeometry(w,h),new T3.MeshBasicMaterial({map:X.labelTex(text,bg,fg,512,Math.round(512*h/w),Math.round(400*h/w)),side:T3.DoubleSide}))}
-function statue(h,mat){const g=new T3.Group();add(g,cyl(.25*h,.32*h,.5*h,8),mat,0,.25*h);add(g,cyl(.13*h,.2*h,.34*h,8),mat,0,.62*h);add(g,ball(.1*h,8),mat,0,.88*h);return g}
+function statue(h,mat){if(X.kbh)return X.kbh.figur(h,mat);const g=new T3.Group();add(g,cyl(.25*h,.32*h,.5*h,8),mat,0,.25*h);add(g,cyl(.13*h,.2*h,.34*h,8),mat,0,.62*h);add(g,ball(.1*h,8),mat,0,.88*h);return g}
 function coaster(pts,col,la,lo,rot){const g=new T3.Group(),c=new T3.CatmullRomCurve3(pts.map(p=>new T3.Vector3(...p)),true);for(const o of[-.7,.7]){const t=new T3.Mesh(new T3.TubeGeometry(c,pts.length*12,.2,5,true),lam(col));t.position.x=o;g.add(t)}
   const n=pts.length*3,sm=lam(0xf0f0ea);for(let i=0;i<n;i++){const p=c.getPoint(i/n);if(p.y>1.5)beam(g,sm,[p.x,0,p.z],[p.x,p.y,p.z],.16)}return put(g,la,lo,rot)}
 function dropTower(h,la,lo){const g=new T3.Group(),w=lam(0xf4f2ea),r=lam(0xc8262c);add(g,box(2.6,h,2.6),w,0,h/2);for(let y=6;y<h;y+=12)add(g,box(2.7,5,2.7),r,0,y);const s=add(g,new T3.TorusGeometry(3.4,.7,8,18),lam(0x2456a6),0,h*.7);s.userData.live=true;s.rotation.x=Math.PI/2;spin.push(t=>{const k=t%16;s.position.y=k<9?6+(h-12)*k/9:k<11?h-6:Math.max(6,h-6-(k-11)**2*22)});add(g,cyl(.3,2.2,7,8),lam(0xe6b53c),0,h+3.5);return put(g,la,lo)}
@@ -591,11 +608,12 @@ kobenhavn(){
   {const g=new T3.Group(),m=lam(0x2d3236);add(g,cyl(3,3.2,.8,16),stone,0,.4);beam(g,m,[-.4,.8,0],[.8,7.4,0],.26);beam(g,m,[-.9,6.6,-1.3],[2,6.2,1.3],.2);const r=add(g,new T3.TorusGeometry(.6,.12,6,14),m,.95,8);r.rotation.y=.4;const c=add(g,new T3.TorusGeometry(2.4,.28,6,16,Math.PI),m,-.4,3.2);c.rotation.z=Math.PI+.15;toRoad(g,near(55.6805,12.5879),13)}
   // Den lille havfrue på sin sten i vattnet
   {const g=new T3.Group(),b=lam(0x5d7a68),st=lam(0x8a867d);for(const[x,z,r]of[[0,0,1.7],[1.6,.9,1.2],[-1.5,.8,1.3],[.5,-1.5,1.2],[-1.8,-1.2,.9],[2.7,-.6,.8]]){const s=add(g,new T3.IcosahedronGeometry(r,1),st,x,r*.25,z);s.scale.y=.75}
-    const l=add(g,new T3.CapsuleGeometry(.26,1.0,4,8),b,.35,1.75,.1);l.rotation.z=1.25;const t2=add(g,new T3.CapsuleGeometry(.17,.9,4,8),b,1.05,1.45,.25);t2.rotation.z=.6;const t=add(g,new T3.CapsuleGeometry(.25,.6,4,8),b,-.12,2.25,0);t.rotation.z=.12;add(g,ball(.2,10),b,-.2,2.95,0);add(g,ball(.17,8),b,-.33,2.9,0);beam(g,b,[-.2,2.6,.2],[-.45,1.7,.35],.07);beam(g,b,[-.1,2.6,-.2],[.5,1.9,-.25],.07);g.scale.setScalar(1.7);
+    if(X.kbh){for(const[x,y,z,r]of[[.1,1.15,0,1.0],[-.7,.7,.7,.9],[.9,.6,-.5,.95]]){const s=add(g,new T3.IcosahedronGeometry(r,2),st,x,y,z);s.scale.y=.7}const m=X.kbh.havfrue(b);m.scale.setScalar(1.5);m.position.set(.1,1.95,0);g.add(m)}
+    else{const l=add(g,new T3.CapsuleGeometry(.26,1.0,4,8),b,.35,1.75,.1);l.rotation.z=1.25;const t2=add(g,new T3.CapsuleGeometry(.17,.9,4,8),b,1.05,1.45,.25);t2.rotation.z=.6;const t=add(g,new T3.CapsuleGeometry(.25,.6,4,8),b,-.12,2.25,0);t.rotation.z=.12;add(g,ball(.2,10),b,-.2,2.95,0);add(g,ball(.17,8),b,-.33,2.9,0);beam(g,b,[-.2,2.6,.2],[-.45,1.7,.35],.07);beam(g,b,[-.1,2.6,-.2],[.5,1.9,-.25],.07)}g.scale.setScalar(1.7);
     const f=near(55.69286,12.59928),[x,y]=xy(55.69286,12.59928);put(g,55.69286,12.59928,2.6,.2)}
   // Nyhavn: träbåtar tätt längs kajen, parasoller på solsidan
   {const A=xy(55.68052,12.58788),Bb=xy(55.67894,12.59393),dx=Bb[0]-A[0],dy=Bb[1]-A[1],L=Math.hypot(dx,dy),rot=Math.atan2(dy,dx),cols=[0x5b3a22,0x1f2c33,0x7a2e22,0x2f5a44,0x24476b,0xe8e0cf];
-    for(let s=22,k=0;s<L-12;s+=25,k++)for(const o of[-6.2,6.2]){const g=sailboat(16+rnd()*7,cols[(k*2+(o>0))%6],1+(k%2),{mast:0x9a6a3c});bake(g);g.position.set(A[0]+dx*s/L-dy/L*o,.5-X.hmin+.0,-(A[1]+dy*s/L+dx/L*o));g.rotation.y=rot+(rnd()<.5?Math.PI:0);X.scene.add(g)}
+    for(let s=22,k=0;s<L-12;s+=25,k++)for(const o of[-6.2,6.2]){const g=sailboat(16+rnd()*7,cols[(k*2+(o>0))%6],1+(k%2),{mast:0x9a6a3c}),px=A[0]+dx*s/L-dy/L*o,py=A[1]+dy*s/L+dx/L*o;if(X.kbh&&nearXY(px,py).d<17)continue;bake(g);g.position.set(A[0]+dx*s/L-dy/L*o,.5-X.hmin+.0,-(A[1]+dy*s/L+dx/L*o));g.rotation.y=rot+(rnd()<.5?Math.PI:0);X.scene.add(g)}
     for(let s=10;s<L-10;s+=6){const o=19.5,x=A[0]+dx*s/L-dy/L*o,y=A[1]+dy*s/L+dx/L*o,f=nearXY(x,y);if(f.d<10)continue;const g=new T3.Group();add(g,cyl(.05,.05,2.6,5),lam(0xe8e0cf),0,1.3);add(g,new T3.ConeGeometry(2,.8,8),lam([0xf2eee2,0xb3202a,0xe9b73c][Math.floor(s/6)%3]),0,2.7);add(g,cyl(.5,.5,.8,8),lam(0x6b4a30),0,.4);g.position.set(x,X.terrainH(x,y),-y);bake(g);X.scene.add(g)}}
   // kanalbåtar, färjor och kungaskeppet Dannebrog
   for(const[a,b,r]of[[55.67655,12.58350,.75],[55.67390,12.58950,.8],[55.66990,12.57850,.7]]){const g=new T3.Group();add(g,hullGeo(17,4,1.3),lam(0x24476b),0,-.3);add(g,hullGeo(16.6,3.8,.2),lam(0xe8e0cf),0,.9);for(let k=0;k<7;k++)add(g,box(.5,.6,3),lam(0xd8432f),-6+k*1.7,1.3);boat(g,a,b,r)}
@@ -619,15 +637,15 @@ function lake(f,o){const x=f.x-f.ty*o,y=f.y+f.tx*o;return X.terrainH(x,y)<1.2-X.
 // närmaste punkt på vägen
 const nearXY=(x,y)=>{let b={d:1e9};for(let i=0;i<X.d.x.length;i++){const q=Math.hypot(X.d.x[i]-x,X.d.y[i]-y);if(q<b.d)b={d:q,s:i*10}}return b};
 const near=(la,lo)=>{const[x,y]=xy(la,lo),b=nearXY(x,y),f=X.routeFrame(X.d,b.s);b.side=(x-f.x)*-f.ty+(y-f.y)*f.tx>0?1:-1;return b};
-function side(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);g.position.set(f.x-f.ty*off*b.side,f.h+(X.gfx?.12:-.2),-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.tx,-f.ty)+Math.PI;X.scene.add(g)}
+function side(g,b,off){bake(g);const f=X.routeFrame(X.d,b.s);if(X.kbh)off=X.kbh.out(b.s,b.side,off);g.position.set(f.x-f.ty*off*b.side,f.h+(X.gfx?.12:-.2),-(f.y+f.tx*off*b.side));g.rotation.y=Math.atan2(f.tx,-f.ty)+Math.PI;X.scene.add(g)}
 function pole(kind,la,lo){const b=near(la,lo),g=flag(kind,10.5);if(b.d<7)side(g,b,5.6);else put(g,la,lo,.5)} // aldrig mitt i vägen
 function boat(g,la,lo,r){put(g,la,lo,r,.5-X.hmin)}
 
 function build(ctx){
   X=ctx;T3=ctx.THREE;X.hmin=ctx.d.hmin;seed=20261;spin.length=lods.length=0;for(const k in TX)delete TX[k];
-  const C=X.C;buildings(C);trees(C);bridges(C);
+  const C=X.C;X.kbh=X.gfx&&X.gfx.X.kbh;buildings(C);trees(C);if(!X.kbh)bridges(C);
   X.top=()=>C.tops&&C.tops.stadshuset;
-  LAND[X.id]&&LAND[X.id]();
+  LAND[X.id]&&LAND[X.id]();if(X.kbh)X.kbh.land({X,T3,lam,beam,add,box,cyl,ball,bake,put,near,nearXY,xy,statue,sign,GOLD,toRoad,sailboat,hullGeo,flag,rnd,spin});
   return{sn:C.sn,lm:C.lm}}
 // anropas varje bildruta
 function tick(cam){if(cam)for(const l of lods){const n=Math.hypot(cam.x-l.x,cam.z-l.z)<430;l.a.visible=n;l.b.visible=!n}

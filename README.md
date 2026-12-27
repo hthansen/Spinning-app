@@ -12,6 +12,8 @@ Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`
 
 Stadsrutter (Stockholm, Köpenhamn, Oslo, Sydney): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.
 
+Köpenhamn har dessutom riktiga gator: `tools/stad/gata.py kobenhavn <datamapp>` (körs efter `build_city.py`) räknar ut körbana, cykelbana, trottoar, torg, kajer, broar och möbler ur samma kartdata och skriver `data/kobenhavn-gata.bin` och `.json`. `kbh.js` ritar dem, tillsammans med lyktor, parkerade cyklar och bilar, cyklister och några landmärken. Används bara med den nya grafiken. Finns `<stad>-route.json` redan i datamappen behåller `build_city.py` rutten, så att gamla tider fortfarande går att jämföra.
+
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
 
 MTB vid Hellasgården (`hellas`): riktiga stigar med namn, ritas som stig men räknas som MTB (`type:'gravel'`). Stignamnen (`sn`) och korten (`lm`) ligger i `data/hellas-route.json`, sjöarna i `hellas-mask.png`. Byggs med `tools/skog/` (kör `get.py`, `route_mtb.py`, `build.py <underlag> <datamapp>`).

@@ -68,7 +68,7 @@ const VTX=v=>'attribute vec3 aRt;attribute vec2 aK;varying vec3 vRt;varying floa
 // fasader: fönstren sitter en bit in i muren, sedda snett syns smygen. vNw = väggens riktning, SC = bildens skala mot meter
 const FACV=v=>'flat varying vec3 vNw;\n'+v.replace('#include <begin_vertex>','#include <begin_vertex>\nvNw=normal;');
 const FACH='flat varying vec3 vNw;\n';
-const facade=(kind,shop)=>{const[b,f]=shop?[14.4,4.1]:kind===3?[5,6]:kind===4?[6,3.6]:kind===5?[2.5,3.3]:[3.1,3.3],D=shop?.20:kind===4?.06:.13,br=kind===2;
+const facade=(kind,shop)=>{const[b,f]=shop?[14.4,4.1]:kind===3?[5,6]:kind===4?[6,3.6]:kind===5?[2.5,3.3]:kind===7?[3.7,3.97]:[3.1,3.3],D=shop?.20:kind===4?.06:.13,br=kind===2;
   return`vec2 gUv=vUv,uX=dFdx(vUv),uY=dFdy(vUv);float gm=0.0,shd=1.0;{vec3 wT=normalize(cross(vec3(0.0,1.0,0.0),vNw)),V=normalize(vWp-cameraPosition);const vec2 SC=vec2(${(1/(4*b)).toFixed(5)},${(1/(shop?f:4*f)).toFixed(5)});
    float nf=1.0-smoothstep(.012,.05,length(vec2(length(vec2(uX.x,uY.x))/SC.x,length(vec2(uX.y,uY.y))/SC.y))*${(.12/D).toFixed(2)}*D0),m0=textureGrad(gMask,vUv,uX,uY).r;
    vec2 of=vec2(dot(V,wT),V.y)/max(dot(-V,vNw),.14)*SC*${D.toFixed(2)};float rev=0.0;gm=m0;
@@ -88,7 +88,7 @@ const COB={kobenhavn:[[6290,6460],[7010,7480]],oslo:[[4960,5300]]}; // Amalienbo
 const cob=(x,y,s)=>X.id==='stockholm'?old(x,y):(COB[X.id]||[]).some(([a,b])=>s>a&&s<b);
 function roadGeo(pts){ // pts: [x,y,h,tx,ty,s] från app.js. Spara dem: trottoarerna byggs när husen finns
   X.pts=pts;const v=[],uv=[],rt=[],k=[],idx=[];
-  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx,c=cob(x,y,s)?1:0;for(const[o,dh]of[[-HALF,0],[0,.035],[HALF,0]]){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(.5+o/10.4,s/8);rt.push(nx,0,-ny);k.push(c,0)}
+  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx,c=(X.kbh?X.kbh.cob(s):cob(x,y,s))?1:0;for(const[o,dh]of[[-HALF,0],[0,.035],[HALF,0]]){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(.5+o/10.4,s/8);rt.push(nx,0,-ny);k.push(c,0)}
     if(i<pts.length-1)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;idx.push(a,b,a+1,a+1,b,b+1)}});
   return geo(v,uv,rt,k,idx)}
 function geo(v,uv,rt,k,idx){const g=new T.BufferGeometry();for(const[n,a,s]of[['position',v,3],['uv',uv,2],['aRt',rt,3],['aK',k,2]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(idx);g.computeVertexNormals();return g}
@@ -120,4 +120,4 @@ function walks(polys){
     if(j===0||j===R-2||true){A.fromBufferAttribute(p,i);B.fromBufferAttribute(p,i+1).sub(A);C.fromBufferAttribute(p,i+2).sub(A);B.cross(C).normalize();for(let e=0;e<3;e++){const flat=j===0||j===R-2;flat?q.setXYZ(i+e,B.x,B.y,B.z):q.setXYZ(i+e,0,1,0)}}}}
   X.walk=(x,y)=>{const i=nr(x,y);if(i<0)return null;const p=P[i],l=(x-p[0])*-p[4]+(y-p[1])*p[3],w=W[l<0?0:1][i],o=Math.abs(l);if(o<HALF||o>w.o)return null;const t=(o-HALF)/(w.o-HALF);let j=1;while(j<F.length-1&&F[j]<t)j++;return w.H[j-1]+(w.H[j]-w.H[j-1])*(t-F[j-1])/(F[j]-F[j-1])};
   X.wid=(i,side)=>W[side<0?0:1][i];return g}
-return{load,begin,GLSL,TERR,ROAD,WALK,facade,FACV,FACH,AFTER,VTX,VAR,roadGeo,walks,HALF,get on(){return !!X}}})();
+return{load,begin,GLSL,TERR,ROAD,WALK,facade,FACV,FACH,AFTER,VTX,VAR,roadGeo,walks,geo,HALF,get on(){return !!X}}})();

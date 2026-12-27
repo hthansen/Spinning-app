@@ -824,7 +824,7 @@ function buildWorld(id,course,A,gfx){
   scene.add(sunL);scene.add(sunL.target)}
   const detail=noiseTex();detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.encoding=THREE.LinearEncoding;
   const N=d.N,size=d.size;
-  W={...W,nat:false,d,N,size,dem:new Float32Array(A.dem.length)};
+  W={...W,nat:false,kbh:null,d,N,size,dem:new Float32Array(A.dem.length)};
   for(let i=0;i<A.dem.length;i++)W.dem[i]=A.dem[i]/(d.dq||2);
   // road heights: smoothed terrain along the route
   const n=d.x.length,rh=new Float32Array(n);
@@ -833,8 +833,8 @@ function buildWorld(id,course,A,gfx){
   if(d.rh)rh.set(d.rh); // färdig vägprofil med broar
   W.rh=rh;const nat=W.nat=!!(gfx&&W.gfx.nat);
   // carve terrain under the road
-  const cell=size/(N-1);
-  if(!nat)for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
+  const cell=size/(N-1),kbh=gfx&&W.gfx.kbh,net=kbh?kbh.sink(W.dem,N,size):W.dem;W.kbh=kbh||null; // Köpenhamn har egna gator ovanpå marknätet
+  if(!nat&&!kbh)for(let i=0;i<n;i+=1){const gx=(d.x[i]/size+.5)*(N-1),gy=(.5-d.y[i]/size)*(N-1);
     for(let a=Math.floor(gx)-3;a<=Math.ceil(gx)+3;a++)for(let b=Math.floor(gy)-3;b<=Math.ceil(gy)+3;b++){if(a<0||b<0||a>=N||b>=N)continue;
       const dx=(a-gx)*cell,dy=(b-gy)*cell,dist=Math.hypot(dx,dy);const r0=(SURFK==='trail'?1.5:SURFK==='gravel'?3.5:SURFK==='city'?4.5:6)+cell*.75,r1=r0+cell*1.2;if(dist>r1)continue;const k=b*N+a;
       const t=Math.max(0,Math.min(1,(dist-r0)/(r1-r0)));const target=rh[i]-.8;W.dem[k]=Math.min(W.dem[k],target+(W.dem[k]-target)*t*t)}}
@@ -843,7 +843,7 @@ function buildWorld(id,course,A,gfx){
   const on=200,osz=size*3;const otex=new THREE.Texture(A.oimg);otex.needsUpdate=true;otex.encoding=THREE.sRGBEncoding;
   if(nat){W.gfx.pts=roadPts(d);W.gfx.satT=tex;NAT.terrain({dem:W.dem,N,size,tex,img:A.img,otex,odem:A.odem,osz,mask:A.mask})}else{
   const geo=new THREE.PlaneGeometry(size,size,N-1,N-1);geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,W.dem[i]);geo.computeVertexNormals();
+  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,net[i]);geo.computeVertexNormals();
   const ter=new THREE.Mesh(geo,A.mask?(gfx?GFX:CITY).water(terrainMaterial(tex,size,detail),A.mask):terrainMaterial(tex,size,detail));ter.receiveShadow=true;ter.userData.noenv=1;scene.add(ter);
   // outer terrain (to the horizon)
   const og=new THREE.PlaneGeometry(osz,osz,on-1,on-1);og.rotateX(-Math.PI/2);const op=og.attributes.position;
@@ -861,6 +861,7 @@ function buildWorld(id,course,A,gfx){
 }
 function terrainH(x,y){
   if(W.velo)return 0;if(W.nat)return NAT.grund(x,y);
+  if(W.kbh){const h=W.kbh.h(x,y);if(h!=null)return h}
   const {N,size,dem}=W;const fx=(x/size+.5)*(N-1),fy=(.5-y/size)*(N-1);
   const i=Math.max(0,Math.min(N-2,Math.floor(fx))),j=Math.max(0,Math.min(N-2,Math.floor(fy)));const tx=Math.min(1,Math.max(0,fx-i)),ty=Math.min(1,Math.max(0,fy-j));
   return dem[j*N+i]*(1-tx)*(1-ty)+dem[j*N+i+1]*tx*(1-ty)+dem[(j+1)*N+i]*(1-tx)*ty+dem[(j+1)*N+i+1]*tx*ty;
@@ -1096,6 +1097,7 @@ function roadPaint(d,it){
 function buildVerge(d){
   const city=SURFK==='city',off0=SURFK==='trail'?1.5:SURFK==='gravel'?3.3:4.9;
   const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),U=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),Sv=new THREE.Vector3(),C=new THREE.Color();
+  if(city&&W.kbh)return; // Köpenhamn har egna lyktor, se kbh.js
   if(city){ // lyktstolpar
     const n=Math.floor(d.total/32)*2,g=new THREE.CylinderGeometry(.06,.09,5,6);g.translate(0,2.5,0);const l=new THREE.SphereGeometry(.24,8,6);l.translate(0,5.1,0);
     const a=new THREE.InstancedMesh(g,new THREE.MeshLambertMaterial({color:0x2b332f}),n),b=new THREE.InstancedMesh(l,new THREE.MeshBasicMaterial({color:0xfff3cf}),n);let i=0;
@@ -1426,7 +1428,7 @@ async function enterRide(id,kind,course,solo){
   $('easier').onclick=()=>adjust(-1);$('harder').onclick=()=>adjust(1);
   try{await navigator.wakeLock?.request('screen')}catch(e){}
   const d=course||routeData[id];const A=await loadWorld(id);
-  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load(ROUTES.find(r=>r.id===id)?.surf==='city'))}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
+  let gfx=GFX.wants(id,S);if(gfx)try{$('loading').textContent=d.velo?'Tänder lamporna …':'Laddar människor och träd …';await(d.velo?GFX.loadFolk():GFX.load(ROUTES.find(r=>r.id===id)?.surf==='city'));if(id==='kobenhavn')await KBH.load()}catch(e){gfx=false} // går det inte att hämta modellerna används den gamla grafiken
   await new Promise(r=>setTimeout(r,30));
   buildWorld(id,d,A,gfx);$('ride').classList.toggle('velo',!!W.velo);
   camPos=null;$('lightb').classList.toggle('hide',!gfx||!!d.velo);lightBtn();$('sight').classList.remove('on');$('view').classList.remove('sighting');$('sightW').classList.toggle('hide',!W.sight);droneMode();

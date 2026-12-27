@@ -396,7 +396,7 @@ function rider(c1,c2,nm,polka,lk){
     // ryggen rundas gradvis från bäckenet till nacken
     const lean=[.42-.10*st+.12*dr,.62-.12*st+.18*dr,.80-.14*st+.22*dr,.90-.16*st+.24*dr];let par='Pelvis';const pos=bi.Pelvis.position.copy(H);bi.Pelvis.quaternion.setFromAxisAngle(ax,lean[0]);bi.Pelvis.rotateZ(rock*1.5);
     ['Spine','Spine1','Spine2'].forEach((n,i)=>{off(p1,par,n,bi[par].quaternion);bi[n].position.copy(bi[par].position).add(p1);bi[n].quaternion.setFromAxisAngle(ax,lean[i+1]);bi[n].rotateZ(-rock*.8*(i+1)*.5);par=n});
-    off(p1,'Spine2','Neck',bi.Spine2.quaternion);bi.Neck.position.copy(bi.Spine2.position).add(p1);bi.Neck.quaternion.setFromAxisAngle(ax,.52+.12*dr-.12*st);off(p1,'Neck','Head',bi.Neck.quaternion);bi.Head.position.copy(bi.Neck.position).add(p1);bi.Head.quaternion.setFromAxisAngle(ax,.16+.06*dr);bi.Head.rotateZ(rock*.6);
+    off(p1,'Spine2','Neck',bi.Spine2.quaternion);bi.Neck.position.copy(bi.Spine2.position).add(p1);bi.Neck.quaternion.setFromAxisAngle(ax,.52+.12*dr-.12*st);off(p1,'Neck','Head',bi.Neck.quaternion);bi.Head.position.copy(bi.Neck.position).add(p1);bi.Head.quaternion.setFromAxisAngle(ax,.16+.06*dr);bi.Head.rotateZ(rock*.6);if(R.turn){bi.Neck.rotateY(R.turn*.35);bi.Head.rotateY(R.turn)}
     for(const s of['L','R']){const sg=s==='L'?1:-1,q=RQ[s];
       // arm: händerna på reglagen, eller nere i bocken i hög fart
       off(p1,'Spine2',s+' Clavicle',bi.Spine2.quaternion);const cl=bi[s+' Clavicle'];cl.position.copy(bi.Spine2.position).add(p1);cl.quaternion.copy(bi.Spine2.quaternion);cl.rotateY(-sg*.22);

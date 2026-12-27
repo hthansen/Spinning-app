@@ -401,6 +401,7 @@ function migrateHistory(){
   // Stadsrutterna och Velamsund fick ny sträckning 22 dec 2026. Tider från den gamla banan går inte att jämföra, så de läggs åt sidan
   if(!LS.get('spin-city2',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-(kobenhavn|stockholm|velamsund)/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city2',1)}
   if(!LS.get('spin-city3',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-stockholm/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old2-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-city3',1)} // ny sträckning i Stockholm
+  if(!LS.get('spin-sving',0)){for(const k of lsKeys())if(/^spin-tt(demo)?-(kobenhavn|stockholm|oslo|sydney|valkenburg|hellas|velamsund)/.test(k)){localStorage.setItem(k.replace('spin-tt','spin-old3-tt'),localStorage.getItem(k));localStorage.removeItem(k)}LS.set('spin-sving',1)} // man bromsar i svängarna: 3–10 % längre tid här
   if(LS.get('spin-hv',0)>=2)return;
   // Före pulsläget (21 dec 2026) gav ingen enhet riktiga data, så de passen är demo
   saveLog(getLog().map(e=>e.src?e:{...e,...(e.date<'2026-12-21T19:00'?{src:'demo'}:{}),...(e.kind==='train'&&!e.goal?{goal:(GOALS.find(g=>g.name===e.note)||{}).id}:{})}));
@@ -874,6 +875,11 @@ function routeFrame(d,dist){ // position + unit tangent
 }
 // mjuk kurva genom punkterna (var tionde meter)
 const crArr=(a,s)=>{const n=a.length-1,i=Math.max(0,Math.min(n-1,Math.floor(s/10))),t=Math.max(0,Math.min(1,s/10-i)),p=a[Math.max(0,i-1)],q=a[i],r=a[i+1],u=a[Math.min(n,i+2)];return .5*(2*q+(r-p)*t+(2*p-5*q+4*r-u)*t*t+(3*q-p-3*r+u)*t*t*t)};
+// linjen som ryttarna följer (line.js), räknas ut en gång per bana
+const LINES=new WeakMap();
+function lineOf(d){if(d.frame)return null;let l=LINES.get(d);if(!l||l.kind!==SURFK){l=LINE.build(d,SURFK);l.kind=SURFK;LINES.set(d,l)}return l}
+// bromsa in före svängen; efter den får du trampa upp farten igen
+function cornerBrake(r,prev,dt){const m=LINE.vmax(lineOf(R.d),r.dist);r.braking=r.v>m;if(r.braking)r.v=Math.min(r.v,Math.max(m,prev-6*dt))}
 function roadPts(d){const o=[];for(let s=0;s<=d.total;s+=2.5){const f=routeFrame(d,s);if(SURFK==='city'){f.x=crArr(d.x,s);f.y=crArr(d.y,s)}o.push([f.x,f.y,f.h,f.tx,f.ty,s])}return o} // mjuka gathörn
 function buildRoad(d,rh){
   if(W.nat&&!isDirt())return NAT.road(W.gfx.pts,W.gfx.satT);
@@ -972,7 +978,7 @@ function mudSpray(dt){
   const P=W.puddles||[],L=R.d;
   if(dt)for(const r of R.all){if(!r.v3d||r.ghost||r.v<1.5||r.off>R.t||!r.v3d.g.visible&&!r.me)continue;const at=r.v3d.g.position;if(at.distanceTo(camera.position)>45)continue;
     const D=wrapDist(L,Math.min(r.dist,L.total));let lo=0,hi=P.length;while(lo<hi){const m=lo+hi>>1;P[m].s<D-2?lo=m+1:hi=m}
-    let hit=null;for(let i=lo;i<P.length&&P[i].s<D+2;i++)if(Math.abs(P[i].s-D)<P[i].a+.5&&Math.abs(P[i].off-(r.laneS||0))<P[i].b+.12){hit=P[i];break}
+    let hit=null;for(let i=lo;i<P.length&&P[i].s<D+2;i++)if(Math.abs(P[i].s-D)<P[i].a+.5&&Math.abs(P[i].off-(r.offS||0))<P[i].b+.12){hit=P[i];break}
     if(hit&&r.me&&r.pud!==hit&&r.v>2.5)lensSplat(r.v);r.pud=hit;
     r.mudN=(r.mudN||0)+dt*(hit?90:9)*clamp(r.v/6,.3,1.4);
     const y=r.v3d.g.rotation.y,fx=Math.sin(y),fz=Math.cos(y);
@@ -1501,21 +1507,25 @@ function updateRiders3d(now,rdt){
   const d=R.d;if(R.kind==='race')for(const g of W.timed||[]){const x=g.userData.at-R.me.dist;g.visible=x<1600&&x>-120}
   // namnskylt bara på de tre närmaste, annars täcker de varandra
   const near=new Set(R.all.filter(r=>!r.me&&!r.done&&r.dist>R.me.dist-3).sort((a,b)=>a.dist-b.dist).slice(0,3));
+  const L=lineOf(d);
   for(const r of R.all){const v=r.v3d;if(!v)continue;
-    const f=routeFrame(d,Math.min(r.dist,d.total));
-    r.lane=r.lane??0;r.laneS=(r.laneS??r.lane)+(r.lane-(r.laneS??r.lane))*Math.min(1,rdt*1.5);
-    const lx=-f.ty*r.laneS,ly=f.tx*r.laneS;
-    v.g.position.set(f.x+lx,lerpArr(W.rh,Math.min(r.dist,d.total))+.05,-(f.y+ly));
-    const yaw=Math.atan2(f.tx,-f.ty);let dy=yaw-(v.yaw??yaw);dy=Math.atan2(Math.sin(dy),Math.cos(dy));v.yaw=(v.yaw??yaw)+dy*Math.min(1,rdt*7);
-    v.g.rotation.set(0,v.yaw,0);const g=gradeAt(d,r.dist);
-    v.bodyG.rotation.x=-Math.atan(g);
+    // byter sida i en mjuk båge, inte i ett ryck
+    r.lane=r.lane??0;r.laneS=r.laneS??r.lane;const la=5.8*(r.lane-r.laneS)-4.8*(r.laneV||0);r.laneV=(r.laneV||0)+la*rdt;r.laneS+=r.laneV*rdt;
+    const f=LINE.at(L,r.dist,r.laneS);r.offS=f.off;
+    v.g.position.set(f.x,lerpArr(W.rh,f.u)+.05,-f.y);
+    v.yaw=Math.atan2(f.tx,-f.ty)+Math.atan(r.laneV/Math.max(r.v,4));
+    const g=gradeAt(d,r.dist);v.g.rotation.set(0,v.yaw,0);r.pitch=(r.pitch??g)+(g-(r.pitch??g))*Math.min(1,rdt*3);
+    v.bodyG.rotation.x=-Math.atan(r.pitch);
     // ur sadeln när det är brant eller när han tar i, vaggar i takt med tramporna och lutar i kurvorna
     const W0=r.me?R.P/S.pftp:(r.P||0)/(r.ftp||1),want=!r.ghost&&r.v>.5&&(W0>1.18||g>.085&&W0>.8&&Math.sin(R.t/11+(r.ph||0))>.2)?1:0;
     r.st=(r.st||0)+(want-(r.st||0))*Math.min(1,rdt*2.5);r.dr=(r.dr||0)+(clamp((r.v-9)/4,0,1)*(1-r.st)-(r.dr||0))*Math.min(1,rdt*2);
-    const n1=routeFrame(d,Math.min(d.total,r.dist+10)),n0=routeFrame(d,Math.max(0,r.dist-10)),k=(n0.tx*n1.ty-n0.ty*n1.tx)/20;
-    r.lean=(r.lean||0)+(clamp(-Math.atan(r.v*r.v*k/9.81)*.8,-.45,.45)-(r.lean||0))*Math.min(1,rdt*3);
+    // lutar så mycket som farten och svängen kräver, börjar strax före svängen och tittar in i den
+    const n1=LINE.at(L,r.dist+r.v*.25),n2=LINE.at(L,r.dist+5+r.v*.6);
+    r.lean=(r.lean||0)+(clamp(-Math.atan((r.v*r.v*n1.k+la*.5)/9.81),-.6,.6)-(r.lean||0))*Math.min(1,rdt*5);
+    v.turn=(v.turn||0)+(clamp(Math.atan2(f.tx*n2.ty-f.ty*n2.tx,f.tx*n2.tx+f.ty*n2.ty)*.7,-.6,.6)-(v.turn||0))*Math.min(1,rdt*4);
+    r.coast=(r.coast??1)+((r.braking&&!r.me?0:1)-(r.coast??1))*Math.min(1,rdt*5); // de andra slutar trampa när de bromsar
     v.bodyG.rotation.z=r.lean+Math.sin(v.phase)*(.012+.085*r.st);
-    const cad=r.cad??(r.v>.5?88:0);v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
+    const cad=(r.cad??(r.v>.5?88:0))*r.coast;v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
     if(v.label){const dd=camera.position.distanceTo(v.g.position);v.label.visible=dd<60&&dd>(S.cam===3?3:9)&&near.has(r)}
   }
 }
@@ -1526,16 +1536,17 @@ function placeCamera(dt){
   if(inDrone()){if(!camPos){camPos=new THREE.Vector3();camLook=new THREE.Vector3()}DRONE.camera(dt,R,camera,camLook);camPos.copy(camera.position);
     const p=R.me.v3d.g.position;if(W.gfx)GFX.sunAt(p.x,p.y,p.z);else{sunL.position.set(p.x-260,p.y+420,p.z+200);sunL.target.position.copy(p)}W.sky.position.copy(camera.position);return}
   const d=R.d,me=R.me,D=Math.min(me.dist,d.total);
-  const f=routeFrame(d,D);const h=lerpArr(W.rh,D);
-  const la=routeFrame(d,Math.min(d.total,D+25)),lb=routeFrame(d,Math.max(0,D-20));
+  const Ln=lineOf(d),lane=me.laneS||0,at=(o,l=lane)=>LINE.at(Ln,D+o,l),f=at(0),h=lerpArr(W.rh,f.u);
+  const la=at(25),lb=at(-20);
   let hx=la.x-lb.x,hy=la.y-lb.y;const L=Math.hypot(hx,hy)||1;hx/=L;hy/=L;
-  const px=f.x-f.ty*(me.laneS||0),py=f.y+f.tx*(me.laneS||0);
+  const px=f.x,py=f.y;
   let tgt,look;const g=gradeAt(d,D),me3=R.me;
   R.gCam=(R.gCam||0)+(g-(R.gCam||0))*Math.min(1,dt*1.2);const gc=R.gCam;
   if(S.cam===3){ // från sadeln
     const hd=(me3.v3d.phase||0),b=Math.sin(hd)*(.012+.05*(me3.st||0));tgt=new THREE.Vector3(px+f.tx*.25-f.ty*b,h+1.58+.1*(me3.st||0)+Math.abs(Math.cos(hd))*.012,-(py+f.ty*.25+f.tx*b));
-    const a=routeFrame(d,Math.min(d.total,D+16)),ln=(me.laneS||0)*.6;look=new THREE.Vector3(a.x-a.ty*ln,lerpArr(W.rh,Math.min(d.total,D+16))+1.15,-(a.y+a.tx*ln))}
-  else if(S.cam===0){const b=routeFrame(d,Math.max(0,D-8)),a2=routeFrame(d,Math.min(d.total,D+10));
+    const a=at(16,lane*.6);look=new THREE.Vector3(a.x,lerpArr(W.rh,a.u)+1.15,-a.y)}
+  else if(S.cam===0){const b=at(-8),a2=at(10,0);
+    const bl=Math.hypot(b.x-px,b.y-py)||1,bk=Math.max(1,3.5/bl+.5);b.x=px+(b.x-px)*bk;b.y=py+(b.y-py)*bk; // i tvära svängar är vägen bakåt krokig: håll ändå avståndet
     let cy=Math.max(lerpArr(W.rh,Math.max(0,D-8))+2.5,h+2.15-clamp(gc,0,.12)*6); // lägre kamera i brant backe, vägen reser sig framför dig
     // lift the camera if the hillside would hide the rider
     for(let k=1;k<6;k++){const t=k/6,x=b.x+(px-b.x)*t,y=b.y+(py-b.y)*t;const lineY=cy+(h+1.2-cy)*t;const th=terrainH(x,y)+.6;if(th>lineY)cy+=(th-lineY)/(1-t)}
@@ -1557,7 +1568,7 @@ function placeCamera(dt){
     const t=performance.now()/1000,rough=(SURFK==='trail'?3:SURFK==='gravel'?2.2:1)*clamp((me.v-3)/12,0,1)*.012;
     camera.position.y+=(Math.sin(t*31)+Math.sin(t*47.3)*.6)*rough;camera.position.x+=Math.sin(t*37.7)*rough*.6}
   camera.lookAt(camLook);
-  if(!CALM)camera.rotateZ((me.lean||0)*(S.cam===3?.55:.25)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
+  if(!CALM)camera.rotateZ((me.lean||0)*(S.cam===3?.4:.15)+Math.sin(me.v3d.phase||0)*.011*(me.st||0));
   // bredare synfält i hög fart
   const fov=(S.cam===3?68:58)+(CALM?0:clamp((me.v-4)/12,0,1)*17),nf2=camera.fov+(fov-camera.fov)*Math.min(1,dt*1.5);if(Math.abs(nf2-camera.fov)>.02){camera.fov=nf2;camera.updateProjectionMatrix()}
   if(W.gfx)GFX.sunAt(px,h,-py);else{sunL.position.set(camPos.x-260,camPos.y+420,camPos.z+200);sunL.target.position.set(px,h,-py)}
@@ -1695,7 +1706,7 @@ async function startTraining(id){
       const hs=W.map(x=>x[1]),flat=c.el>=120&&W.length>5&&W[W.length-1][0]-W[0][0]>=25&&Math.max(...hs)-Math.min(...hs)<=4;
       if(!(R.calAsk||{})[si]&&(flat||c.left<=20)){(R.calAsk=R.calAsk||{})[si]=1;const hr=hs.reduce((a,b)=>a+b,0)/hs.length;
         hrCalOpen(hr,`${s.name.replace(': ',', ')}. Vad visar cykeln för watt?`);sayOnce('cal'+si,'Pulsen har planat ut. Läs av watten på cykeln och skriv in den');ds('cal'+si,"Heart rate is steady. Read the watts on the bike and type them in.",0,3)}}
-    const g=gradeAt(d,me.dist);stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);
+    const g=gradeAt(d,me.dist),v0=me.v;stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);if(!d.velo)cornerBrake(me,v0,dt);
     if(me.dist>=d.total&&d.velo){me.dist-=d.total;R.laps++}
     if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast(ROUTES.find(r=>r.id===R.id)?.loop?'Varvet klart! Vi kör ett till.':'Toppen! Vi tar en runda till från dalen.')}
     const e=lerpArr(d.ele,me.dist);if(e>R.log.lastEle)R.log.gain+=e-R.log.lastEle;R.log.lastEle=e;
@@ -1913,11 +1924,10 @@ async function runStage(si,tt){
     r.cad=80+r.P/r.ftp*12;
     if(r.dist>=d.total){r.done=true;r.time=R.t-r.off}}
 
-  const slowTurn=(r,prev)=>{for(const t of R.turns)if(r.dist>t-25&&r.dist<t+8&&r.v>7.5)r.v=Math.max(7.5,prev-3*R.dt)};
   function splits(r){if(!r.tm)r.tm=[];while(r.dist>=r.tm.length*50&&r.tm.length*50<=d.total)r.tm.push(R.t-(r.off||0))}
   function stepField(dt){
     const order=R.all.filter(r=>!r.done&&!r.ghost).sort((a,b)=>b.dist-a.dist);
-    if(itt){for(const r of ai)if(!r.done&&R.t>=r.off){const v=r.v;stepAI(r,null,null,order,dt);slowTurn(r,v);splits(r)}return order}
+    if(itt){for(const r of ai)if(!r.done&&R.t>=r.off){const v=r.v;stepAI(r,null,null,order,dt);cornerBrake(r,v,dt);splits(r)}return order}
     // grupper
     const GR=[];for(const r of order){const G=GR[GR.length-1];if(G&&G.last-r.dist<=Math.max(14,r.v*2)){G.riders.push(r);G.last=r.dist}else GR.push({riders:[r],front:r,dist:r.dist,last:r.dist,g:gradeAt(d,r.dist)})}
     order.forEach(r=>r.front=false);if(GR[0])GR[0].riders.forEach(r=>r.front=true);
@@ -1934,7 +1944,7 @@ async function runStage(si,tt){
         if(sec>lim&&R.t>dir.wait){if(rnd()<dir.chase){dir.hunt=R.t+40+rnd()*80;if(main.riders.includes(me))R.note={t:R.t,text:'Klungan jagar utbrytningen'}}dir.wait=R.t+45+rnd()*50}}
       for(const r of ai)if(r.brk&&r.state!=='attack'&&main.riders.includes(r)&&main.riders.length>2&&R.t>r.until+3){r.brk=0;if(R.t-r.brkT>50&&R.away&&!ai.some(q=>q.brk&&!q.done&&q.dist>main.dist)){R.away=0;say('Utbrytningen är inkörd!',null,1)}}
     }
-    for(const G of GR)for(const r of G.riders)if(!r.me){const v=r.v;stepAI(r,G,main,order,dt);slowTurn(r,v)}
+    for(const G of GR)for(const r of G.riders)if(!r.me){const v=r.v;stepAI(r,G,main,order,dt);cornerBrake(r,v,dt)}
     // spår i sidled: på led bakom den framför, bredvid om det blir trångt
     for(let i=0;i<order.length;i++){const r=order[i];if(r.me)continue;const a=order[i-1];let L=r.swing>R.t?laneMax*.95:a&&a.dist-r.dist<8?a.lane*.75+r.laneB*.25:r.laneB;
       for(let k=i-1;k>=Math.max(0,i-3);k--){const q=order[k];if(q.dist-r.dist<1.9&&Math.abs(L-q.lane)<.62)L=q.lane+(q.lane>0?-.7:.7)}
@@ -1955,7 +1965,7 @@ async function runStage(si,tt){
     if(R.tt&&R.t>=R.trace.length*5)R.trace.push(Math.round(me.dist*10)/10);
     R.Psum=(R.Psum||0)+R.P*dt;R.Pn=(R.Pn||0)+dt;recTick(dt,me.dist);
     const order=stepField(dt);
-    if(!me.done){const v=me.v;stepMe(dt,order);slowTurn(me,v);if(itt)splits(me)}
+    if(!me.done){const v=me.v;stepMe(dt,order);cornerBrake(me,v,dt);if(itt)splits(me)}
     // spurtpriser och bergspriser
     for(const m of R.marks){if(m.got.length>=R.all.length)continue;
       if(!m.set&&order[0]&&order[0].dist>m.at-900){m.set=1;const c=ai.filter(r=>!r.mate&&(m.k==='g'?r.type==='sprint'||rnd()<.2:r.type==='climb'||r.type==='attack'||rnd()<.15));c.forEach(r=>{if(rnd()<.7)r.want=m})}

@@ -128,7 +128,7 @@ function draw(cv,cam,R){
   for(let k=Math.floor(D/1000/step)*step+step,n=0;k*1000<maxS&&n<9;k+=step){const p=pj(...pt(d,X.h,k*1000));if(inside(p)){tag(p,k+' km','rgba(10,15,13,.86)','#fff');n++}}
   for(const r of R.all){if(r.me||r.done||r.off>R.t||!r.v3d)continue;const g=r.v3d.g.position,p=pj(g.x,g.y+1,g.z);if(!inside(p))continue;c.beginPath();c.arc(p[0],p[1],5.5,0,7);c.fillStyle=(r.team||['#9be7ff'])[0];c.fill();c.lineWidth=1.8;c.strokeStyle='#fff';c.stroke()}
   // du: pil i färdriktningen med en puls runt om
-  const f=X.routeFrame(d,D),q=pj(m.x+f.tx*12,m.y+1+12*X.gradeAt(d,D),m.z-f.ty*12),a=q?Math.atan2(q[1]-me[1],q[0]-me[0]):-Math.PI/2,t=X.CALM||R.paused?.35:performance.now()/1900%1;
+  const y=R.me.v3d.g.rotation.y,f={tx:Math.sin(y),ty:-Math.cos(y)},q=pj(m.x+f.tx*12,m.y+1+12*X.gradeAt(d,D),m.z-f.ty*12),a=q?Math.atan2(q[1]-me[1],q[0]-me[0]):-Math.PI/2,t=X.CALM||R.paused?.35:performance.now()/1900%1;
   c.beginPath();c.arc(me[0],me[1],17+t*24,0,7);c.fillStyle=`rgba(255,106,43,${(.42*(1-t)).toFixed(3)})`;c.fill();
   c.save();c.translate(me[0],me[1]);c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=8;c.shadowOffsetY=2;c.beginPath();c.arc(0,0,17,0,7);c.fillStyle='#fff';c.fill();c.shadowColor='transparent';
   c.beginPath();c.arc(0,0,14,0,7);c.fillStyle=ME;c.fill();c.rotate(a);c.beginPath();c.moveTo(10,0);c.lineTo(-6.5,-7.5);c.lineTo(-3,0);c.lineTo(-6.5,7.5);c.closePath();c.fillStyle='#fff';c.fill();c.restore();

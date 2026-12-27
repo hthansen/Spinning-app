@@ -262,7 +262,7 @@ function begin(field,resume){const id=evId();CUP=null;
   if(id==='omni'){const so=resume&&savedOmni();if(so){X.S.vlen=so.len;X.save();OM=so}else{OM={field,leg:0,len:X.S.vlen?1:0,pts:{Du:0}};field.forEach(r=>OM.pts[r.name]=0);X.LS.set('spin-omnium',null)}run(EV.omni.legs[OM.leg])}
   else{OM=null;run(id,fieldFor(field))}}
 
-async function run(id,field){
+async function run(id,field,sv){
   const {$,S}=X,ev=EV[id],km=ipKm(),laps=lapsOf(id),total=laps*LAP,d=course(laps),last=OM&&OM.leg===3;field=field||OM.field;
   const evn=CUP?`Förföljelsecup, ${cupRound(CUP).toLowerCase()}`:id==='ip'?`Förföljelse ${km} km`:(OM?'Omnium: ':'')+ev.n;
   X.TOUR={rt:{name:evn,stages:['velodrom'],fmt:['bana']},stage:0,field:[],gc:{},velo:true};
@@ -289,7 +289,7 @@ async function run(id,field){
   const lapsLeftOf=x=>laps-x/LAP;
   // Nästa mållinje som betyder något, i varv
   const nextMark=k=>id==='elim'?Math.ceil((k+.001)/2)*2:id==='points'?Math.ceil((k+.001)/10)*10:id==='tempo'?Math.max(6,Math.ceil(k+.001)):laps;
-  const got={},plan={};
+  const got={},plan={};R.live={dir,got,plan};
 
   const front=(r,skip)=>{let b=null,g=1e9;for(const o of R.all){if(o===r||o.done||o.swing>R.t||(o.offT!=null)||skip&&skip(o))continue;const q=ahead(o,r);if(q>.3&&q<45&&q<g){g=q;b=o}}return{w:b,g}};
   const shelter=r=>{let s=0;for(const o of R.all){if(o===r||o.done||o.offT!=null)continue;const g=ahead(o,r);if(g<.3||g>9)continue;const side=clamp(1.5-Math.abs(o.u-r.u),0,1);s=Math.max(s,(o.derny?.42*clamp((9-g)/5,0,1):X.draftAt(g,r.v))*side)}return s};
@@ -438,7 +438,8 @@ async function run(id,field){
   R.onDone=()=>summary(id,ttk);
   $('tl').classList.add('hide');R.video=null;['vid','mini','cam','boardO'].forEach(k=>$(k).classList.add('hide'));X.resetCtrls('race');
   $('ride').classList.add('race');$('gapline').classList.remove('hide');$('draft').classList.toggle('hide',ip);
-  X.drawProfile();$('loading').classList.add('hide');X.bigAlert(kei?`Startplats ${R.slot}`:'Start!');X.ds('start',ev.en,0,3);X.startLoop();
+  if(sv)X.restoreLive(sv);
+  X.drawProfile();$('loading').classList.add('hide');if(!sv){X.bigAlert(kei?`Startplats ${R.slot}`:'Start!');X.ds('start',ev.en,0,3)}X.startLoop();
 }
 
 /* --- resultat --- */
@@ -479,5 +480,5 @@ function buildDerny(){const v=X.makeRider(0x1b1b1b,0xffd200,null),b=(w,h,d,c,x,y
 // Klockan som ringer för spurt och sista varvet
 function bell(n){const AC=X.AC;if(!AC||!X.S.sound||X.R.speed>5)return;for(let i=0;i<n*2;i++)for(const[f,a]of[[1180,.09],[2790,.05],[4210,.025]]){const t=AC.currentTime+i*.34,o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.0005,t+.9);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.95)}}
 
-return{init(ctx){X=ctx},pick(k){gOpen=k===evId()?!gOpen:true;X.S.vev=k},course,build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
+return{init(ctx){X=ctx},pick(k){gOpen=k===evId()?!gOpen:true;X.S.vev=k},course,live:()=>({OM,CUP}),resume(s){({OM,CUP}=s.velo);return run(s.R.ev.id,s.R.all.filter(r=>!r.me&&!r.derny),s)},build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
 })();

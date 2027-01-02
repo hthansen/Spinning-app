@@ -545,9 +545,10 @@ function histHTML(){
   return h;
 }
 function renderSetup(){renderResume();
-  // flikarna: Träna och Tävla följer S.mode, Utveckling och Inställningar ligger bara i tab
+  // fliken Cykla visar Träna eller Tävla efter S.mode, Utveckling och Inställningar ligger bara i tab
   const pg=tab||S.mode;
-  document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.dataset.tab===pg?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('.tabs [data-tab]').forEach(b=>b.dataset.tab===(tab||'ride')?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===pg));$('modes').classList.toggle('hide',!!tab);
   for(const k of ['train','race','dev','set'])$(k+'UI').classList.toggle('hide',pg!==k);
   $('hero').classList.toggle('hide',!!tab);$('startbar').classList.toggle('hide',!!tab);
   $('trainGo').classList.toggle('hide',S.mode!=='train');$('raceGo').classList.toggle('hide',S.mode!=='race');
@@ -649,7 +650,7 @@ function tourCard({sv,rt}){const i=sv.stage,id=rt.stages[i],gc=topOf(sv.gc,1),me
    <div class="row"><button class="go" id="contGo">Kör etapp ${i+1}</button></div></div>`}
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
-  if(ds.tab){if(ds.tab==='train'||ds.tab==='race'){tab='';S.mode=ds.tab;save()}else tab=ds.tab;renderSetup();scrollTo(0,0);if(ds.open)$(ds.open).open=true}
+  if(ds.tab){if(ds.tab==='train'||ds.tab==='race'){tab='';S.mode=ds.tab;save()}else tab=ds.tab==='ride'?'':ds.tab;renderSetup();scrollTo(0,0);if(ds.open)$(ds.open).open=true}
   else if(ds.tr){troute=ds.tr;renderSetup()}
   else if(b.id==='kmore'){allRace=!allRace;renderSetup();if(!allRace)$('kinds').scrollIntoView({block:'center'})}
   else if(ds.kr){allRace=false;if(kindOf(S.rroute)!==ds.kr){S.rroute=kindRoutes(ds.kr)[0].id;save();renderSetup()}}

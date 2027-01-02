@@ -34,20 +34,20 @@ function at(o,t){ // mjuk kurva genom punkterna, annars rycker haren till vid va
   const i=Math.min(n-1,Math.floor(t/T[1])),h=T[i+1]-T[i]||1,u=(t-T[i])/h,sec=j=>j<0?0:j>=n?sec(n-1):(D[j+1]-D[j])/(T[j+1]-T[j]||1),sl=j=>Math.min((sec(j-1)+sec(j))/2,3*sec(j-1),3*sec(j));
   return D[i]+h*(u*(1-u)*(1-u)*sl(i)-u*u*(1-u)*sl(i+1))+(D[i+1]-D[i])*u*u*(3-2*u)}
 function when(o,s){const{T,D}=o,n=D.length-1;if(s>D[n])return null;let i=1;while(i<n&&D[i]<s)i++;return T[i-1]+(T[i]-T[i-1])*clamp((s-D[i-1])/Math.max(.1,D[i]-D[i-1]),0,1)}
-const usable=(e,id)=>e.route===id&&!e.ab&&e.dur>=300&&(e.kind==='train'||e.kind==='ftp'||e.kind==='tt'&&!e.cut);
+const usable=(e,id,cut)=>e.route===id&&(e.cut||0)===(cut||0)&&!e.ab&&e.dur>=300&&(e.kind==='train'||e.kind==='ftp'||e.kind==='tt'&&!e.cut);
 // Bland pass som räcker hela tiden vinner det som kommit längst vid den tiden. Räcker inget, ta det längsta.
-function best(id,sec,skip){
-  const all=X.getLog().filter(e=>usable(e,id)&&e.date!==skip),real=all.filter(e=>!X.isTest(e)),demo=all.filter(e=>e.src==='demo'&&e.test!==1);
+function best(id,sec,skip,cut){
+  const all=X.getLog().filter(e=>usable(e,id,cut)&&e.date!==skip),real=all.filter(e=>!X.isTest(e)),demo=all.filter(e=>e.src==='demo'&&e.test!==1);
   const find=L=>{const C=L.map(e=>({e,o:trace(e)})).filter(c=>c.o),F=C.filter(c=>c.e.dur>=sec*.97);
     return F.length?F.reduce((a,c)=>at(c.o,sec)>at(a.o,sec)?c:a):C.length?C.reduce((a,c)=>c.e.dur>a.e.dur?c:a):null};
   return X.S.src==='demo'?find(demo)||find(real):find(real)}
 
 /* ---------- valet på startsidan ---------- */
-function setup(id,sec){
+function setup(id,sec,cut){
   const m=mode(),$=X.$;$('foMateV').innerHTML=`${m&&m!=='pr'?`<b style="font-weight:inherit" data-raw>${X.esc(name())}: </b>`:''}<b style="font-weight:inherit">${MODES.find(x=>x[0]===m)[1]}</b>`;
   $('mates').innerHTML=MODES.map(([k,n,d])=>`<button class="goal" data-mt="${k}" aria-pressed="${m===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('mnameL').classList.toggle('hide',!m||m==='pr');if(document.activeElement!==$('mname'))$('mname').value=X.S.mname||'';
-  let t='';if(m==='pr'&&X.routeData[id]){const b=best(id,sec),r=X.rName(id);
+  let t='';if(m==='pr'&&X.routeData[id]){const b=best(id,sec,null,cut),r=X.rName(id);
     t=!b?`Du har inget PR på ${r} än. Kör passet, så blir det haren nästa gång.`:b.e.dur>=sec*.97?`Ditt PR på ${r}: ${km(at(b.o,Math.min(sec,b.o.dur)))} på ${X.fmt(Math.min(sec,b.o.dur))}, från den ${day(b.e)}.${b.e.src==='demo'?' Det är ett demopass.':''}`:
       `Ditt längsta pass på ${r} är ${km(b.o.D[b.o.D.length-1])} på ${X.fmt(b.o.dur)}, från den ${day(b.e)}. Haren kör så långt, sedan är du ensam.`}
   $('mateN').textContent=t}
@@ -59,7 +59,7 @@ function create(R,sv){ // sv = ryttaren från ett pass som laddats om
   // fälttest: ditt snabbaste test på samma bana, syns först när testet börjar
   if(m==='test'){const e=sv?X.getLog().find(x=>x.date===sv.src):FTEST.rival(R),o=e&&trace(e);if(!o&&!sv)return null;
     b={name:'Ditt bästa test',team:HARE,ghost:true,trace:o,src:e?e.date:'',lane:dirt?.5:1.3}}else
-  if(m==='pr'){const e=sv?X.getLog().find(x=>x.date===sv.src):(best(R.id,R.total)||{}).e,o=e&&trace(e);if(!o&&!sv)return null;
+  if(m==='pr'){const e=sv?X.getLog().find(x=>x.date===sv.src):(best(R.id,R.total,null,R.d.cut)||{}).e,o=e&&trace(e);if(!o&&!sv)return null;
     b={name:'Ditt PR',team:HARE,ghost:true,trace:o,src:e?e.date:'',lane:dirt?.5:1.3}}
   else b={name:name(),team:TEAM,lane:dirt?0:1,m:X.S.pkg,ftp:X.S.pftp,won:0,rounds:0,sv:0,vt:0,vd:0};
   Object.assign(b,{bud:m,dist:0,abs:0,v:0,t:0,want:0,off:0,u:1.35});
@@ -144,7 +144,7 @@ function summary(R,E){
     o=box('Mot ditt PR',`${Math.abs(Math.round(r.m))} m ${r.m>=0?'före':'efter'}`,full?r.m>=0?'Du tog haren!':'Haren höll undan den här gången.':`När du slutade, efter ${X.fmt(r.t)}.`)}
   else if(b&&b.bud==='chase'&&n>0)o=box(`Du jagade ${X.esc(b.name)}`,`Ikapp ${b.won} av ${n}`,b.won===n?'Alla! Dags att höja målet?':'Ligg i målzonen hela blocket, så hinner du.');
   else if(b&&b.bud==='turn'&&b.turns)o=box(`Du och ${X.esc(b.name)} delade på jobbet`,`${b.turns} förningar`,'Så många gånger var det din tur att dra.');
-  if(E&&!X.isTest(E)&&usable(E,E.route)&&trace(E)){const p=best(E.route,E.dur,E.date);
+  if(E&&!X.isTest(E)&&usable(E,E.route,E.cut)&&trace(E)){const p=best(E.route,E.dur,E.date,E.cut);
     if(p&&p.e.dur>=E.dur*.97&&at(trace(E),E.dur)>at(p.o,E.dur)+1)o+=`<p class="note"><b>Nytt PR på ${X.esc(X.rName(E.route))}:</b> ${km(E.dist)} på ${X.fmt(E.dur)}. Det kan du jaga nästa gång.</p>`}
   return o}
 return{init(ctx){X=ctx},setup,create,step,hud,tip,summary,best,trace,at,MODES}})();

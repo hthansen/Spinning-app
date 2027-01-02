@@ -105,7 +105,6 @@ Kör det som test, eller bygg upp dig dit steg för steg. → Ride it as a test,
 Backstyrka → Climbing strength
 Låg kadens och tungt tryck, som i en riktig backe. → Low cadence and a heavy gear, like on a real climb.
 Backintervaller → Hill intervals
-Hårt i zon 4 på rutternas brantaste partier, lugnt däremellan. → Hard in zone 4 on the steepest parts of the route, easy in between.
 Kalibrera puls → Calibrate heart rate
 15 min: lugnt, medel och hårt. → 15 min: easy, medium and hard.
 Skriv in vad cykeln visar när pulsen planat ut, så lär sig appen din puls och räknar fram FTP. → Enter what the bike shows once your heart rate has levelled off, and the app learns your heart rate and works out your FTP.
@@ -218,8 +217,6 @@ Välj den du gillar. → Pick the one you like.
 Rutten är bara kuliss. → The route is just scenery.
 Platt är bäst, då är det lättare att hålla jämnt. → Flat is best, it makes it easier to hold steady.
 Den här är platt. → This one is flat.
-Många branta partier, perfekt för backintervaller. → Plenty of steep sections, perfect for hill intervals.
-Färre riktigt branta partier, intervallerna blir kortare. → Fewer really steep sections, so the intervals are shorter.
 Brant, perfekt för hårda block. → Steep, perfect for hard blocks.
 Lite flackare, bra men mindre intensiv. → A little flatter, good but less intense.
 Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen. → Winding trail at low speed, you work more against the surface than the slope.
@@ -362,7 +359,6 @@ Start 100 W, +20 W per minut tills du inte orkar. → Start at 100 W, +20 W per 
 FTP = 75 % av bästa minuten. → FTP = 75 % of your best minute.
 ca 20–35 min → approx. 20–35 min
 ca 20 min → approx. 20 min
-Zon 4 på partier över ca 7,5 %, zon 2 däremellan → Zone 4 on sections above about 7,5 %, zone 2 in between
 RPE 7 i backarna → RPE 7 on the climbs
 4×4 min på 157–175 slag (85–95 % av maxpuls) → 4×4 min at 157–175 bpm (85–95 % of max heart rate)
 3 min lugnt emellan → 3 min easy in between
@@ -1581,6 +1577,16 @@ Hoppa över uppvärmningen → Skip the warm-up
 Gäller bara nästa pass. → Applies to your next session only.
 Gör det bara om du redan är varm. → Only do this if you're already warm.
 Testet och 5 min nedvarvning. → The test and a 5 min cool-down.
+Hårt i zon 4 där vägen är brantast, lugnt däremellan. → Hard in zone 4 where the road is steepest, easy in between.
+Bara bergsrutter, och sträckan anpassas efter tiden. → Mountain routes only, and the distance is fitted to your time.
+Zon 4 i de brantaste backarna, zon 2 däremellan → Zone 4 on the steepest climbs, zone 2 in between
+En backe på ungefär 2 min, i snitt 9 % brant. → One climb of about 2 min, averaging 9 %.
+5 backar på ungefär 2 min, i snitt 9 % brant. → 5 climbs of about 2 min, averaging 9 %.
+5 backar på ungefär 1–3 min, i snitt 9 % brant. → 5 climbs of about 1–3 min, averaging 9 %.
+Berget är kortare än passet, så du börjar om nedifrån när du är uppe. → The mountain is shorter than the session, so you start again from the bottom once you reach the top.
+Du startar en bit upp och kör mot toppen. → You start part of the way up and ride towards the top.
+Du startar i dalen och kör mot toppen. → You start in the valley and ride towards the top.
+Toppen! Vi kör samma bit en gång till. → The top! We'll ride the same stretch once more.
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

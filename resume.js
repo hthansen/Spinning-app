@@ -4,7 +4,7 @@
    Ändras R på ett sätt som gör gamla sparade pass obrukbara: höj LIVEV i app.js. */
 const RESUME=(()=>{
 // Byggs upp på nytt när passet startas igen, eller gäller bara den sida som laddades om
-const SKIP=new Set(['d','me','ai','all','marks','live','rec','steep','turns','TT','ghost','main','GR','J','ev','px','video','sOff','gl']);
+const SKIP=new Set(['d','me','ai','all','marks','live','rec','steep','turns','TT','ghost','main','GR','J','ev','px','video','sOff','gl','buddy']);
 const RSKIP=new Set(['v3d','trace']); // trace på en ryttare är spökcyklistens spår
 const plain=v=>Array.isArray(v)||Object.getPrototypeOf(v)===Object.prototype;
 

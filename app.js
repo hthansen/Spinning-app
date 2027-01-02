@@ -238,7 +238,7 @@ function courseTxt(id,L){const d=routeData[id],n=d.x.length-1;if(!L)return'hela 
   if(L<n)return`sista ${nf(L/100)} km`;const v=L/n;return ROUTES.find(r=>r.id===id).loop?`${nf(v)} varv`:`${nf(L/100)} km fram och tillbaka`}
 
 /* ---------- setup UI ---------- */
-const VID={};
+const VID={},TOPN=3;let allRoutes=false,filmR=ROUTES[0].id;
 function vidPicker(id){const v=VID[id];
   if(!v)return `<div class="vid"><label class="vbtn">Lägg till film från vägen<input type="file" accept="video/*" data-v="${id}" hidden></label><span>En film filmad från cykeln, från start till topp. Den spelas i takt med din fart.</span></div>`;
   return `<div class="vid"><span>Film: <b style="color:var(--ink)">${esc(v.name)}</b> (${fmt(v.dur)})</span>
@@ -263,6 +263,8 @@ function routeFit0(r,goal,dur,d){
   if(goal==='climb'||goal==='thr'||goal==='vo2'||goal==='x4')score+=(r.steep-7.5)*12;
   if(goal==='hills')score+=(r.steep-7.5)*18;
   if(goal==='end'||goal==='tempo'||goal==='rec')score+=(d.total/1000-18)*1.2;
+  // kalibreringen vill ha jämn, platt asfalt, hur långt man hinner spelar ingen roll
+  if(goal==='hrcal')score=(r.kind==='flat'?99:95)-Math.max(0,r.steep)*8-(r.surf==='trail'||r.surf==='gravel'?40:0);
   score=Math.max(20,Math.min(99,Math.round(score)));
   const g=GOALS.find(x=>x.id===goal);
   let why=r.loop?(cover>=1?`Du hinner ett helt varv och fortsätter på nästa.`:`Du hinner cirka ${Math.round(cover*100)} % av varvet (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`):cover>=1?`Du hinner upp, sedan rullar du vidare från dalen igen.`:`Du kommer cirka ${Math.round(cover*100)} % upp (${nf(dist/1000)} km) på ${dur} min i ${g.name.toLowerCase()}-tempo.`;
@@ -545,7 +547,7 @@ function renderSetup(){renderResume();
   document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',S.mode===b.dataset.m));
   $('trainUI').classList.toggle('hide',S.mode!=='train');$('raceUI').classList.toggle('hide',S.mode!=='race');
   $('durs').innerHTML=DURS.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${S.dur===d}">${d} min</button>`).join('');
-  $('goals').innerHTML=GOALS.map(g=>`<button class="goal" data-g="${g.id}" aria-pressed="${S.goal===g.id}"><b><i style="background:${ZHEX[g.z-1]}"></i>${g.name}</b><span>${g.d}</span></button>`).join('');
+  $('goals').innerHTML=GOALS.map(g=>`<button class="goal" data-g="${g.id}" aria-pressed="${S.goal===g.id}"><b><i style="background:${ZHEX[g.z-1]}"></i>${g.name}</b></button>`).join('');$('goalD').textContent=GOALS.find(g=>g.id===S.goal).d;
   const plan=buildPlan(S.goal,S.dur),tot=plan.reduce((a,s)=>a+s.sec,0);
   $('planbar').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.55:1}"></div>`).join('');
   const work=plan.filter(s=>s.kind!=='easy');
@@ -570,26 +572,33 @@ function renderSetup(){renderResume();
    $('hrprev').innerHTML='<b>Pulsläget räknar så här:</b> '+pts.map(p=>`${p} slag = <b>${Math.round(hrWatt(p))} W</b>`).join(' · ')+
    '.'+((S.hrcal||[]).length?` <b>Kalibrerad mot cykeln</b> (${S.hrcal.length} mätningar${hrLine()?', egen kurva':''}). <button class="lnk" id="hrcalClr">Rensa</button>`:' <b>Bäst:</b> under passet, håll jämn ansträngning en minut och tryck på wattrutan. Skriv in vad cykeln visar, gärna en lugn och en hård mätning.')+' Stämmer det inte med hur det känns? Kolla först att vilopuls, maxpuls, vikt och FTP stämmer. Sätt gärna din tröskelpuls (Garmin visar den, eller snittpulsen de sista 20 minuterna i ett hårt 30-minuterspass). Finjustera sedan procenten. Du kan också trycka + och − under passet, det sparas.'}
   $('hist').innerHTML=histHTML();
+  $('foSrcV').textContent={demo:'Demo',hr:'Bara puls',ble:'Bluetooth'}[S.src];
+  $('foProfV').textContent=`FTP ${S.pftp} W · maxpuls ${S.pmax}`;
+  $('foVoiceV').textContent={ds:'Engelsk sportchef',sv:'Svensk speaker',off:'Ingen röst'}[S.voice];
+  $('foGfxV').textContent={auto:'Automatisk',hi:'Högsta',lo:'Lätt',off:'Som förut'}[S.gfx];
   renderVoices();
   $('voices').innerHTML=[['ds','Engelsk sportchef','Taktik, varningar och pepp, som från teambilen'],['sv','Svensk speaker','Korta besked på svenska'],['off','Ingen röst','Bara signaler och jubel i mål']].map(([k,n,d])=>`<button class="goal" data-vo="${k}" aria-pressed="${S.voice===k}"><b>${n}</b><span>${d}</span></button>`).join('');
-  $('lookS').innerHTML=LOOK.card();
   $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
   $('rfilt').innerHTML=[['','Alla'],...RTYPES].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n} (${ROUTES.filter(r=>!k||typeOf(r)===k).length})</button>`).join('');
   const list=ROUTES.filter(r=>!S.rfilt||typeOf(r)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
-  $('routes').innerHTML=list.map(({r,f},i)=>{const d=routeData[r.id];
+  // de tre bästa räcker oftast, resten bakom en knapp. Rutter med egen film syns alltid.
+  const shown=allRoutes?list:list.filter((x,i)=>i<TOPN||VID[x.r.id]);
+  $('rmore').classList.toggle('hide',list.length<=TOPN);$('rmore').textContent=allRoutes?'Visa färre rutter':`Visa alla ${list.length} rutter`;
+  $('filmR').innerHTML=ROUTES.map(r=>`<option value="${r.id}"${r.id===filmR?' selected':''}>${r.name}</option>`).join('');$('filmV').innerHTML=vidPicker(filmR);
+  $('routes').innerHTML=shown.map(({r,f},i)=>{const d=routeData[r.id];
     if(!d)return `<div class="route"><div class="body"><h3>${r.name}</h3><div class="where">${routeErr[r.id]?'Kunde inte laddas':'Laddar …'}</div></div></div>`;
     const st=d.velo?null:rStats(d);
     return `<div class="route"><div class="pic" style="background-image:url(data/${r.id}-thumb.jpg)">${st?routeOverlay(d):''}<span class="fit ${i===0?'top':''}">${i===0?'Bäst för ditt pass · ':''}${f.score} % match</span>${typeTag(r)}</div>
     <div class="body"><h3>${r.name}</h3><div class="where">${r.where} · ${r.tag}</div>
     <div class="stats">${!st?'<span><b>250 m</b>per varv</span><span><b>42°</b>dosering</span><span><b>7 m</b>bred bana</span><span><b>0 m</b>stigning</span></div>':`<span><b>${st.km} km</b>längd</span><span><b>${st.gain} m</b>stigning</span><span><b>${st.avg} %</b>snitt</span><span><b>${Math.round(st.hi)} m</b>topp</span></div>
-    ${profileSVG(d,300,46,i===0?'#ff6a2b':'#5d6e66')}`}<div>${f.why}</div>${vidPicker(r.id)}
+    ${profileSVG(d,300,46,i===0?'#ff6a2b':'#5d6e66')}`}<div>${f.why}</div>
     <button class="go" data-r="${r.id}">Starta ${r.name}${VID[r.id]?' med film':''}</button></div></div>`}).join('');
   // race
   $('rtypes').innerHTML=RKINDS.map(t=>`<button class="goal" data-rk="${t.id}" aria-pressed="${S.rkind===t.id}"><b>${t.name}</b><span>${t.d}</span></button>`).join('');
   const oneR=S.rkind==='one'||S.rkind==='tt';$('rrouteS').classList.toggle('hide',!oneR);
-  const bana=S.rkind==='bana';$('rdurS').classList.toggle('hide',bana);$('vevS').classList.toggle('hide',!bana);$('stagesH').textContent=bana?'Så går det till':'Etapper';
+  const bana=S.rkind==='bana';$('rdurS').classList.toggle('hide',bana);$('vevS').classList.toggle('hide',!bana);$('stagesH').textContent=bana?'Så går det till':S.rkind==='tour'?'Etapper':'Ditt lopp';
   $('rdurs').innerHTML=RDURS.map(m=>`<button class="chip" data-rd="${m}" aria-pressed="${S.rdur===m}">${m?m+' min':'Hela banan'}</button>`).join('');
   $('rdurH').textContent=S.rkind==='tour'?'Hur lång ska en etapp vara?':'Hur lång tid har du?';$('rdurN').textContent=!S.rdur?S.rkind==='tour'?'Du kör hela banorna. Prolog och sprint är alltid korta.':'Du kör hela banan, hur lång tid det än tar.':S.rkind==='tour'?`Vanliga etapper blir ungefär ${S.rdur} minuter. Prolog, sprint och tempo är kortare.`:'Loppet kortas så att det tar ungefär så lång tid. På bergen kör du sista biten upp till toppen.';
   // rutter som räcker för den valda tiden först
@@ -619,6 +628,7 @@ function renderSetup(){renderResume();
   $('fieldNew').classList.toggle('hide',!!(rt.tt||so));
   $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).map(r=>r.mate?{...r,team:LOOK.team()}:r).sort((a,b)=>b.p!=null&&a.p!=null?a.p-b.p:b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?r.p===0?'Din partner i parloppet':'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
     `<div style="outline:1px solid var(--acc)"><i style="background:linear-gradient(${LOOK.team()[0]} 60%,${LOOK.team()[1]} 60%)"></i><b>Du</b><span>${nf(S.pftp/(S.pkg-8),1)} W/kg</span></div>`;
+  $('fieldV').textContent=rt.tt?'Bara du':$('field').children.length+' ryttare';
   const top=S.mode==='race'?rt.stages[0]:list[0].r.id;
   $('hero').style.backgroundImage=`url(data/${top}-sat.jpg)`;
 }
@@ -645,7 +655,7 @@ document.addEventListener('click',e=>{
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
   else if(ds.ftplv){S.pftp=+ds.ftplv;save();const fh=LS.get('spin-ftp',[]);fh.push({date:new Date().toISOString().slice(0,10),ftp:S.pftp});LS.set('spin-ftp',fh);renderSetup();toast('FTP satt till '+S.pftp+' W. Gör FTP-testet när du har watt från en cykel för ett exakt värde.')}
-  else if(b.id==='calGo'){S.mode='train';S.goal='hrcal';save();const f=ROUTES.find(r=>r.id==='annecy')?'annecy':ROUTES[0].id;startTraining(f)}
+  else if(b.id==='rmore'){allRoutes=!allRoutes;renderSetup();if(!allRoutes)$('rfilt').scrollIntoView({block:'center'})}
   else if(b.id==='hrcalClr'){S.hrcal=[];save();renderSetup()}
   else if(b.id==='hrcalOk')hrCalSave();
   else if(b.id==='hrcalX')$('hrcal').classList.add('hide');
@@ -661,7 +671,7 @@ document.addEventListener('click',e=>{
   else if(ds.tp){if(S.tprof!==ds.tp){S.tprof=ds.tp;S.tov={}}save();renderSetup()}
   else if(ds.tn){S.tn=Math.max(TMIN,Math.min(TMAX,tN()+ +ds.tn));save();renderSetup()}
   else if(b.id==='fieldNew'){getField(getRT().gt,true);renderSetup()}
-  else if(ds.rf!==undefined){S.rfilt=ds.rf;save();renderSetup()}
+  else if(ds.rf!==undefined){allRoutes=false;S.rfilt=ds.rf;save();renderSetup()}
   else if(ds.rr){S.rroute=ds.rr;save();renderSetup()}
   else if(b.id==='chalGo'){S.rkind='tt';S.rroute=CHAL.r;save();startRace()}
   else if(b.id==='chalX'){CHAL=null;history.replaceState(null,'',location.pathname+location.search);renderSetup()}
@@ -691,6 +701,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.xw){const v=Math.round(+t.value);x4Set(t.dataset.xw,'mw',v>=30&&v<=900?v:0)}
   if(t.dataset.hc)openSession(t.dataset.hc,t.value);
   if(t.id==='bakF'&&t.files[0]){importBackup(t.files[0]);t.value=''}
+  if(t.id==='filmR'){filmR=t.value;renderSetup();return}
   if(t.dataset.v&&t.files[0])addVideo(t.dataset.v,t.files[0]);
   if(t.dataset.vs){const v=VID[t.dataset.vs];v.start=Math.max(0,Math.min(+t.value,v.dur-1))}
   if(t.dataset.ve){const v=VID[t.dataset.ve];v.end=Math.max(v.start+1,Math.min(+t.value,v.dur))}
@@ -2194,6 +2205,7 @@ VELO.init({NAMES,zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});
 routeData.velodrom=VELO.course(20);
 migrateHistory();LIVE=liveRide();
+$('foSrc').open=S.src!=='demo';
 renderSetup();
 Promise.all(ROUTES.filter(r=>!routeData[r.id]).map(async r=>{try{routeData[r.id]=await (await fetch(`data/${r.id}-route.json`)).json()}catch(e){routeErr[r.id]=1}})).then(renderSetup);
 }

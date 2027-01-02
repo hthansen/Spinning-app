@@ -45,3 +45,5 @@ Drönarvyn (`drone.js`): kvarvarande rutt som blått band, körd del i grått, d
 Min cyklist (`look.js`): färger och mönster på din egen ryttare och cykel. Valen ligger i `S.look`, går via `LOOK.get()` till `myRider` och gäller både den gamla cyklisten (`stdRider`) och den nya (`GFX.rider`). Ledartröjor i etapplopp går före den egna tröjan. Lagkamraten har samma lagfärger. Nya delar läggs till i `DEF` och `PARTS`.
 
 Zoom (`ZOOM`, `zoomK`, `setZoom` i app.js): nyp på banan, +/− på skärmen, mushjul eller tangenterna + och −. `zoomK` är avståndet till cyklisten jämfört med grundläget 1 och används av alla kameror utom Sadeln, även `velodrome.js` och `drone.js`. `S.zoom` minns ett värde när du kör ensam (`solo`), ett i lopp med andra (`race`) och ett för drönaren.
+
+Språk (`i18n.js`): appen skrivs på svenska och översätts till engelska när texten visas. Knappen `langB` högst upp byter, valet ligger i `spin-lang`. Ny text behöver en rad i `EN`, "svenska → engelska", annars visas svenskan även i engelskt läge. `node tools/sprak/kolla.js` listar det som saknas (kräver `npm i --no-save acorn acorn-walk`).

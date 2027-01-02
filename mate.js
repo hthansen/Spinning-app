@@ -14,7 +14,7 @@ const TEAM=['#2fc4a8','#0f3a32'],HARE=['#9be7ff','#ffffff'];
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mod=(a,b)=>((a%b)+b)%b,pick=a=>a[Math.floor(Math.random()*a.length)];
 const mode=()=>MODES.some(m=>m[0]===X.S.mate)?X.S.mate:'';
 const name=()=>String(X.S.mname||'').trim().slice(0,14)||'Erik';
-const km=m=>X.nf(m/1000)+' km',day=e=>new Date(e.date).toLocaleDateString('sv-SE',{day:'numeric',month:'short'});
+const km=m=>X.nf(m/1000)+' km',day=e=>new Date(e.date).toLocaleDateString(I18N.loc,{day:'numeric',month:'short'});
 
 /* ---------- ditt PR: bästa passet på rutten, räknat från starten ---------- */
 // De här rutterna fick långsammare svängar eller ny sträckning 27 dec 2026. Äldre pass där har inga sparade avstånd och går inte att jämföra
@@ -44,7 +44,7 @@ function best(id,sec,skip){
 
 /* ---------- valet på startsidan ---------- */
 function setup(id,sec){
-  const m=mode(),$=X.$;$('foMateV').textContent=m&&m!=='pr'?`${name()}: ${MODES.find(x=>x[0]===m)[1].toLowerCase()}`:MODES.find(x=>x[0]===m)[1];
+  const m=mode(),$=X.$;$('foMateV').innerHTML=`${m&&m!=='pr'?`<b style="font-weight:inherit" data-raw>${X.esc(name())}: </b>`:''}<b style="font-weight:inherit">${MODES.find(x=>x[0]===m)[1]}</b>`;
   $('mates').innerHTML=MODES.map(([k,n,d])=>`<button class="goal" data-mt="${k}" aria-pressed="${m===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('mnameL').classList.toggle('hide',!m||m==='pr');if(document.activeElement!==$('mname'))$('mname').value=X.S.mname||'';
   let t='';if(m==='pr'&&X.routeData[id]){const b=best(id,sec),r=X.rName(id);
@@ -64,7 +64,7 @@ function create(R,sv){ // sv = ryttaren från ett pass som laddats om
   X.scene.add(b.v3d.g);return b}
 const hideHare=b=>{b.off=1e9;b.outT=-9;b.done=true}; // off gäller på väg, outT i velodromen
 let bubT=0;
-function bubble(b,t){const el=X.$('mateB');el.textContent=`${b.name}: ${t}`;el.classList.add('on');clearTimeout(bubT);bubT=setTimeout(()=>el.classList.remove('on'),5000)}
+function bubble(b,t){const el=X.$('mateB');el.innerHTML=`<span data-raw>${X.esc(b.name)}: </span><span>${t}</span>`;el.classList.add('on');clearTimeout(bubT);bubT=setTimeout(()=>el.classList.remove('on'),5000)}
 function say(R,b,lines,en,cool=0){if(R.speed>5||cool&&b.saidT!=null&&R.t-b.saidT<cool)return;b.saidT=R.t;const t=pick([].concat(lines));bubble(b,t);X.speak(t);if(en)X.ds('mate'+Math.round(R.t),en,0,2)}
 
 function step(R,dt){

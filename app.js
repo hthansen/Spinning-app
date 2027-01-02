@@ -40,6 +40,7 @@ const GOALS=[
  {id:'x4',name:'Norsk 4×4',d:'Det norska testet: fyra block på 4 minuter nära max. Kör det som test, eller bygg upp dig dit steg för steg.',z:5},
  {id:'climb',name:'Backstyrka',d:'Låg kadens och tungt tryck, som i en riktig backe.',z:3},
  {id:'hills',name:'Backintervaller',d:'Hårt i zon 4 på rutternas brantaste partier, lugnt däremellan.',z:4},
+ {id:'field',name:'Fälttest',d:'En fast sträcka där du ger allt. Sätt ett mål, träna några veckor och kör samma sträcka igen för att se hur mycket starkare du blivit.',z:5},
  {id:'hrcal',name:'Kalibrera puls',d:'15 min: lugnt, medel och hårt. Skriv in vad cykeln visar när pulsen planat ut, så lär sig appen din puls och räknar fram FTP.',z:3},
  {id:'ftp',name:'FTP-test',d:'Rampstest: +20 W varje minut tills du inte orkar. Kräver watt från cykeln.',z:5}
 ];
@@ -131,7 +132,8 @@ function toast(t){const m=document.createElement('div');m.className='msg';m.text
 
 /* ---------- workout plans ---------- */
 function seg(name,min,z,rpe,cad,kind){return{name,sec:Math.round(min*60),z,rpe,cad,kind:kind||'work'}}
-function buildPlan(goal,dur){
+function buildPlan(goal,dur,id){
+  if(goal==='field')return FTEST.plan(id);
   const kort=dur<20; // 15 min: kortare uppvärmning, och blocken anpassas så att passet ryms
   const wu=dur>=45?10:dur>=30?8:kort?4:5,cd=dur>=45?5:dur>=30?4:3,main=dur-wu-cd;
   const P=[seg('Uppvärmning',wu,[55,68],3,[85,95],'easy')];
@@ -261,7 +263,7 @@ function addVideo(id,file){
   v.onerror=()=>toast('Den filmen går inte att spela i den här webbläsaren. Prova MP4 (H.264).');
 }
 function routeFit(r,goal,dur){
-  const d=routeData[r.id];if(!d)return{score:0};
+  const d=routeData[r.id];if(!d)return{score:0};if(goal==='field')return FTEST.fit(r,d);
   if(d.velo)return{score:{rec:55,end:52,tempo:70,thr:68,vo2:72,ftp:75}[goal]||20,why:goal==='climb'||goal==='hills'?'Helt platt, välj ett berg för det här passet.':'Helt platt och jämnt utan vind, bra för intervaller och för att hålla exakt tryck. Du ser varvtiden hela tiden.'};
   const prevS=SURFK;setSurf(r.id);try{return routeFit0(r,goal,dur,d)}finally{SURFK=prevS;CRR=SURF[prevS].crr}
 }
@@ -319,7 +321,7 @@ function getField(mate,fresh){const k=[S.diff,S.pftp,S.pkg,!!mate].join();if(fre
 /* ---------- history ---------- */
 const SRCN={demo:'Demo',hr:'Puls',power:'Wattmätare',cad:'Kadens'};
 const PSRC={demo:'demo','live':'power','från kadens':'cad','från puls':'hr'};
-const KN={train:'Träning',race:'Lopp',tt:'Tempolopp',ftp:'FTP-test'};
+const KN={train:'Träning',race:'Lopp',tt:'Tempolopp',ftp:'FTP-test',field:'Fälttest'};
 const H={grp:'',met:'',all:false};
 const getLog=()=>LS.get('spin-log',[]);
 const rName=id=>(ROUTES.find(r=>r.id===id)||{}).name||id||'';
@@ -347,9 +349,9 @@ function recSrc(){const k=PSRC[R.psrc]||'hr';R.srcN=R.srcN||{};R.srcN[k]=(R.srcN
 // Hur många slag pulsen faller första minuten efter varje hårt block (snitt). Kräver riktig puls utan avbrott.
 function hrRecovery(){
   if(!R.plan||R.goal==='ftp'||R.fast)return null;
-  const at=new Map(R.rec.map(r=>[r[0],r[1]])),near=t=>{for(const d of[0,-1,1,-2,2]){const v=at.get(t+d);if(v>0)return v}return 0};
+  const at=new Map(R.rec.map(r=>[r[0],r[1]])),near=t=>{for(const d of[0,-1,1,-2,2]){const v=at.get(Math.round(t)+d);if(v>0)return v}return 0};
   const drops=[];let t=0;
-  R.plan.forEach((s,i)=>{t+=s.sec;const n=R.plan[i+1];if(s.kind!=='work'||!n||n.kind!=='easy'||n.sec<60||(R.sk||[]).some(k=>k>=t-s.sec&&k<t+60))return;
+  R.plan.forEach((s,i)=>{t+=s.sec;const n=R.plan[i+1];if(s.kind!=='work'&&s.kind!=='test'||!n||n.kind!=='easy'||n.sec<60||(R.sk||[]).some(k=>k>=t-s.sec&&k<t+60))return;
     const a=near(t),b=near(t+60);if(a>=S.pmax*.7&&b)drops.push(a-b)});
   return drops.length?Math.round(mean(drops)):null}
 // Varje helt genomfört 4×4-block: [snittpuls i andra halvan, högsta puls, snittwatt]. Puls 0 = ingen pulsmätare.
@@ -385,8 +387,8 @@ function x4HTML(e){if(e.goal!=='x4')return'';const B=x4B(e),L=X4[x4Lvl(e.lvl)],p
   <p class="x4adv">${x4Advice(e)}</p></div>`}
 // Sparar svaret på ett pass och ritar om rutan där den visas
 function x4Set(date,k,v){let e=null;saveLog(getLog().map(x=>x.date===date?(e={...x,[k]:v||undefined}):x));if(!e)return;
-  if(!isTest(e)&&x4Last().date===date){S.x4=x4Next(e);save()}
-  const a=$('aft');if(a)a.innerHTML=x4HTML(e)+afterRide(e);else openSession(date,document.querySelector('[data-hc]')?.value)}
+  if(e.goal==='x4'&&!isTest(e)&&x4Last().date===date){S.x4=x4Next(e);save()}
+  const a=$('aft');if(a)a.innerHTML=x4HTML(e)+FTEST.html(e)+afterRide(e);else openSession(date,document.querySelector('[data-hc]')?.value)}
 function curve(rec,dist){const n=Math.max(1,Math.ceil(rec.length/180)),h=[],p=[];
   for(let i=0;i<rec.length;i+=n){const a=rec.slice(i,i+n),hr=a.map(r=>r[1]).filter(x=>x>0);h.push(Math.round(mean(hr)));p.push(Math.round(mean(a.map(r=>r[3]))))}
   // avståndet vid slutet av varje bit, så att passet kan köras om som hare (mate.js)
@@ -402,7 +404,8 @@ function sessionEntry(ab){
   if(R.kind==='race'&&!R.tt&&TOUR.rt.stages.length>1)e.note=`${TOUR.rt.name}, etapp ${TOUR.stage+1}`;
   if(R.ev){e.ev=R.ev.id;e.cut=R.d.total;e.note=R.ev.n}
   if(R.kind==='race'&&R.d.cut)e.cut=R.d.cut;if(R.itt)e.itt=1;
-  if(R.fast)e.fast=1;if(ab)e.ab=1;
+  if(R.goal==='field')FTEST.entry(e,R);
+  if(R.fast)e.fast=1;if(ab&&!R.fin)e.ab=1;
   return e}
 // Sparar passet som just kördes. Anropas innan R nollas. Ger tillbaka det sparade passet, eller null.
 function logSession(ab){
@@ -430,17 +433,19 @@ function migrateHistory(){
 /* --- diagram --- */
 const C1='#3987e5',C2='#d95926';
 const METS={
-  time:{n:'Tid',get:e=>e.dur,f:fmt,d:'Tid till mål. Lägre är snabbare.'},
+  time:{n:'Tid',get:e=>e.kind==='field'?FTEST.T(e):e.dur,f:fmt,d:'Tid till mål. Lägre är snabbare.'},
+  fw:{n:'Watt i testet',get:e=>FTEST.W(e),f:v=>Math.round(v)+' W',d:'Snittwatt i fälttestet, från wattmätare eller avläst på cykeln. Fler watt betyder att du blivit starkare.'},
+  wps:{n:'Watt per slag',get:e=>FTEST.wps(e),f:v=>nf(v,2),d:'Snittwatt delat med snittpuls. Stiger siffran får du ut mer kraft av varje hjärtslag.'},
   hrr:{n:'Återhämtning',get:e=>e.hrr,f:v=>Math.round(v)+' slag',d:'Så många slag faller pulsen första minuten efter ett hårt block. Stiger siffran över tid är det ett tecken på bättre kondition.'},
   hr:{n:'Snittpuls',get:e=>e.avgHr,f:v=>Math.round(v)+' slag/min',d:'Snittpuls för hela passet.'},
   bw:{n:'Watt i blocken',get:x4W,f:v=>Math.round(v)+' W',d:'Snittwatt i de hårda blocken, från wattmätare eller avläst på cykeln. Fler watt vid samma puls betyder bättre kondition.'},
   bhr:{n:'Puls i blocken',get:x4Hr,f:v=>Math.round(v)+' slag/min',d:'Snittpuls i andra halvan av blocken. Jämför med watten: lägre puls vid samma watt betyder bättre kondition.'},
   watt:{n:'Snittwatt',get:e=>e.src==='power'?e.avgP:0,f:v=>Math.round(v)+' W',d:'Bara pass med riktig wattmätare.'}};
-const metsFor=(k,L)=>(k.startsWith('train:x4')?['bw','hrr','bhr']:k.startsWith('train')?['hrr','watt','hr']:k.startsWith('bana')&&!k.startsWith('bana:ip')?['watt','hr']:['time','watt','hr']).filter(m=>L.some(e=>METS[m].get(e)>0));
-function ticks(lo,hi,time){const steps=time?[5,10,15,30,60,120,300,600,1200]:[1,2,5,10,20,50,100,200];
+const metsFor=(k,L)=>(k.startsWith('train:x4')?['bw','hrr','bhr']:k.startsWith('field')?['fw','time','wps','hrr','hr']:k.startsWith('train')?['hrr','watt','hr']:k.startsWith('bana')&&!k.startsWith('bana:ip')?['watt','hr']:['time','watt','hr']).filter(m=>L.some(e=>METS[m].get(e)>0));
+function ticks(lo,hi,time,fine){const steps=fine?[.02,.05,.1,.2,.5,1]:time?[5,10,15,30,60,120,300,600,1200]:[1,2,5,10,20,50,100,200];
   const st=steps.find(s=>(hi-lo)/s<=4)||steps[steps.length-1];const a=[];for(let v=Math.floor(lo/st)*st;v<hi+st;v+=st)a.push(v);return a}
-function trendSVG(E,m){const v=E.map(m.get),tk=ticks(Math.min(...v),Math.max(...v)+.01,m===METS.time),lo=tk[0],hi=tk[tk.length-1];
-  const X=i=>E.length===1?190:52+i/(E.length-1)*276,Y=x=>124-(x-lo)/(hi-lo)*98,tl=x=>m===METS.time?fmt(x):x,n=E.length-1;
+function trendSVG(E,m){const v=E.map(m.get),tk=ticks(Math.min(...v),Math.max(...v)+.01,m===METS.time,m===METS.wps),lo=tk[0],hi=tk[tk.length-1];
+  const X=i=>E.length===1?190:52+i/(E.length-1)*276,Y=x=>124-(x-lo)/(hi-lo)*98,tl=x=>m===METS.time?fmt(x):m===METS.wps?nf(x,2):x,n=E.length-1;
   return `<svg viewBox="0 0 360 150" class="hsvg" role="img" aria-label="${m.n}, ${E.length} pass, från ${m.f(v[0])} till ${m.f(v[n])}">${tk.map(t=>`<line x1="44" x2="348" y1="${Y(t)}" y2="${Y(t)}" stroke="#2c3833"/><text x="38" y="${Y(t)+4}" text-anchor="end">${tl(t)}</text>`).join('')}
   <polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}" fill="none" stroke="${C1}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
   ${v.map((x,i)=>`<g class="dot" data-dot="${esc(E[i].date)}"><title>${sDate(E[i])}: ${m.f(x)}</title><circle cx="${X(i)}" cy="${Y(x)}" r="14" fill="transparent"/><circle cx="${X(i)}" cy="${Y(x)}" r="4.5" fill="${C1}" stroke="#1a2420" stroke-width="2"/></g>`).join('')}
@@ -453,8 +458,8 @@ function trendHTML(L){
   const a=m.get(E[0]),b=m.get(E[E.length-1]),df=b-a,sg=df>0?'+':df<0?'−':'±';
   return `<h4>Utveckling per passtyp</h4><div class="hbox"><div class="row">${ks.map(x=>`<button class="chip" data-hg="${x}" aria-pressed="${x===k}">${grpName(x)} (${by[x].length})</button>`).join('')}</div>
    ${ms.length>1?`<div class="row">${ms.map(x=>`<button class="chip" data-hm="${x}" aria-pressed="${x===mk}">${METS[x].n}</button>`).join('')}</div>`:''}
-   ${trendSVG(E,m)}<p class="hsum">${E.length>1?`${m.n}: ${m.f(a)} första gången, ${m.f(b)} senast (${sg}${mk==='time'?fmt(Math.abs(df)):Math.round(Math.abs(df))}).`:'Kör samma pass en gång till, så ser du skillnaden här.'}</p>
-   <p class="note">${m.d}${mk==='time'&&E.some(e=>e.src==='hr')?' I pulsläget räknas farten fram från pulsen, så tiden visar hur hårt du tog i snarare än hur stark du är.':''} Tryck på en punkt för att öppna passet.</p></div>`}
+   ${trendSVG(E,m)}<p class="hsum">${E.length>1?`${m.n}: ${m.f(a)} första gången, ${m.f(b)} senast (${sg}${mk==='time'?fmt(Math.abs(df)):mk==='wps'?nf(Math.abs(df),2):Math.round(Math.abs(df))}).`:'Kör samma pass en gång till, så ser du skillnaden här.'}</p>
+   <p class="note">${m.d}${mk==='time'&&E.some(e=>e.src==='hr'&&e.kind!=='field')?' I pulsläget räknas farten fram från pulsen, så tiden visar hur hårt du tog i snarare än hur stark du är.':''} Tryck på en punkt för att öppna passet.</p></div>`}
 
 /* --- ett pass, och pass mot pass --- */
 function hrChart(a,b){
@@ -470,12 +475,12 @@ function bindHrChart(a,b){const el=$('hrc');if(!el)return;
     const x=Math.max(36,Math.min(350,(ev.clientX-bb.left)/bb.width*360)),t=(x-36)/314*T,l=$('hrx');l.classList.remove('hide');l.setAttribute('x1',x);l.setAttribute('x2',x);
     $('hrr').textContent=`${fmt(t)} · `+S2.map(e=>`${dn[e===a?0:1]}: ${e.c.h[Math.floor(t/e.c.s)]||'–'}`).join(' · ')+' slag/min'}}
 function cmpTable(a,b){
-  const est=e=>e.avgP?`${e.avgP} W${e.src==='power'?'':'*'}`:'–';
-  const rows=[['Tid',e=>e.dur,fmt],['Distans',e=>e.dist/1000,v=>nf(v)+' km'],['Höjdmeter',e=>Math.round(e.gain),v=>v+' m'],['Snittpuls',e=>e.avgHr,v=>v],['Maxpuls',e=>e.maxHr,v=>v],['Återhämtning',e=>e.hrr,v=>v+' slag'],['Puls i blocken',x4Hr,v=>v],['Watt i blocken',x4W,v=>v+' W'],['RPE',e=>e.rpe,v=>v],['Snittwatt',e=>e.avgP,null],['Kadens',e=>e.avgCad,v=>v]];
+  const est=e=>e.kind==='field'?FTEST.W(e)?FTEST.W(e)+' W':'–':e.avgP?`${e.avgP} W${e.src==='power'?'':'*'}`:'–';
+  const rows=[['Tid',METS.time.get,fmt],['Distans',e=>e.dist/1000,v=>nf(v)+' km'],['Höjdmeter',e=>Math.round(e.gain),v=>v+' m'],['Snittpuls',e=>e.avgHr,v=>v],['Maxpuls',e=>e.maxHr,v=>v],['Återhämtning',e=>e.hrr,v=>v+' slag'],['Puls i blocken',x4Hr,v=>v],['Watt i blocken',x4W,v=>v+' W'],['RPE',e=>e.rpe,v=>v],['Snittwatt',e=>e.kind==='field'?FTEST.W(e):e.avgP,null],['Watt per slag',e=>FTEST.wps(e),v=>nf(v,2),.005],['Kadens',e=>e.avgCad,v=>v]];
   const val=(r,e)=>r[2]?(r[1](e)>0?r[2](r[1](e)):'–'):est(e);
-  const diff=r=>{const x=r[1](a),y=r[1](b);if(!(x>0&&y>0)||(!r[2]&&a.src!==b.src))return'';const d=x-y;if(Math.abs(d)<.05)return'=';return(d>0?'+':'−')+(r[2]?r[2](Math.abs(d)):Math.abs(d)+' W')};
+  const diff=r=>{const x=r[1](a),y=r[1](b);if(!(x>0&&y>0)||(!r[2]&&a.src!==b.src&&a.kind!=='field'))return'';const d=x-y;if(Math.abs(d)<(r[3]||.05))return'=';return(d>0?'+':'−')+(r[2]?r[2](Math.abs(d)):Math.abs(d)+' W')};
   const show=rows.filter(r=>r[1](a)>0||(b&&r[1](b)>0));
-  return `<table class="res cmp"><tr><th></th><th>${b?sDates(a,b)[0]:'Passet'}</th>${b?`<th>${sDates(a,b)[1]}</th><th>Skillnad</th>`:''}</tr>${show.map(r=>`<tr><td>${r[0]}</td><td>${val(r,a)}</td>${b?`<td>${val(r,b)}</td><td>${diff(r)}</td>`:''}</tr>`).join('')}</table>${[a,b].some(e=>e&&e.avgP&&e.src!=='power')?`<p class="note">* Watten är uppskattad${a.src==='hr'?' från pulsen':''}, inte uppmätt.</p>`:''}`}
+  return `<table class="res cmp"><tr><th></th><th>${b?sDates(a,b)[0]:'Passet'}</th>${b?`<th>${sDates(a,b)[1]}</th><th>Skillnad</th>`:''}</tr>${show.map(r=>`<tr><td>${r[0]}</td><td>${val(r,a)}</td>${b?`<td>${val(r,b)}</td><td>${diff(r)}</td>`:''}</tr>`).join('')}</table>${[a,b].some(e=>e&&e.avgP&&e.src!=='power'&&e.kind!=='field')?`<p class="note">* Watten är uppskattad${a.src==='hr'?' från pulsen':''}, inte uppmätt.</p>`:''}`}
 const prevOf=(e,L)=>L.filter(x=>x.date<e.date&&grpOf(x)&&grpOf(x)===grpOf(e)&&!x.ab&&isTest(x)===isTest(e)).pop()||null;
 function afterRide(e){ // rutan i sammanfattningen direkt efter passet
   if(!e)return'';
@@ -489,7 +494,7 @@ function openSession(id,other){
   const b=other==null?prevOf(e,L):other?L.find(x=>x.date===other)||null:null;
   const op=x=>`<option value="${esc(x.date)}"${x===b?' selected':''}>${sDate(x)} · ${esc(sTitle(x))} · ${esc(rName(x.route))} · ${fmt(x.dur||0)}</option>`;
   $('sumbox').innerHTML=`<h2>${esc(sTitle(e))}</h2><div style="color:var(--mute)">${new Date(e.date).toLocaleDateString(I18N.loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${esc(rName(e.route))}${e.src?' · '+SRCN[e.src]:''}${e.ab?' · avbrutet':''}${e.fast?' · framspolat':''}</div>
-   ${x4HTML(e)}
+   ${x4HTML(e)}${FTEST.html(e)}
    ${opts.length?`<label class="csel">Jämför med<select data-hc="${esc(e.date)}"><option value="">Inget</option>${same.length?`<optgroup label="Samma sorts pass">${same.map(op).join('')}</optgroup>`:''}${rest.length?`<optgroup label="Andra pass">${rest.map(op).join('')}</optgroup>`:''}</select></label>`:''}
    ${cmpTable(e,b)}${hrChart(e,b)}
    ${isTest(e)?'<p class="note">Det här passet räknas inte in i din utveckling.</p>':''}
@@ -503,7 +508,7 @@ document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest
 const ttIds=keys=>[...new Set(keys.map(k=>(k.match(/^spin-tt(?:demo)?-(.+)$/)||[])[1]).filter(k=>k&&/^[a-z]+(@\d{3,6})?$/.test(k)&&ROUTES.some(r=>r.id===k.split('@')[0])))];
 const lsKeys=()=>{try{return Object.keys(localStorage)}catch(e){return[]}};
 const ttName=k=>{const[a,b]=k.split('@');return rName(a)+(b?` ${nf(b/1000)} km`:'')};
-const bakKeys=()=>['spin-log','spin-ftp',...ttIds(lsKeys()).flatMap(k=>[ttKey(k),ttKey(k,true)])];
+const bakKeys=()=>['spin-log','spin-ftp','spin-mal',...ttIds(lsKeys()).flatMap(k=>[ttKey(k),ttKey(k,true)])];
 async function exportBackup(){
   const data={};bakKeys().forEach(k=>{const v=LS.get(k,null);if(v)data[k]=v});
   const prof={};['pmax','prest','pkg','pftp','plthr','hrk','name'].forEach(k=>prof[k]=S[k]);if(S.look)prof.look=S.look;
@@ -513,7 +518,7 @@ async function exportBackup(){
 // Filen kommer utifrån: ta bara med kända fält, med rätt typ
 const num=x=>Number.isFinite(+x)?+x:0,str=(x,n=60)=>String(x??'').slice(0,n),isDate=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d[\dT:.Z-]*$/.test(x)&&!isNaN(Date.parse(x));
 function cleanEntry(e){if(!e||!isDate(e.date)||!KN[e.kind]||!ROUTES.some(r=>r.id===e.route))return null;
-  const o={date:e.date,kind:e.kind,route:e.route};['dur','dist','avgP','avgHr','maxHr','gain','ftp','avgCad','hrr','fast','ab','test','cut','itt','lvl','rpe','mw','pm'].forEach(k=>{if(e[k]!=null)o[k]=num(e[k])});
+  const o={date:e.date,kind:e.kind,route:e.route};['dur','dist','avgP','avgHr','maxHr','gain','ftp','avgCad','hrr','fast','ab','test','cut','itt','lvl','rpe','mw','pm','tot','kg'].forEach(k=>{if(e[k]!=null)o[k]=num(e[k])});
   if(SRCN[e.src])o.src=e.src;if(GOALS.some(g=>g.id===e.goal))o.goal=e.goal;if(e.note)o.note=str(e.note);if(VELO.EV[e.ev])o.ev=e.ev;
   if(o.rpe)o.rpe=Math.max(1,Math.min(10,Math.round(o.rpe)));if(Array.isArray(e.blk))o.blk=e.blk.slice(0,8).filter(Array.isArray).map(b=>[0,1,2].map(i=>num(b[i])));
   if(e.c&&Array.isArray(e.c.h))o.c={s:Math.max(1,num(e.c.s)),h:e.c.h.slice(0,400).map(num),p:(Array.isArray(e.c.p)?e.c.p:[]).slice(0,400).map(num),...(Array.isArray(e.c.d)?{d:e.c.d.slice(0,400).map(num)}:{})};return o}
@@ -526,6 +531,7 @@ async function importBackup(file){
     for(const id of ttIds(Object.keys(D)))for(const test of[false,true]){const n=D[ttKey(id,test)];if(!n)continue;const c=ttLoad(id,test),hk=new Set(c.hist.map(h=>h.date+h.time));
       const nb=cleanTT(n.best),hist=[...c.hist,...arr(n.hist).map(cleanTT).filter(h=>h&&!hk.has(h.date+h.time))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0).slice(-30);
       ttSave(id,{best:nb&&(!c.best||nb.time<c.best.time)?nb:c.best,hist},test)}
+    if(!LS.get('spin-mal',null)){const m=FTEST.clean(D['spin-mal']);if(m)LS.set('spin-mal',m)}
     if(empty&&o.prof){['pmax','prest','pkg','pftp','plthr'].forEach(k=>{if(num(o.prof[k])>0)S[k]=num(o.prof[k])});if(num(o.prof.hrk))S.hrk=Math.max(-40,Math.min(40,num(o.prof.hrk)));if(o.prof.name)S.name=str(o.prof.name,24);if(o.prof.look)S.look=LOOK.clean(o.prof.look);save()}
     renderSetup();toast(add.length?`${add.length} pass inlästa.`:'Alla pass i filen fanns redan här.');
   }catch(e){toast('Filen gick inte att läsa. Välj en säkerhetskopia från den här appen.')}}
@@ -533,12 +539,12 @@ async function importBackup(file){
 function renderHist(){$('hist').innerHTML=histHTML()}
 function histHTML(){
   const L=getLog(),G=L.filter(e=>!isTest(e)),F=LS.get('spin-ftp',[]),now=Date.now();
-  const sum=days=>{const a=G.filter(e=>now-Date.parse(e.date)<days*864e5);return{n:a.length,t:a.reduce((x,e)=>x+(e.dur||0),0),km:a.reduce((x,e)=>x+(e.dist||0),0)/1000,hm:a.reduce((x,e)=>x+(e.gain||0),0)}};
+  const sum=days=>{const a=G.filter(e=>now-Date.parse(e.date)<days*864e5);return{n:a.length,t:a.reduce((x,e)=>x+(e.tot||e.dur||0),0),km:a.reduce((x,e)=>x+(e.dist||0),0)/1000,hm:a.reduce((x,e)=>x+(e.gain||0),0)}};
   const w=sum(7),m=sum(28);
   let h=`<div class="sgrid hist"><div><span>Senaste 7 dagarna</span><b>${w.n} pass</b><small>${fmt(w.t)} · ${nf(w.km,0)} km · ${Math.round(w.hm)} hm</small></div><div><span>Senaste 28 dagarna</span><b>${m.n} pass</b><small>${fmt(m.t)} · ${nf(m.km,0)} km · ${Math.round(m.hm)} hm</small></div><div><span>FTP nu</span><b>${S.pftp} W</b><small>${nf(S.pftp/(S.pkg-8),2)} W/kg</small></div></div>`;
-  h+=trendHTML(L);
+  h+=FTEST.card()+trendHTML(L);
   // weekly bars, 8 weeks
-  const wk=[];for(let i=7;i>=0;i--){const a=G.filter(e=>{const d=(now-Date.parse(e.date))/864e5;return d>=i*7&&d<(i+1)*7});wk.push(a.reduce((x,e)=>x+(e.dur||0),0)/60)}
+  const wk=[];for(let i=7;i>=0;i--){const a=G.filter(e=>{const d=(now-Date.parse(e.date))/864e5;return d>=i*7&&d<(i+1)*7});wk.push(a.reduce((x,e)=>x+(e.tot||e.dur||0),0)/60)}
   const mx=Math.max(30,...wk);
   h+=`<div class="hcharts"><div><h4>Träningstid per vecka (min)</h4><svg viewBox="0 0 320 110" class="hsvg">${wk.map((v,i)=>`<rect x="${10+i*39}" y="${92-v/mx*78}" width="24" height="${Math.max(1,v/mx*78)}" rx="3" fill="${i===7?C2:C1}"/><text x="${22+i*39}" y="106" text-anchor="middle">${i===7?'nu':'-'+(7-i)}</text>${v?`<text class="v" x="${22+i*39}" y="${88-v/mx*78}" text-anchor="middle">${Math.round(v)}</text>`:''}`).join('')}</svg></div>`;
   if(F.length>1){const lo=Math.min(...F.map(x=>x.ftp))-10,hi=Math.max(...F.map(x=>x.ftp))+10;const X=i=>10+i/(F.length-1)*300,Y=v=>95-(v-lo)/(hi-lo)*80;
@@ -566,15 +572,15 @@ function renderSetup(){renderResume();
   $('trainGo').classList.toggle('hide',S.mode!=='train');$('raceGo').classList.toggle('hide',S.mode!=='race');
   $('durs').innerHTML=DURS.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${S.dur===d}">${d}</button>`).join('');
   $('goals').innerHTML=GOALS.map(g=>`<button class="goal" data-g="${g.id}" aria-pressed="${S.goal===g.id}"><b><i style="background:${ZHEX[g.z-1]}"></i>${g.name}</b></button>`).join('');$('goalD').textContent=GOALS.find(g=>g.id===S.goal).d;
-  const plan=buildPlan(S.goal,S.dur),tot=plan.reduce((a,s)=>a+s.sec,0);
+  const ft=S.goal==='field',lock=ft&&FTEST.lock(),plan=buildPlan(S.goal,S.dur,lock&&routeData[lock.id]?lock.id:'');let tot=plan.reduce((a,s)=>a+s.sec,0);
   $('planbar').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.55:1}"></div>`).join('');
   const work=plan.filter(s=>s.kind!=='easy');
-  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4'||S.goal==='hrcal');
+  $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4'||S.goal==='hrcal'||ft);
   $('x4box').classList.toggle('hide',S.goal!=='x4');
   if(S.goal==='x4'){const l=x4Lvl(S.x4),la=x4Last(),nx=la?x4Next(la):-1,done=new Set(getLog().filter(e=>e.goal==='x4'&&!isTest(e)&&x4Done(e)).map(e=>x4Lvl(e.lvl)));
     $('x4steps').innerHTML=X4.map((L,i)=>`<button class="chip" data-x4="${i}" aria-pressed="${i===l}">${i===X4T?'Test: 4×4 min':`${i+1}: ${x4Dose(i)}`}${i===nx?' · nästa':done.has(i)?' ✓':''}</button>`).join('');
     $('x4note').textContent=(la?'Appen föreslår nästa steg efter hur det gick senast. Du kan alltid välja ett annat.':'Kör testet direkt om du är van vid hårda intervaller. Annars börja på steg 1, så föreslår appen när det är dags att gå vidare.')+' Pulsmålen utgår från maxpulsen i din profil. Passet är hårt: har du hjärtbesvär eller är osäker, prata med läkare först.'}
-  $('planlbl').innerHTML=S.goal==='hrcal'?`<span>Tre steg på 4 min: lugnt, medel, hårt. Håll jämnt; när pulsen planat ut frågar appen vad cykeln visar för watt.</span><span>15 min</span>`:S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
+  $('planlbl').innerHTML=ft?`<span>10 min uppvärmning, testet och 5 min nedvarvning.</span><span style="flex:none">ca ${Math.round(tot/60)} min</span>`:S.goal==='hrcal'?`<span>Tre steg på 4 min: lugnt, medel, hårt. Håll jämnt; när pulsen planat ut frågar appen vad cykeln visar för watt.</span><span>15 min</span>`:S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>ca 20–35 min</span>`:
     S.goal==='hills'?`<span>Zon 4 på partier över ca 7,5 %, zon 2 däremellan · RPE 7 i backarna</span><span>${Math.round(tot/60)} min</span>`:
     S.goal==='x4'?`<span>${x4Dose(x4Lvl(S.x4))} på ${Math.round(S.pmax*work[0].z[0]/100)}–${Math.round(S.pmax*work[0].z[1]/100)} slag (${work[0].z[0]}–${work[0].z[1]} % av maxpuls) · RPE 8 · ${X4[x4Lvl(S.x4)].r} min lugnt emellan</span><span>${Math.round(tot/60)} min</span>`:
     `<span>${work.length>1?work.length+' block':work[0].name} · ${work[0].z[0]}–${work[0].z[1]} % av maxpuls · RPE ${work[0].rpe}</span><span>${Math.round(tot/60)} min</span>`;
@@ -600,9 +606,9 @@ function renderSetup(){renderResume();
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
   const road=S.bike==='road';if(!road||S.rfilt==='mtb'||S.rfilt&&!kindRoutes(S.rfilt).length)S.rfilt='';
-  $('bikesT').innerHTML=$('bikesR').innerHTML=bikeBtns();$('rfilt').classList.toggle('hide',!road);
+  $('bikesT').innerHTML=$('bikesR').innerHTML=bikeBtns();$('rfilt').classList.toggle('hide',!road||!!lock);$('bikesT').closest('section').classList.toggle('hide',!!lock);
   $('rfilt').innerHTML=[['','Alla'],...KINDS,['track','Bana']].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n}</button>`).join('');
-  const list=ROUTES.filter(r=>bikeOf(r.id)===S.bike&&(!S.rfilt||kindOf(r.id)===S.rfilt)).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
+  const list=ROUTES.filter(r=>lock?r.id===lock.id:bikeOf(r.id)===S.bike&&(!S.rfilt||kindOf(r.id)===S.rfilt)).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
   // den bästa är vald tills man väljer själv. De tre bästa räcker oftast, resten bakom en knapp.
   const sel=list.find(x=>x.r.id===troute)||list[0];
   const shown=allRoutes?list:list.filter((x,i)=>i<TOPN||x===sel||VID[x.r.id]);
@@ -611,7 +617,8 @@ function renderSetup(){renderResume();
   const tfacts=r=>{const d=routeData[r.id];if(!d)return routeErr[r.id]?'Kunde inte laddas':'Laddar …';if(d.velo)return'250 m per varv · 42° dosering';const st=rStats(d);return`${st.km} km · ${st.gain} m upp · ${st.avg} %`};
   $('routes').innerHTML=shown.map(({r,f})=>{const d=routeData[r.id];
     return routeRow(r,{on:r===sel.r,attr:'data-tr',facts:tfacts(r),side:d?`${r===list[0].r?'Bäst<br>':''}${f.score} %`:'',more:d&&`${d.velo?'':profileSVG(d,300,40,'#ff6a2b')}<p>${f.why}</p><p>${r.where} · ${r.tag}</p>`})}).join('');
-  MATE.setup(sel.r.id,tot);
+  if(ft&&routeData[sel.r.id])tot=FTEST.total(sel.r.id);
+  MATE.setup(sel.r.id,tot);$('foMate').closest('section').classList.toggle('hide',ft);FTEST.setup(routeData[sel.r.id]&&sel.r.id);
   const go=$('trainGo');go.dataset.r=sel.r.id;go.disabled=!routeData[sel.r.id];go.textContent=VID[sel.r.id]?'Starta med film':'Starta';
   // race
   $('rtypes').innerHTML=RKINDS.map(t=>`<button class="goal" data-rk="${t.id}" aria-pressed="${S.rkind===t.id}"><b>${t.name}</b></button>`).join('');$('rtypeD').textContent=RKINDS.find(t=>t.id===S.rkind).d;
@@ -651,7 +658,7 @@ function renderSetup(){renderResume();
   $('fieldV').textContent=rt.tt?'Bara du':$('field').children.length+' ryttare';
   const rc=rl.find(x=>x.r.id===S.rroute)||rl[0];
   $('sbN').textContent=S.mode==='train'?sel.r.name:isT?rt.name:bana?'Velodromen':rc.r.name;
-  $('sbF').textContent=S.mode==='train'?`${GOALS.find(g=>g.id===S.goal).name} · ${S.goal==='ftp'?'20–35':Math.round(tot/60)} min`:isT?`${rt.stages.length} etapper`:bana?'Banlopp':`${RKINDS.find(t=>t.id===S.rkind).name} · ca ${Math.round(rc.min)} min`;
+  $('sbF').textContent=S.mode==='train'?`${GOALS.find(g=>g.id===S.goal).name} · ${S.goal==='ftp'?'20–35':(ft?'ca ':'')+Math.round(tot/60)} min`:isT?`${rt.stages.length} etapper`:bana?'Banlopp':`${RKINDS.find(t=>t.id===S.rkind).name} · ca ${Math.round(rc.min)} min`;
   {const en=I18N.lang==='en',b=$('langB');b.textContent=en?'🌐 SV':'🌐 EN';b.lang=en?'sv':'en';b.setAttribute('aria-label',en?'Byt till svenska':'Switch to English')}
   $('srcPill').textContent='📡 '+{demo:'Demo',hr:'Bara puls',ble:'Bluetooth'}[S.src];
   const top=S.mode==='race'?rt.stages[0]:sel.r.id;
@@ -726,6 +733,7 @@ document.addEventListener('click',e=>{
   else if(ds.df){S.diff=ds.df;save();renderSetup()}
   else if(ds.vx){URL.revokeObjectURL(VID[ds.vx].url);delete VID[ds.vx];renderSetup()}
   else if(ds.r)startTraining(ds.r);
+  else FTEST.click(ds);
 });
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.ts){S.tov={...S.tov,[t.dataset.ts]:t.value};save();renderSetup()}
@@ -1392,6 +1400,7 @@ function dsTT(delta,remM,who){const hrp=R.hr/S.pmax;
     if(left>=2&&dsOnce('d'+km,`${k} kilometres done, ${left} to go. ${pick(["Good pace{H}, keep it there.","Nice and even. That's how you set a benchmark.","Stay on top of the gear. You're doing this well."])}`,2))return}
   if(R.t>60)ds('pep',dsPep(["Smooth and steady. Time trials are won by the patient.","Find the rhythm. Same power, every pedal stroke."]),150,1)}
 function dsTrain(s,p,cad){
+  if(s.kind==='test'){if(R.t>90)ds('pep',dsPep(["Smooth and strong. Same pressure, every pedal stroke.","Breathe deep{H}. You can hold this.","This is your test. Stay with it!"]),120,1);return}
   if(s.w)return ds('rw',p<s.w*.95?`Come on, lift it to ${s.w} watts!`:"Good. Stay on top of it.",25,1);
   if(s.kind==='hills'){if(s.hot)return ds('hill',["Here's the climb. Zone four, push now!","This is the steep part. Strong and steady, all the way up{H}."],60,2)}
   const hz=p,lo=s.z[0],hi=s.z[1];
@@ -1773,11 +1782,12 @@ function syncVideo(now){
 /* ---------- training mode ---------- */
 async function startTraining(id,sv){
   const d=await enterRide(id,'train');
-  const plan=sv?sv.R.s.plan:buildPlan(S.goal,S.dur);
+  const plan=sv?sv.R.s.plan:buildPlan(S.goal,S.dur,id);
   const me={name:'Du',dist:0,v:0,m:S.pkg,me:true,lane:0};
   me.v3d=myRider();scene.add(me.v3d.g);
   R={kind:'train',id,d,plan,me,all:[me],speed:1,total:plan.reduce((a,s)=>a+s.sec,0),t:0,hr:S.prest+30,cad:0,effort:0,gear:6,paused:false,laps:0,start:Date.now(),rec:[],p3:[],goal:S.goal,lvl:x4Lvl(S.x4),sk:[],
     log:{hr:[],zone:[0,0,0,0,0],inZone:0,gain:0,lastEle:d.ele[0],maxHr:0}};
+  if(S.goal==='field')FTEST.course(R);
   {const b=MATE.create(R,sv&&sv.R.all[1]);if(b){R.buddy=b;R.all.push(b);R.ai=[b]}}
   // steep sections for hill intervals
   {const n=d.ele.length,gs=[];for(let i=0;i<n;i++)gs.push(gradeAt(d,i*10));const so=[...gs].sort((a,b)=>a-b);const thr=Math.max(.07,so[Math.floor(n*.7)]);
@@ -1792,7 +1802,7 @@ async function startTraining(id,sv){
   let lastSeg=-1;
   R.step=dt=>{
     R.t+=dt;const {s,i:si}=R.cur();
-    if(si!==lastSeg){lastSeg=si;R.failT=0;if(R.t>1&&R.speed<=5)ds('seg'+si,s.w?`Next step: ${s.w} watts. Stay with it!`:s.kind==='easy'?`${s.name==='Nedvarvning'?'Cool down. Well done, spin it out.':'Recovery. Easy now, breathe.'}`:`Next block: ${Math.round(s.sec/60)} minute${s.sec>60?'s':''} in zone ${zoneOf((s.z[0]+s.z[1])/2)+1}. Let's go!`,0,3);if(R.t>1&&R.speed<=5)speak(s.w?`${s.w} watt`:`${s.name}. ${s.sec===60?'En minut':Math.round(s.sec/60)+' minuter'}${s.kind==='easy'?'':', zon '+(zoneOf((s.z[0]+s.z[1])/2)+1)}`)}
+    if(si!==lastSeg){lastSeg=si;R.failT=0;if(s.kind==='test'){if(!R.fs){FTEST.begin(R);camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0]}}else if(R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))ds('seg'+si,s.w?`Next step: ${s.w} watts. Stay with it!`:s.kind==='easy'?`${s.name==='Nedvarvning'?'Cool down. Well done, spin it out.':'Recovery. Easy now, breathe.'}`:`Next block: ${Math.round(s.sec/60)} minute${s.sec>60?'s':''} in zone ${zoneOf((s.z[0]+s.z[1])/2)+1}. Let's go!`,0,3);if(s.kind!=='test'&&R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))speak(s.w?`${s.w} watt`:`${s.name}. ${s.sec===60?'En minut':Math.round(s.sec/60)+' minuter'}${s.kind==='easy'?'':', zon '+(zoneOf((s.z[0]+s.z[1])/2)+1)}`)}
     R.ramp=s.kind==='ramp'&&!R.ftpRes;
     if(R.goal==='x4'&&R.speed<=5){const c=R.cur(),nx=R.plan[si+1];
       const cue=(k,en,sv)=>{if(R.said&&R.said[k+si])return;sayOnce(k+si,sv);ds(k+si,en,0,3)};
@@ -1810,25 +1820,27 @@ async function startTraining(id,sv){
     const g=gradeAt(d,me.dist),v0=me.v;stepRider(me,R.cad<20&&S.src!=='demo'&&!fresh('power')?0:R.P,g,dt,.32);if(!d.velo)cornerBrake(me,v0,dt);
     if(me.dist>=d.total&&d.velo){me.dist-=d.total;R.laps++}
     if(me.dist>=d.total){me.dist=0;R.laps++;camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0];if(R.speed<=5)toast(ROUTES.find(r=>r.id===R.id)?.loop?'Varvet klart! Vi kör ett till.':'Toppen! Vi tar en runda till från dalen.')}
+    if(s.kind==='test'&&!R.fin)FTEST.tick(R,si);
     MATE.step(R,dt);
     const e=lerpArr(d.ele,me.dist);if(e>R.log.lastEle)R.log.gain+=e-R.log.lastEle;R.log.lastEle=e;
     acc+=dt;if(acc>=1){acc=0;R.log.zone[zoneOf(R.hr/S.pmax*100)]++;R.log.hr.push(R.hr);R.log.maxHr=Math.max(R.log.maxHr,R.hr);const p=R.hr/S.pmax*100;if(p>=s.z[0]-1&&p<=s.z[1]+1)R.log.inZone++}
-    recTick(dt,R.laps*d.total+me.dist);R.p3.push(R.P);if(R.p3.length>15)R.p3.shift();
+    recTick(dt,(R.d0||0)+R.laps*d.total+me.dist);R.p3.push(R.P);if(R.p3.length>15)R.p3.shift();
     if(R.t>=R.total)R.done=true;
   };
-  R.skip=()=>{if(R.ramp){R.endRamp();camPos=null;return}const c=R.cur();R.sk.push(R.t);let left=c.left+.05;while(left>0&&!R.done){const h=Math.min(.5,left);R.step(h);left-=h}camPos=null};
+  R.skip=()=>{if(R.ramp){R.endRamp();camPos=null;return}const c=R.cur();if(c.s.kind==='test'){toast('Testet går inte att hoppa över. Tryck ■ för att avsluta.');return}R.sk.push(R.t);let left=c.left+.05;while(left>0&&!R.done){const h=Math.min(.5,left);R.step(h);left-=h}camPos=null};
   let hudT=0;
   R.hud=now=>{if(now-hudT<200)return;hudT=now;
     const {s,i,left,el}=R.cur(),nx=R.plan[i+1];
     $('ivName').textContent=s.name;$('ivSub').textContent=`${fmt(left)} kvar${nx?' · sedan '+nx.name.toLowerCase()+' '+fmt(nx.sec):''}`;$('ivBar').style.width=(el/s.sec*100)+'%';
     $('clockL').textContent='Kvar av passet';$('clock').textContent=fmt(R.total-R.t);
+    if(s.kind==='test')FTEST.hud(R,i);
     commonHud();
     const hr=Math.round(R.hr),p=hr/S.pmax*100,z=zoneOf(p),tz=[zoneOf(s.z[0]+.01),zoneOf(s.z[1]-.01)];
     $('zbar').innerHTML=ZHEX.map((c,k)=>`<div class="${k===z?'on':(k>=tz[0]&&k<=tz[1]?'tg':'')}" style="background:${c}"></div>`).join('');
     const lo=Math.round(S.pmax*s.z[0]/100),hi=Math.round(S.pmax*s.z[1]/100);$('hrT').innerHTML=`Mål ${lo}–${hi}<span class="lng"> bpm · zon ${z+1}</span>`;
     const cad=Math.round(R.cad),pc=x=>(x-40)/80*100;$('cadBand').style.left=pc(s.cad[0])+'%';$('cadBand').style.width=(pc(s.cad[1])-pc(s.cad[0]))+'%';$('cadNeedle').style.left=Math.max(0,Math.min(100,pc(cad)))+'%';$('cadT').textContent=`Mål ${s.cad[0]}–${s.cad[1]} rpm`;
     $('rpe').innerHTML=RPEC.map((c,k)=>`<div class="${k+1===s.rpe?'on':''}" style="background:${c}">${k+1}</div>`).join('');$('rpeL').textContent=`RPE ${s.rpe}: ${RPET[s.rpe-1]}`;
-    $('sDist').textContent=nf((R.laps*d.total+me.dist)/1000,2)+' km';
+    $('sDist').textContent=nf(((R.d0||0)+R.laps*d.total+me.dist)/1000,2)+' km';
     let tip;if(R.cad<30)tip='Trampa igång';else if(s.x4&&p<s.z[0]&&el<Math.min(90,s.sec*.6))tip='Pulsen släpar efter. Kör på känsla, RPE 8, så kommer den';else if(p<s.z[0]-2)tip=s.kind==='easy'?'Lugnt, pulsen får gärna stiga lite':'Öka trycket, pulsen ska upp '+(lo-hr)+' slag';
     else if(p>s.z[1]+2)tip='Släpp lite, du ligger över målzonen';else if(cad<s.cad[0]-3)tip='Snabbare tramptakt, sikta på '+s.cad[0]+'+ rpm';else if(cad>s.cad[1]+3)tip='Lugnare tramptakt, lägg på mer motstånd';else tip=s.kind==='easy'?'Bra, håll det lugnt':'Perfekt, håll det här';
     if(s.w){const p3=R.p3.reduce((a,b)=>a+b,0)/Math.max(1,R.p3.length);$('hrT').innerHTML=`Mål ${s.w} W<span class="lng"> · zon ${z+1}</span>`;
@@ -1837,6 +1849,7 @@ async function startTraining(id,sv){
     else if(s.kind==='hills'&&!s.hot){const ns=nextSteep(me.dist);if(ns!=null&&R.cad>=30)tip=ns<250?`Brant parti om ${Math.round(ns)} m, gör dig redo!`:`Nästa branta parti om ${nf(ns/1000)} km`;if(ns!=null&&ns<250)sayOnce('st'+Math.round((me.dist+ns)/200),'Brant parti strax, gör dig redo')}
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
     if(s.kind==='cal')tip=(R.calAsk||{})[i]?'Fortsätt jämnt till nästa steg':`Håll jämn ansträngning, RPE ${s.rpe}. Appen frågar när pulsen planat ut`;
+    if(s.kind==='test')tip=FTEST.tip(R);
     if(/^(Perfekt|Bra, håll)/.test(tip))tip=MATE.tip(R)||tip;MATE.hud(R);
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
@@ -1856,6 +1869,7 @@ function trainSummary(){
   // 4×4 där ett block eller en vila hoppats över räknas som avbrutet, annars går testerna inte att jämföra
   const cut=R.goal==='x4'&&R.sk.some(k=>k>=R.plan[0].sec&&k<R.total-R.plan[R.plan.length-1].sec);
   const E=logSession(cut||R.aborted&&!R.ftpRes&&R.t<R.total-R.plan[R.plan.length-1].sec) /* att hoppa över nedvarvningen är inte att avbryta */;
+  if(R.goal==='field')FTEST.done(E);
   let calBox='';if(R.goal==='hrcal'){const pts=R.calPts||[];
     if(pts.length){S.hrcal=pts.slice();hrCalApply();
       calBox=`<div class="ftpres"><span>Din puls är kalibrerad</span><b>FTP cirka ${S.pftp} W</b><small>${pts.map(([hr,w])=>`${hr} slag = ${w} W`).join(' · ')}${hrLine()?' · appen följer din egen kurva':' · gör testet igen med fler steg för en egen kurva'}. Sparat i profilen.</small></div>`}
@@ -1864,11 +1878,11 @@ function trainSummary(){
   speak(R.ftpRes?`Bra kämpat! Din FTP är ${R.ftpRes} watt`:'Bra kört!');if(S.voice==='ds'&&S.sound)speakEn(R.ftpRes?`Great work. New FTP: ${R.ftpRes} watts.`:dsName("Session done{H}. One more in the bank. Great work today."));
   if(E&&E.goal==='x4'&&!isTest(E)){S.x4=x4Next(E);save()}
   const L=R.log,hrs=L.hr,secs=Math.max(1,hrs.length);
-  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':R.goal==='hrcal'?'Kalibrering klar':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
-  <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf((R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
+  $('sumbox').innerHTML=`<h2>${R.goal==='ftp'?'FTP-test klart':R.goal==='hrcal'?'Kalibrering klar':R.fin?'Fälttest klart':'Bra kört!'}</h2><div style="color:var(--mute)">${ROUTES.find(r=>r.id===R.id).name} · ${R.goal==='x4'?x4Name(R.lvl):GOALS.find(g=>g.id===R.goal).name}</div>
+  <div class="sgrid"><div><span>Tid</span><b>${fmt(R.t)}</b></div><div><span>Distans</span><b>${nf(((R.d0||0)+R.laps*R.d.total+R.me.dist)/1000)} km</b></div><div><span>Höjdmeter</span><b>${Math.round(L.gain)} m</b></div>
   <div><span>Snittpuls</span><b>${ST.avgHr||'–'}</b></div><div><span>Maxpuls</span><b>${ST.maxHr||'–'}</b></div><div><span>I målzon</span><b>${Math.round(L.inZone/secs*100)} %</b></div></div>
   ${L.zone.map((s,k)=>`<div class="zrow"><span>Zon ${k+1}</span><div style="width:${Math.max(1,s/secs*100)}%;background:${ZHEX[k]}"></div><span>${fmt(s)}</span></div>`).join('')}
-  ${ftpBox}${MATE.summary(R,E)}<div id="aft">${E?x4HTML(E):''}${afterRide(E)}</div>
+  ${ftpBox}${MATE.summary(R,E)}<div id="aft">${E?x4HTML(E)+FTEST.html(E):''}${afterRide(E)}</div>
   <div class="btns">${fitBtn()}<button id="again" class="pri">Till start</button></div>`;
   endRide();
 }
@@ -2242,6 +2256,9 @@ VELO.init({NAMES,zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,
 // Sällskap på träningspassen (mate.js)
 MATE.init({S,$,esc,fmt,nf,routeData,rName,getLog,isTest,gradeAt,stepRider,hrPower,hrMode,fresh,speak,ds,toast,makeRider,ghostify,trail:()=>SURFK==='trail',
   useSurf:id=>{const p=SURFK;setSurf(id);return()=>{SURFK=p;CRR=SURF[p].crr}},get scene(){return scene}});
+// Fälttest och träningsmål (ftest.js)
+FTEST.init({S,$,LS,save,esc,fmt,nf,mean,seg,curve,routeData,rName,kindOf,canLap,getLog,isTest,gradeAt,steadySpeed,speak,ds,cheer,makeArch,alert:bigAlert,render:()=>renderSetup(),home:()=>{tab='';$('summary').classList.add('hide');renderSetup()},
+  useSurf:id=>{const p=SURFK;setSurf(id);return()=>{SURFK=p;CRR=SURF[p].crr}},get W(){return W}});
 routeData.velodrom=VELO.course(20);
 migrateHistory();LIVE=liveRide();
 $('foSrc').open=S.src!=='demo';

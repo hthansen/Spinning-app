@@ -10,7 +10,7 @@ const ok=t=>{I.miss.clear();const r=I.t(t);return![...I.miss].some(m=>SV.test(m)
 function add(f,line,q){q=q.trim();if(DEL.has(q)||!SV.test(q)||/[{};]|gl_|vec\d|\/\/|\.(jpg|txt|json|bin|webp)|^(spin|bana|data)[-:\/]/.test(q))return;
   if(![q.replace(/¤/g,'7'),q.replace(/¤/g,'Xenia'),q.replace(/¤/g,''),q.replace(/¤/,'7').replace(/¤/g,'Xenia'),q.replace(/¤/,'Xenia').replace(/¤/g,'7'),q.replace(/¤$/,'').replace(/¤/g,'7')].some(ok))out.set(q,f+':'+line)}
 const html=(f,l,s)=>{s.split(/<[^>]*>/).forEach(x=>add(f,l,x));for(const m of s.matchAll(/(?:aria-label|placeholder|title|label)="([^"]+)"/g))add(f,l,m[1])};
-for(const f of ['app.js','mate.js','velodrome.js','drone.js','look.js','resume.js','gfx.js','hall.js']){const src=fs.readFileSync(R+f,'utf8');
+for(const f of ['app.js','mate.js','ftest.js','velodrome.js','drone.js','look.js','resume.js','gfx.js','hall.js']){const src=fs.readFileSync(R+f,'utf8');
   wk.simple(ac.parse(src,{ecmaVersion:2022,locations:true}),{Literal(n){if(typeof n.value==='string')html(f,n.loc.start.line,n.value)},TemplateLiteral(n){html(f,n.loc.start.line,n.quasis.map(q=>q.value.cooked).join('¤'))}})}
 html('index.html','',fs.readFileSync(R+'index.html','utf8').replace(/[\s\S]*<body>/,'').replace(/<script.*?<\/script>/g,''));
 for(const c of fs.readdirSync(R+'data').filter(f=>/-(city|route)\.json$/.test(f)))for(const l of JSON.parse(fs.readFileSync(R+'data/'+c)).lm||[])add(c,'',l[2]);

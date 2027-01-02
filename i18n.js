@@ -1479,6 +1479,91 @@ Så många gånger var det din tur att dra. → That's how many times it was you
 Nytt PR på {}: → New PR on {}:
 {} på {}. → {} in {}.
 Det kan du jaga nästa gång. → You can chase it next time.
+Fälttest → Field test
+En fast sträcka där du ger allt. → A fixed distance where you give it everything.
+Sätt ett mål, träna några veckor och kör samma sträcka igen för att se hur mycket starkare du blivit. → Set a goal, train for a few weeks and ride the same distance again to see how much stronger you've become.
+Watt per slag → Watts per beat
+Watt i testet → Watts in the test
+Tid på banan → Time on the course
+Snittwatt i fälttestet, från wattmätare eller avläst på cykeln. → Average watts in the field test, from a power meter or read off the bike.
+Fler watt betyder att du blivit starkare. → More watts means you've become stronger.
+Snittwatt delat med snittpuls. → Average watts divided by average heart rate.
+Stiger siffran får du ut mer kraft av varje hjärtslag. → If the number rises, you get more power out of every heartbeat.
+10 min uppvärmning, testet och 5 min nedvarvning. → 10 min warm-up, the test and a 5 min cool-down.
+Testet går inte att hoppa över. → The test can't be skipped.
+Tryck ■ för att avsluta. → Press ■ to end.
+Fälttest klart → Field test done
+Ditt bästa test → Your best test
+Ditt bästa test är i mål. → Your best test has finished.
+Kör klart! → Finish the job!
+mot bästa testet → vs your best test
+Försiktigt → Cautious
+Försiktigt +3 % → Cautious +3 %
+Lagom +5 % → Moderate +5 %
+Tufft +8 % → Tough +8 %
+4 veckor → 4 weeks
+Platt och utan tvära svängar, så tiden speglar det du orkar. → Flat with no sharp corners, so the time reflects what you can do.
+Jämn stigning med låg fart, så varje extra watt syns i tiden. → Steady climb at low speed, so every extra watt shows in the time.
+Svängar och backar gör att tiden varierar mer från gång till gång. → Corners and hills make the time vary more from one ride to the next.
+Testet blir 5 km. → The test will be 5 km.
+Testet blir 5 km på den valda rutten. → The test will be 5 km on the chosen route.
+Banan är kortare än tiden du valt. → The course is shorter than the time you chose.
+Längden ligger sedan fast, så att nästa test blir likadant. → The distance is then fixed, so your next test is the same.
+Nästa test: {}, om 5 dagar. → Next test: {}, in 5 days.
+Nästa test: {}, om 1 dag. → Next test: {}, in 1 day.
+Dags att köra testet igen. → Time to ride the test again.
+Dags för nytt fälttest → Time for a new field test
+Samma bana varje gång, så att testerna går att jämföra. → The same course every time, so the tests can be compared.
+Målet är nått! → Goal reached!
+Sätt nytt mål härifrån → Set a new goal from here
+Mål: 5 W → Goal: 5 W
+cirka 5 → about 5
+Utgångsläge {}: {} → Starting point {}: {}
+Senast {}: watt saknas → Latest {}: watts missing
+Senast {}: {} → Latest {}: {}
+Senast {}. → Latest {}.
+5 % av vägen till målet → 5 % of the way to the goal
+Målet räknas i watt, och de saknas för ditt första test. → The goal is measured in watts, and they're missing for your first test.
+Skriv in watten → Enter the watts
+Du har kört 5 pass sedan sist. → You've done 5 [session|sessions] since then.
+Hur mycket starkare vill du bli? → How much stronger do you want to get?
+Testa igen efter → Test again after
+Ditt träningsmål → Your training goal
+Kör ett fälttest: en fast sträcka där du ger allt. → Ride a field test: a fixed distance where you give it everything.
+Sedan sätter du ett mål och kör samma sträcka igen om några veckor, så ser du hur mycket starkare du blivit. → Then set a goal and ride the same distance again in a few weeks to see how much stronger you've become.
+Kör testet igen → Ride the test again
+Välj fälttest → Choose field test
+Välj testet → Choose the test
+Fälttest, {} 5 km → Field test, {} 5 km
+5 W i snitt → 5 W average
+5 W per slag → 5 W per beat
+återhämtning 5 slag → recovery 5 beats
+5 slag → 5 beats
+Vad låg du på för watt under testet? → What watts did you hold during the test?
+Läs av på cykeln → Read them off the bike
+Tiden är omräknad från watten du skrev in, så den går att jämföra mellan testerna. → The time is recalculated from the watts you entered, so it can be compared between tests.
+Utan wattmätare kommer farten från pulsen. → Without a power meter, your speed comes from your heart rate.
+Den visar hur hårt du tog i, inte om du blivit starkare. → It shows how hard you pushed, not whether you've become stronger.
+Skriv in watten så går testerna att jämföra. → Enter the watts so the tests can be compared.
+I demoläget räknas testet inte in i din utveckling. → In demo mode the test doesn't count towards your progress.
+Med bara puls behöver du läsa av watten på cykeln under testet och skriva in den efteråt, annars går testerna inte att jämföra. → With heart rate only, you need to read the watts off the bike during the test and enter them afterwards, otherwise the tests can't be compared.
+Byt bana eller längd → Change course or distance
+Tillbaka till mitt mål → Back to my goal
+Testet är maximalt hårt. → The test is an all-out effort.
+Har du hjärtbesvär eller är osäker, prata med läkare först. → If you have heart problems or are unsure, talk to a doctor first.
+Testet börjar! → The test starts!
+Allt du har till mål → Everything you've got to the finish
+I mål på 5:00 → Finished in 5:00
+Halva sträckan klar. → Halfway there.
+Håll i! → Hold on!
+Sista kilometern. → Last kilometre.
+Allt du har nu! → Everything you've got now!
+Håll igen lite i början, du ska hålla hela vägen → Hold back a little at first, you need to last all the way
+Allt du har, hela vägen in! → Everything you've got, all the way in!
+Hitta ett tryck du precis kan hålla → Find an effort you can only just hold
+Håll trycket uppe, öka om du kan → Keep the pressure up, build if you can
+Testtid → Test time
+snitt 5 W → average 5 W
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

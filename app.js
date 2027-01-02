@@ -315,9 +315,9 @@ const rName=id=>(ROUTES.find(r=>r.id===id)||{}).name||id||'';
 const gName=id=>(GOALS.find(g=>g.id===id)||{}).name||id||'';
 const isTest=e=>e.test!=null?!!e.test:e.src==='demo'||!!e.fast;
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-const sDate=e=>new Date(e.date).toLocaleDateString('sv-SE',{day:'numeric',month:'short'});
+const sDate=e=>new Date(e.date).toLocaleDateString(I18N.loc,{day:'numeric',month:'short'});
 // Två pass samma dag skiljs åt med klockslag
-const sDates=(a,b)=>b&&sDate(a)===sDate(b)?[a,b].map(e=>new Date(e.date).toLocaleTimeString('sv-SE',{hour:'2-digit',minute:'2-digit'})):[sDate(a),b?sDate(b):''];
+const sDates=(a,b)=>b&&sDate(a)===sDate(b)?[a,b].map(e=>new Date(e.date).toLocaleTimeString(I18N.loc,{hour:'2-digit',minute:'2-digit'})):[sDate(a),b?sDate(b):''];
 const sTitle=e=>e.kind==='train'?(e.goal==='x4'?x4Name(x4Lvl(e.lvl)):e.goal?gName(e.goal):e.note||'Träning'):KN[e.kind]||e.kind;
 // Pass i samma grupp går att jämföra med varandra: samma träningsmål, eller samma rutt i samma sorts lopp
 // e.cut = banans längd i meter när bara en del av rutten kördes, e.itt = tempoetapp
@@ -476,7 +476,7 @@ function openSession(id,other){
   const opts=L.filter(x=>x!==e).reverse(),same=opts.filter(x=>grpOf(x)&&grpOf(x)===grpOf(e)),rest=opts.filter(x=>!same.includes(x));
   const b=other==null?prevOf(e,L):other?L.find(x=>x.date===other)||null:null;
   const op=x=>`<option value="${esc(x.date)}"${x===b?' selected':''}>${sDate(x)} · ${esc(sTitle(x))} · ${esc(rName(x.route))} · ${fmt(x.dur||0)}</option>`;
-  $('sumbox').innerHTML=`<h2>${esc(sTitle(e))}</h2><div style="color:var(--mute)">${new Date(e.date).toLocaleDateString('sv-SE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${esc(rName(e.route))}${e.src?' · '+SRCN[e.src]:''}${e.ab?' · avbrutet':''}${e.fast?' · framspolat':''}</div>
+  $('sumbox').innerHTML=`<h2>${esc(sTitle(e))}</h2><div style="color:var(--mute)">${new Date(e.date).toLocaleDateString(I18N.loc,{weekday:'long',day:'numeric',month:'long',year:'numeric'})} · ${esc(rName(e.route))}${e.src?' · '+SRCN[e.src]:''}${e.ab?' · avbrutet':''}${e.fast?' · framspolat':''}</div>
    ${x4HTML(e)}
    ${opts.length?`<label class="csel">Jämför med<select data-hc="${esc(e.date)}"><option value="">Inget</option>${same.length?`<optgroup label="Samma sorts pass">${same.map(op).join('')}</optgroup>`:''}${rest.length?`<optgroup label="Andra pass">${rest.map(op).join('')}</optgroup>`:''}</select></label>`:''}
    ${cmpTable(e,b)}${hrChart(e,b)}
@@ -637,6 +637,7 @@ function renderSetup(){renderResume();
   const rc=rl.find(x=>x.r.id===S.rroute)||rl[0];
   $('sbN').textContent=S.mode==='train'?sel.r.name:isT?rt.name:bana?'Velodromen':rc.r.name;
   $('sbF').textContent=S.mode==='train'?`${GOALS.find(g=>g.id===S.goal).name} · ${S.goal==='ftp'?'20–35':Math.round(tot/60)} min`:isT?`${rt.stages.length} etapper`:bana?'Banlopp':`${RKINDS.find(t=>t.id===S.rkind).name} · ca ${Math.round(rc.min)} min`;
+  {const en=I18N.lang==='en',b=$('langB');b.textContent=en?'🌐 SV':'🌐 EN';b.lang=en?'sv':'en';b.setAttribute('aria-label',en?'Byt till svenska':'Switch to English')}
   $('srcPill').textContent='📡 '+{demo:'Demo',hr:'Bara puls',ble:'Bluetooth'}[S.src];
   const top=S.mode==='race'?rt.stages[0]:sel.r.id;
   $('hero').style.backgroundImage=`url(data/${top}-sat.jpg)`;
@@ -651,6 +652,7 @@ function tourCard({sv,rt}){const i=sv.stage,id=rt.stages[i],gc=topOf(sv.gc,1),me
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const ds=b.dataset;
   if(ds.tab){if(ds.tab==='train'||ds.tab==='race'){tab='';S.mode=ds.tab;save()}else tab=ds.tab==='ride'?'':ds.tab;renderSetup();scrollTo(0,0);if(ds.open)$(ds.open).open=true}
+  else if(b.id==='langB'){I18N.set(I18N.lang==='en'?'sv':'en');renderSetup()}
   else if(ds.tr){troute=ds.tr;renderSetup()}
   else if(b.id==='kmore'){allRace=!allRace;renderSetup();if(!allRace)$('kinds').scrollIntoView({block:'center'})}
   else if(ds.kr){allRace=false;if(kindOf(S.rroute)!==ds.kr){S.rroute=kindRoutes(ds.kr)[0].id;save();renderSetup()}}
@@ -662,7 +664,7 @@ document.addEventListener('click',e=>{
   else if(ds.ev){S.enVoice=ds.ev;save();audioInit();enVoice=enVoices.find(v=>v.voiceURI===ds.ev)||enVoice;renderVoices();voiceTest()}
   else if(b.id==='evTest'){audioInit();voiceTest()}
   else if(b.id==='evRadio'){S.radio=S.radio===false;save();renderVoices();audioInit();if(S.radio)setTimeout(radioClick,50)}
-  else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(voiceTest,150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>{const u=new SpeechSynthesisUtterance('Hej! Nu kör vi.');u.lang='sv-SE';if(svVoice)u.voice=svVoice;speechSynthesis.speak(u)},150)}}
+  else if(ds.vo){S.voice=ds.vo;save();renderSetup();if(S.voice==='ds'){audioInit();setTimeout(voiceTest,150)}else if(S.voice==='sv'){audioInit();S.sound&&setTimeout(()=>speak('Hej! Nu kör vi.'),150)}}
   else if(ds.gq){S.gfx=ds.gq;save();renderSetup()}
   else if(ds.gl){S.light=ds.gl;save();renderSetup()}
   else if(b.id==='lightb')nextLight();
@@ -1268,7 +1270,7 @@ function audioInit(){
     src.connect(hp);hp.connect(bp);bp.connect(mod);mod.connect(crowdG);crowdG.connect(AC.destination);src.start();lfo.start()}
     if(AC.state==='suspended')AC.resume()}catch(e){}
 }
-function speak(t){if(!S.sound||S.voice!=='sv'||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='sv-SE';if(svVoice)u.voice=svVoice;u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function speak(t){if(!S.sound||S.voice!=='sv'||!('speechSynthesis' in window))return;if(I18N.lang==='en'){try{speechSynthesis.cancel()}catch(e){}speakEn(I18N.t(t));return}try{const u=new SpeechSynthesisUtterance(t);u.lang='sv-SE';if(svVoice)u.voice=svVoice;u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 /* English sports director in the team car */
 const DS={last:-1e9,keys:{}};
 const pick=a=>Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;
@@ -1444,11 +1446,11 @@ const APPURL=location.hostname.endsWith('github.io')?location.origin+location.pa
 const b64e=t=>btoa(unescape(encodeURIComponent(t))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const b64d=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/'))));
 function chalLink(){const L=LAST;if(!L||!L.trace)return null;const tr=[];let prev=0;for(let i=0;i<L.trace.length;i+=2){const v=Math.round(L.trace[i]);tr.push(v-prev);prev=v}
-  return APPURL+'#utmaning='+b64e(JSON.stringify({r:L.route,...(L.cut?{l:L.cut}:{}),n:S.name||'En vän',t:Math.round(L.time),s:10,d:tr}))}
+  return APPURL+'#utmaning='+b64e(JSON.stringify({r:L.route,...(L.cut?{l:L.cut}:{}),n:S.name||I18N.t('En vän'),t:Math.round(L.time),s:10,d:tr}))}
 let CHAL=null;
 try{const m=location.hash.match(/utmaning=([\w-]+)/);if(m){const o=JSON.parse(b64d(m[1]));let a=0;o.tr=o.d.map(x=>a+=x);o.l=Math.max(0,Math.min(60000,Math.round((+o.l||0)/500)*500));if(o.r&&o.t&&o.tr.length)CHAL=o;S.mode='race';S.rkind='tt';S.rroute=o.r}}catch(e){}
-async function shareChallenge(){const url=chalLink();if(!url)return;const L=LAST;const text=`Slå min tid på ${L.name}: ${fmt(L.time)}`;
-  try{if(navigator.share){await navigator.share({title:'Spinning-utmaning',text,url});return}}catch(e){if(e.name==='AbortError')return}
+async function shareChallenge(){const url=chalLink();if(!url)return;const L=LAST;const text=I18N.t(`Slå min tid på ${L.name}: ${fmt(L.time)}`);
+  try{if(navigator.share){await navigator.share({title:I18N.t('Spinning-utmaning'),text,url});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Länken är kopierad. Skicka den till en vän.')}catch(e){}
   const box=$('chalLink');if(box){box.classList.remove('hide');box.value=url;box.select()}}
 

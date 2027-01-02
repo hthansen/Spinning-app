@@ -228,7 +228,7 @@ html:has(#setup.hide),html:has(#resume:not(.hide)){overscroll-behavior:none}html
 .sgrid div{background:#1a2420;border-radius:12px;padding:8px 12px}
 .sgrid span{display:block;color:var(--mute);font-size:13px}
 .sgrid b{font-family:"Barlow Condensed";font-size:30px}
-.zrow{display:grid;grid-template-columns:42px 1fr 60px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.zrow{display:grid;grid-template-columns:52px 1fr 60px;gap:8px;align-items:center;font-size:14px;margin:4px 0}
 .zrow div{height:14px;border-radius:4px}
 table.res{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
 table.res td,table.res th{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line)}
@@ -316,6 +316,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 #fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .grade svg{display:block;width:150px;height:36px;margin:3px 0 0}
 @media (max-width:600px){body>.bign{position:fixed;padding:14px 10px 34px;z-index:50;background:#070b0a}body>.bign:after{content:'Tryck för att stänga';position:absolute;bottom:10px;left:0;right:0;text-align:center;color:var(--mute);font-size:13px}}
+@media (max-width:600px){.hpills{gap:6px}.hpills .lookbtn{padding:4px 11px}}
+@media (max-width:600px){html[lang=en] body>.bign:after{content:'Tap to close'}}
 .bign{position:absolute;inset:0;z-index:1;background:rgba(6,10,9,.82);display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px;padding:76px 10px 10px;cursor:pointer}
 .bigon .draft,.bigon .grade,.bigon .boardO{display:none}
 #ride.race~.bign{bottom:calc(59px + env(safe-area-inset-bottom))}
@@ -397,7 +399,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div>
       <h1 lang="en">Pullaway</h1>
       <p class="slogan" lang="en">Leave your limits behind.</p>
-      <div class="hpills"><button class="lookbtn" data-look="1">🎨 Min cyklist</button><button class="lookbtn" data-tab="set" data-open="foSrc" id="srcPill"></button></div>
+      <div class="hpills"><button class="lookbtn" data-look="1">🎨 Min cyklist</button><button class="lookbtn" data-tab="set" data-open="foSrc" id="srcPill"></button><button class="lookbtn" id="langB" data-raw></button></div>
     </div>
   </div>
   <main>
@@ -528,20 +530,21 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
+<script src="i18n.js?v=20270102s"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="mark.js?v=20270102d"></script>
-<script src="nat.js?v=20270102d"></script>
-<script src="kbh.js?v=20270102d"></script>
-<script src="gfx.js?v=20270102d"></script>
-<script src="city.js?v=20270102d"></script>
-<script src="hall.js?v=20270102d"></script>
-<script src="velodrome.js?v=20270102d"></script>
-<script src="drone.js?v=20270102d"></script>
-<script src="look.js?v=20270102d"></script>
+<script src="mark.js?v=20270102s"></script>
+<script src="nat.js?v=20270102s"></script>
+<script src="kbh.js?v=20270102s"></script>
+<script src="gfx.js?v=20270102s"></script>
+<script src="city.js?v=20270102s"></script>
+<script src="hall.js?v=20270102s"></script>
+<script src="velodrome.js?v=20270102s"></script>
+<script src="drone.js?v=20270102s"></script>
+<script src="look.js?v=20270102s"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="line.js?v=20270102d"></script>
-<script src="resume.js?v=20270102d"></script>
-<script src="app.js?v=20270102d"></script>
+<script src="line.js?v=20270102s"></script>
+<script src="resume.js?v=20270102s"></script>
+<script src="app.js?v=20270102s"></script>
 </body>
 </html>

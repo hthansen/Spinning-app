@@ -1581,6 +1581,21 @@ Hoppa över uppvärmningen → Skip the warm-up
 Gäller bara nästa pass. → Applies to your next session only.
 Gör det bara om du redan är varm. → Only do this if you're already warm.
 Testet och 5 min nedvarvning. → The test and a 5 min cool-down.
+Lugn start → Easy start
+Bygg upp → Build up
+Snabba ben 1/3 → Fast legs 1/3
+Rulla lätt → Roll easy
+Snabba ben! → Fast legs!
+Trampa så fort du kan utan att studsa → Pedal as fast as you can without bouncing
+Tjugo sekunder → Twenty seconds
+Upp i tempo → Up to tempo
+Andas ut, snart börjar det på riktigt → Breathe out, the real work starts soon
+Rulla lätt, snart nästa ryck → Roll easy, next burst soon
+Uppvärmning 5:00, lugnt hela vägen. → Warm-up 5:00, easy all the way.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00. → Warm-up 5:00: easy start 5:00, build up 5:00.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00, tempo 5:00. → Warm-up 5:00: easy start 5:00, build up 5:00, tempo 5:00.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00, tempo 5:00, 3 ryck med snabba ben. → Warm-up 5:00: easy start 5:00, build up 5:00, tempo 5:00, 3 fast-leg bursts.
+Bra, precis så → Good, just like that
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

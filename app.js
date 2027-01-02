@@ -134,12 +134,27 @@ function toast(t){const m=document.createElement('div');m.className='msg';m.text
 function seg(name,min,z,rpe,cad,kind){return{name,sec:Math.round(min*60),z,rpe,cad,kind:kind||'work'}}
 // Redan varm? Gäller bara nästa pass, så att man inte missar uppvärmningen av misstag en annan dag
 let noWu=false;
-const isWu=s=>!!s&&s.name==='Uppvärmning',cutWu=P=>noWu&&isWu(P[0])?P.slice(1):P;
+const isWu=s=>!!s&&!!s.wu,cutWu=P=>noWu?P.filter(s=>!s.wu):P,wuSec=P=>P.reduce((a,s)=>a+(s.wu?s.sec:0),0);
+/* Uppvärmning i steg: lugnt, bygg upp, tempo och till sist korta ryck med snabba ben. Hur långt den går beror på passet:
+   lugna pass stannar vid bygg upp, hårda pass får rycken om det finns minst 8 minuter. wu = hör till uppvärmningen, wk = ett ryck. */
+const WUHARD=['thr','vo2','x4','hills','field'];
+function warmUp(goal,min){
+  const T=min*60,o=[],add=(name,sec,z,rpe,cad,en,tip,wk)=>o.push({name,sec,z,rpe,cad,kind:'easy',wu:true,en,...(tip?{tip}:{}),...(wk?{wk}:{})});
+  const soft=(n,sec,top)=>add(n,sec,[50,top||60],2,[85,95],"Warm up. Easy spin, light on the pedals."),build=(sec,z)=>add('Bygg upp',sec,z||[60,70],4,[90,100],"Build it up a little. Smooth and steady.");
+  if(goal==='rec'||goal==='hrcal'){soft('Uppvärmning',T,goal==='rec'?58:65);return o}
+  if(goal==='end'||goal==='ftp'){soft('Lugn start',T/2);build(T/2,goal==='end'?[58,66]:0);return o}
+  const k=WUHARD.includes(goal)&&min>=8?3:0,m=T-(k?k*50+30:0),a=Math.round(m*.4/10)*10,b=Math.round(m*.35/10)*10;
+  soft('Lugn start',a);build(b);add('Tempo',m-a-b,[70,80],5,[90,100],"Up to tempo now. Breathing deeper, still in control.");
+  for(let i=0;i<k;i++){add(`Snabba ben ${i+1}/${k}`,20,[70,90],7,[105,120],"Fast feet! Twenty seconds!",'Snabba ben! Trampa så fort du kan utan att studsa',1);
+    add('Rulla lätt',i===k-1?60:30,[55,80],2,[80,95],i===k-1?"Easy now. The real work is next.":"Easy. Shake it out.",i===k-1?'Andas ut, snart börjar det på riktigt':'Rulla lätt, snart nästa ryck')}
+  return o}
+const wuTxt=P=>{const W=P.filter(s=>s.wu);if(!W.length)return'';const k=W.filter(s=>s.wk).length;
+  return`Uppvärmning ${fmt(wuSec(W))}`+(W.length<2?`, lugnt hela vägen.`:`: `+W.filter(s=>!s.tip).map(s=>`${s.name.toLowerCase()} ${fmt(s.sec)}`).join(', ')+(k?`, ${k} ryck med snabba ben`:'')+'.')};
 function buildPlan(goal,dur,id){
   if(goal==='field')return FTEST.plan(id);
   const kort=dur<20; // 15 min: kortare uppvärmning, och blocken anpassas så att passet ryms
   const wu=dur>=45?10:dur>=30?8:kort?4:5,cd=dur>=45?5:dur>=30?4:3,main=dur-wu-cd;
-  const P=[seg('Uppvärmning',wu,[55,68],3,[85,95],'easy')];
+  const P=warmUp(goal,wu);
   const reps=(w,r,mk)=>{const n=Math.max(1,Math.floor((main+r)/(w+r)));const extra=main-(n*w+(n-1)*r);
     for(let i=0;i<n;i++){P.push(mk(i,n));if(i<n-1)P.push(seg('Vila',r,[60,70],3,[85,95],'easy'))}
     if(extra>0)P.push(seg('Lugnt',extra,[60,70],3,[85,95],'easy'))};
@@ -150,13 +165,13 @@ function buildPlan(goal,dur,id){
   else if(goal==='vo2')reps(3,kort?2:3,(i,n)=>seg(`VO2 ${i+1}/${n}`,3,[90,96],9,[95,105]));
   else if(goal==='climb'){const w=kort?3:6;reps(w,kort?2:3,(i,n)=>seg(`Tungt tryck ${i+1}/${n}`,w,[75,84],6,[60,70]))}
   else if(goal==='hills')P.push(seg('Backintervaller',main,[62,70],4,[85,95],'hills'));
-  else if(goal==='ftp'){P.length=0;P.push(seg('Uppvärmning',6,[55,65],3,[85,95],'easy'));const w0=Math.max(60,Math.round(S.pftp*.45/10)*10);
+  else if(goal==='ftp'){P.length=0;P.push(...warmUp(goal,6));const w0=Math.max(60,Math.round(S.pftp*.45/10)*10);
     for(let i=0;i<30;i++){const w=w0+i*20,f=w/S.pftp;const s1=seg(`Steg ${i+1}: ${w} W`,1,[Math.min(94,Math.round(48+f*40)),Math.min(100,Math.round(55+f*40))],Math.min(10,Math.max(3,Math.round(2+f*6))),[85,100],'ramp');s1.w=w;P.push(s1)}
     P.push(seg('Nedvarvning',6,[50,62],2,[85,95],'easy'));return P}
-  else if(goal==='hrcal'){P.length=0;P.push(seg('Uppvärmning',3,[55,65],3,[85,95],'easy'));
+  else if(goal==='hrcal'){P.length=0;P.push(...warmUp(goal,3));
     [['Lugnt',[58,66],3],['Medel',[68,77],5],['Hårt',[78,87],7]].forEach(([n,z,r],i)=>{const c=seg(`Steg ${i+1} av 3: ${n}`,4,z,r,[85,95],'cal');c.calN=i;P.push(c)});
     P.push(seg('Nedvarvning',3,[50,62],2,[85,95],'easy'));return P}
-  else if(goal==='x4'){const L=X4[x4Lvl(S.x4)];P[0]=seg('Uppvärmning',10,[55,70],3,[85,95],'easy');
+  else if(goal==='x4'){const L=X4[x4Lvl(S.x4)];P.length=0;P.push(...warmUp(goal,10));
     for(let i=0;i<L.n;i++){P.push({...seg(`Block ${i+1}/${L.n}`,L.w,L.z,8,[85,100]),x4:true});if(i<L.n-1)P.push(seg('Aktiv vila',L.r,[60,70],3,[80,95],'easy'))}
     P.push(seg('Nedvarvning',5,[50,62],2,[85,95],'easy'));return P}
   P.push(seg('Nedvarvning',cd,[50,62],2,[85,95],'easy'));
@@ -575,7 +590,7 @@ function renderSetup(){renderResume();
   $('trainGo').classList.toggle('hide',S.mode!=='train');$('raceGo').classList.toggle('hide',S.mode!=='race');
   $('durs').innerHTML=DURS.map(d=>`<button class="chip" data-d="${d}" aria-pressed="${S.dur===d}">${d}</button>`).join('');
   $('goals').innerHTML=GOALS.map(g=>`<button class="goal" data-g="${g.id}" aria-pressed="${S.goal===g.id}"><b><i style="background:${ZHEX[g.z-1]}"></i>${g.name}</b></button>`).join('');$('goalD').textContent=GOALS.find(g=>g.id===S.goal).d;
-  const ft=S.goal==='field',lock=ft&&FTEST.lock(),full=buildPlan(S.goal,S.dur,lock&&routeData[lock.id]?lock.id:''),plan=cutWu(full),wuS=isWu(full[0])?full[0].sec:0;let tot=plan.reduce((a,s)=>a+s.sec,0);
+  const ft=S.goal==='field',lock=ft&&FTEST.lock(),full=buildPlan(S.goal,S.dur,lock&&routeData[lock.id]?lock.id:''),plan=cutWu(full),wuS=wuSec(full);let tot=plan.reduce((a,s)=>a+s.sec,0);
   $('planbar').innerHTML=plan.map(s=>`<div style="flex:${s.sec};background:${ZHEX[zoneOf((s.z[0]+s.z[1])/2)]};opacity:${s.kind==='easy'?.55:1}"></div>`).join('');
   const work=plan.filter(s=>s.kind!=='easy');
   $('durs').classList.toggle('dim',S.goal==='ftp'||S.goal==='x4'||S.goal==='hrcal'||ft);
@@ -583,7 +598,7 @@ function renderSetup(){renderResume();
   if(S.goal==='x4'){const l=x4Lvl(S.x4),la=x4Last(),nx=la?x4Next(la):-1,done=new Set(getLog().filter(e=>e.goal==='x4'&&!isTest(e)&&x4Done(e)).map(e=>x4Lvl(e.lvl)));
     $('x4steps').innerHTML=X4.map((L,i)=>`<button class="chip" data-x4="${i}" aria-pressed="${i===l}">${i===X4T?'Test: 4×4 min':`${i+1}: ${x4Dose(i)}`}${i===nx?' · nästa':done.has(i)?' ✓':''}</button>`).join('');
     $('x4note').textContent=(la?'Appen föreslår nästa steg efter hur det gick senast. Du kan alltid välja ett annat.':'Kör testet direkt om du är van vid hårda intervaller. Annars börja på steg 1, så föreslår appen när det är dags att gå vidare.')+' Pulsmålen utgår från maxpulsen i din profil. Passet är hårt: har du hjärtbesvär eller är osäker, prata med läkare först.'}
-  $('wuB').setAttribute('aria-pressed',noWu);$('wuN').classList.toggle('hide',!noWu);
+  $('wuB').setAttribute('aria-pressed',noWu);$('wuN').textContent=noWu?'Gäller bara nästa pass. Gör det bara om du redan är varm.':wuTxt(full);
   $('planlbl').innerHTML=ft?`<span>${noWu?'':'10 min uppvärmning, '}${noWu?'Testet':'testet'} och 5 min nedvarvning.</span><span style="flex:none">ca ${Math.round(tot/60)} min</span>`:S.goal==='hrcal'?`<span>Tre steg på 4 min: lugnt, medel, hårt. Håll jämnt; när pulsen planat ut frågar appen vad cykeln visar för watt.</span><span>${Math.round(tot/60)} min</span>`:S.goal==='ftp'?`<span>Start ${work[0].w} W, +20 W per minut tills du inte orkar. FTP = 75 % av bästa minuten.</span><span>${noWu?'ca 15–30 min':'ca 20–35 min'}</span>`:
     S.goal==='hills'?`<span>Zon 4 på partier över ca 7,5 %, zon 2 däremellan · RPE 7 i backarna</span><span>${Math.round(tot/60)} min</span>`:
     S.goal==='x4'?`<span>${x4Dose(x4Lvl(S.x4))} på ${Math.round(S.pmax*work[0].z[0]/100)}–${Math.round(S.pmax*work[0].z[1]/100)} slag (${work[0].z[0]}–${work[0].z[1]} % av maxpuls) · RPE 8 · ${X4[x4Lvl(S.x4)].r} min lugnt emellan</span><span>${Math.round(tot/60)} min</span>`:
@@ -1405,6 +1420,7 @@ function dsTT(delta,remM,who){const hrp=R.hr/S.pmax;
     if(left>=2&&dsOnce('d'+km,`${k} kilometres done, ${left} to go. ${pick(["Good pace{H}, keep it there.","Nice and even. That's how you set a benchmark.","Stay on top of the gear. You're doing this well."])}`,2))return}
   if(R.t>60)ds('pep',dsPep(["Smooth and steady. Time trials are won by the patient.","Find the rhythm. Same power, every pedal stroke."]),150,1)}
 function dsTrain(s,p,cad){
+  if(s.tip)return; // korta ryck och rullen emellan har egna besked
   if(s.kind==='test'){if(R.t>90)ds('pep',dsPep(["Smooth and strong. Same pressure, every pedal stroke.","Breathe deep{H}. You can hold this.","This is your test. Stay with it!"]),120,1);return}
   if(s.w)return ds('rw',p<s.w*.95?`Come on, lift it to ${s.w} watts!`:"Good. Stay on top of it.",25,1);
   if(s.kind==='hills'){if(s.hot)return ds('hill',["Here's the climb. Zone four, push now!","This is the steep part. Strong and steady, all the way up{H}."],60,2)}
@@ -1807,7 +1823,7 @@ async function startTraining(id,sv){
   let lastSeg=-1;
   R.step=dt=>{
     R.t+=dt;const {s,i:si}=R.cur();
-    if(si!==lastSeg){lastSeg=si;R.failT=0;FTEST.leave(R);if(s.kind==='test'){if(!R.fs||s.set){FTEST.begin(R,s);camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0]}}else if(R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))ds('seg'+si,s.w?`Next step: ${s.w} watts. Stay with it!`:s.kind==='easy'?`${s.name==='Nedvarvning'?'Cool down. Well done, spin it out.':'Recovery. Easy now, breathe.'}`:`Next block: ${Math.round(s.sec/60)} minute${s.sec>60?'s':''} in zone ${zoneOf((s.z[0]+s.z[1])/2)+1}. Let's go!`,0,3);if(s.kind!=='test'&&R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))speak(s.w?`${s.w} watt`:`${s.name}. ${s.sec===60?'En minut':Math.round(s.sec/60)+' minuter'}${s.kind==='easy'?'':', zon '+(zoneOf((s.z[0]+s.z[1])/2)+1)}`)}
+    if(si!==lastSeg){lastSeg=si;R.failT=0;FTEST.leave(R);if(s.kind==='test'){if(!R.fs||s.set){FTEST.begin(R,s);camPos=null;if(R.video)$('vid').currentTime=R.video.acc[0]}}else if(R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))ds('seg'+si,s.en?s.en:s.w?`Next step: ${s.w} watts. Stay with it!`:s.kind==='easy'?`${s.name==='Nedvarvning'?'Cool down. Well done, spin it out.':'Recovery. Easy now, breathe.'}`:`Next block: ${Math.round(s.sec/60)} minute${s.sec>60?'s':''} in zone ${zoneOf((s.z[0]+s.z[1])/2)+1}. Let's go!`,0,3);if(s.kind!=='test'&&R.t>1&&R.speed<=5&&!(R.fin&&R.t-R.fin.t<2))speak(s.w?`${s.w} watt`:s.wu?s.wk?'Snabba ben! Tjugo sekunder':s.name.replace('Tempo','Upp i tempo'):`${s.name}. ${s.sec===60?'En minut':Math.round(s.sec/60)+' minuter'}${s.kind==='easy'?'':', zon '+(zoneOf((s.z[0]+s.z[1])/2)+1)}`)}
     R.ramp=s.kind==='ramp'&&!R.ftpRes;
     if(R.goal==='x4'&&R.speed<=5){const c=R.cur(),nx=R.plan[si+1];
       const cue=(k,en,sv)=>{if(R.said&&R.said[k+si])return;sayOnce(k+si,sv);ds(k+si,en,0,3)};
@@ -1834,7 +1850,7 @@ async function startTraining(id,sv){
   };
   R.skip=()=>{ // true = passet räknas ändå
     if(R.ramp){R.endRamp();camPos=null;return}const c=R.cur();if(c.s.kind==='test'){toast('Testet går inte att hoppa över. Tryck ■ för att avsluta.');return true}
-    if(c.i===0&&isWu(c.s)){R.plan[0].sec=c.el;R.total=R.plan.reduce((a,x)=>a+x.sec,0);$('tl').children[0].style.flex=c.el;return true} // redan varm: uppvärmningen kortas
+    if(isWu(c.s)){R.plan.forEach((x,i)=>{if(x.wu&&i>=c.i){x.sec=i===c.i?c.el:0;$('tl').children[i].style.flex=x.sec}});R.total=R.plan.reduce((a,x)=>a+x.sec,0);return true} // redan varm: uppvärmningen kortas
     R.sk.push(R.t);let left=c.left+.05;while(left>0&&!R.done){const h=Math.min(.5,left);R.step(h);left-=h}camPos=null};
   let hudT=0;
   R.hud=now=>{if(now-hudT<200)return;hudT=now;
@@ -1858,6 +1874,7 @@ async function startTraining(id,sv){
     else if(s.kind==='hills'&&s.hot&&R.cad>=30&&p>=s.z[0]-2&&p<=s.z[1]+2)tip=`Backe på ${nf(gradeAt(d,me.dist)*100)} %, håll zon 4 till toppen av partiet`;
     if(s.kind==='cal')tip=(R.calAsk||{})[i]?'Fortsätt jämnt till nästa steg':`Håll jämn ansträngning, RPE ${s.rpe}. Appen frågar när pulsen planat ut`;
     if(s.kind==='test')tip=FTEST.tip(R);
+    if(s.tip&&R.cad>=30)tip=s.tip;else if(s.wu&&i&&tip==='Bra, håll det lugnt')tip='Bra, precis så';
     if(/^(Perfekt|Bra, håll)/.test(tip))tip=MATE.tip(R)||tip;MATE.hud(R);
     if(hrMode()&&!fresh('hr'))tip='Ingen puls · anslut pulsbandet eller klockan';if(!R.paused&&!R.auto)$('tip').textContent=tip;$('tip').classList.toggle('hot',!!s.hot||!!s.w&&R.cur().el>40);
     $('tln').style.left=(R.t/R.total*100)+'%';
@@ -1875,7 +1892,7 @@ async function startTraining(id,sv){
 function trainSummary(){
   const ST=stash(R.ftpRes?'FTP '+R.ftpRes+' W':GOALS.find(g=>g.id===R.goal).name);
   // 4×4 där ett block eller en vila hoppats över räknas som avbrutet, annars går testerna inte att jämföra
-  const cut=R.goal==='x4'&&R.sk.some(k=>k>=(isWu(R.plan[0])?R.plan[0].sec:0)&&k<R.total-R.plan[R.plan.length-1].sec);
+  const cut=R.goal==='x4'&&R.sk.some(k=>k>=wuSec(R.plan)&&k<R.total-R.plan[R.plan.length-1].sec);
   const E=logSession(cut||R.aborted&&!R.ftpRes&&R.t<R.total-R.plan[R.plan.length-1].sec) /* att hoppa över nedvarvningen är inte att avbryta */;
   if(R.goal==='field')FTEST.done(E);
   let calBox='';if(R.goal==='hrcal'){const pts=R.calPts||[];
@@ -2265,7 +2282,7 @@ VELO.init({NAMES,zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,
 MATE.init({S,$,esc,fmt,nf,routeData,rName,getLog,isTest,gradeAt,stepRider,hrPower,hrMode,fresh,speak,ds,toast,makeRider,ghostify,trail:()=>SURFK==='trail',
   useSurf:id=>{const p=SURFK;setSurf(id);return()=>{SURFK=p;CRR=SURF[p].crr}},get scene(){return scene}});
 // Fälttest och träningsmål (ftest.js)
-FTEST.init({S,$,LS,save,esc,fmt,nf,mean,seg,curve,routeData,rName,kindOf,canLap,getLog,isTest,gradeAt,steadySpeed,speak,ds,cheer,makeArch,alert:bigAlert,render:()=>renderSetup(),home:()=>{tab='';$('summary').classList.add('hide');renderSetup()},
+FTEST.init({warmUp,S,$,LS,save,esc,fmt,nf,mean,seg,curve,routeData,rName,kindOf,canLap,getLog,isTest,gradeAt,steadySpeed,speak,ds,cheer,makeArch,alert:bigAlert,render:()=>renderSetup(),home:()=>{tab='';$('summary').classList.add('hide');renderSetup()},
   useSurf:id=>{const p=SURFK;setSurf(id);return()=>{SURFK=p;CRR=SURF[p].crr}},get W(){return W}});
 routeData.velodrom=VELO.course(20);
 migrateHistory();LIVE=liveRide();

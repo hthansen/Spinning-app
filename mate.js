@@ -60,7 +60,7 @@ function create(R,sv){ // sv = ryttaren från ett pass som laddats om
     b={name:'Ditt PR',team:HARE,ghost:true,trace:o,src:e?e.date:'',lane:dirt?.5:1.3}}
   else b={name:name(),team:TEAM,lane:dirt?0:1,m:X.S.pkg,ftp:X.S.pftp,won:0,rounds:0,sv:0,vt:0,vd:0};
   Object.assign(b,{bud:m,dist:0,abs:0,v:0,t:0,want:0,off:0,u:1.35});
-  b.v3d=X.makeRider(parseInt(b.team[0].slice(1),16),parseInt(b.team[1].slice(1),16),b.name);if(b.ghost)X.ghostify(b.v3d);
+  b.v3d=X.makeRider(parseInt(b.team[0].slice(1),16),parseInt(b.team[1].slice(1),16),b.name);if(b.ghost){X.ghostify(b.v3d);b.v3d.g.traverse(o=>{if(o.material&&!o.isSprite){o.material.opacity=.78;o.material.depthWrite=true}})} // tydligare än spöket i tempoloppen, haren ska synas på håll
   X.scene.add(b.v3d.g);return b}
 const hideHare=b=>{b.off=1e9;b.outT=-9;b.done=true}; // off gäller på väg, outT i velodromen
 let bubT=0;

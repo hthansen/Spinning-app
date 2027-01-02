@@ -64,6 +64,42 @@ Vändningen → The turning point
 Längst ner, nu går det uppåt igen → The lowest point, now it goes up again
 Uppe på platån → Up on the plateau
 Sista kurvorna in mot Esplanaden → The last corners towards the Esplanade
+Koppenberg cross → Koppenberg cross
+Melden, Belgien → Melden, Belgium
+Crossbana på Flanderns mest kända backe: upp på kullerstenen, ut på ängen och halva backen en gång till → Cyclocross course on the most famous hill in Flanders: up the cobbles, out onto the meadow and halfway up the hill once more
+Tábor, Tjeckien → Tábor, Czechia
+Crossbana i staden där VM har körts fyra gånger: snabba gräsängar ovanför floden Lužnice med korta stigningar → Cyclocross course in the town that has hosted four World Championships: fast meadows above the Lužnice river with short climbs
+Flandern runt → Tour of Flanders
+Runda från Paterberg, Belgien → Loop from Paterberg, Belgium
+Kullerstensbackarna som avgör Flandern runt: Koppenberg, Oude Kwaremont och Paterberg till mål → The cobbled climbs that decide the Tour of Flanders: Koppenberg, Oude Kwaremont and Paterberg to the finish
+Remouchamps till Roche-aux-Faucons, Belgien → Remouchamps to Roche-aux-Faucons, Belgium
+De avgörande backarna i Ardennerna: La Redoute, Sprimont och mål uppe på Roche-aux-Faucons → The decisive climbs in the Ardennes: La Redoute, Sprimont and the finish at the top of Roche-aux-Faucons
+Start och mål på ängen nedanför backen → Start and finish on the meadow below the hill
+Rakt upp på kullerstenen, samma backe som i Flandern runt → Straight up the cobbles, the same hill as in the Tour of Flanders
+Ut på ängen → Out onto the meadow
+Utför på gräs och lera → Downhill on grass and mud
+Upp igen → Up again
+Halva backen en gång till, nu i leran → Halfway up the hill once more, this time in the mud
+Sista utförskörningen → The last descent
+Snett längs sluttningen ner mot målet → Diagonally along the slope down to the finish
+Start och mål på ängen ovanför floden Lužnice → Start and finish on the meadow above the Lužnice river
+Skogskanten → The edge of the forest
+Banans lägsta del, runt under träden → The lowest part of the course, around under the trees
+Serpentinerna → The switchbacks
+Kort och brant upp över ängen → Short and steep up across the meadow
+Mot floden → Towards the river
+Utför på gräs, håll farten → Downhill on grass, keep your speed
+Sista stigningen → The last climb
+Tillbaka upp till platån och målet → Back up to the plateau and the finish
+Kullersten upp till 22 %. Här har proffsen fått kliva av och gå → Cobbles up to 22%. Pros have had to get off and walk here
+Rundans högsta del, sedan bär det ner mot Schelde → The highest part of the loop, then down towards the Scheldt
+Lång backe på kullersten upp genom byn → Long cobbled climb up through the village
+Sista backen: kort, rak och brant på kullersten ända till mål → The last climb: short, straight and steep on cobbles all the way to the finish
+Klassikerns mest kända backe, upp från Remouchamps → The most famous climb of the classic, up from Remouchamps
+Ner genom byn och vidare mot nästa stigning → Down through the village and on to the next climb
+Ner till Ourthe → Down to the Ourthe
+Snabb utförskörning till floden. Vila, det värsta är kvar → Fast descent to the river. Rest, the worst is still to come
+Sista backen, där loppet ofta avgörs. Mål på krönet → The last climb, where the race is often decided. Finish at the top
 Vad vill du cykla? → What do you want to ride?
 Landsväg → Road
 Berg och städer → Mountains and cities
@@ -1587,6 +1623,21 @@ Berget är kortare än passet, så du börjar om nedifrån när du är uppe. →
 Du startar en bit upp och kör mot toppen. → You start part of the way up and ride towards the top.
 Du startar i dalen och kör mot toppen. → You start in the valley and ride towards the top.
 Toppen! Vi kör samma bit en gång till. → The top! We'll ride the same stretch once more.
+Lugn start → Easy start
+Bygg upp → Build up
+Snabba ben 1/3 → Fast legs 1/3
+Rulla lätt → Roll easy
+Snabba ben! → Fast legs!
+Trampa så fort du kan utan att studsa → Pedal as fast as you can without bouncing
+Tjugo sekunder → Twenty seconds
+Upp i tempo → Up to tempo
+Andas ut, snart börjar det på riktigt → Breathe out, the real work starts soon
+Rulla lätt, snart nästa ryck → Roll easy, next burst soon
+Uppvärmning 5:00, lugnt hela vägen. → Warm-up 5:00, easy all the way.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00. → Warm-up 5:00: easy start 5:00, build up 5:00.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00, tempo 5:00. → Warm-up 5:00: easy start 5:00, build up 5:00, tempo 5:00.
+Uppvärmning 5:00: lugn start 5:00, bygg upp 5:00, tempo 5:00, 3 ryck med snabba ben. → Warm-up 5:00: easy start 5:00, build up 5:00, tempo 5:00, 3 fast-leg bursts.
+Bra, precis så → Good, just like that
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

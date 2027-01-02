@@ -32,7 +32,7 @@ function len(id){
 const est=id=>X.routeData[id]?ride(id,X.S.pftp,X.S.pkg,len(id)):mins()*60;
 const total=id=>WU+CD+(two()?BLK*2+REST:id?est(id):mins()*60);
 function plan(id){
-  const ends=x=>[X.seg('Uppvärmning',WU/60,[55,72],3,[85,95],'easy'),...x,X.seg('Nedvarvning',CD/60,[50,62],2,[85,95],'easy')];
+  const ends=x=>[...X.warmUp('field',WU/60),...x,X.seg('Nedvarvning',CD/60,[50,62],2,[85,95],'easy')];
   if(two()){const b=n=>({...X.seg(`Block ${n} av 2`,BLK/60,[86,96],9,[85,100],'test'),set:n});return ends([b(1),X.seg('Lugnt',REST/60,[55,68],2,[85,95],'easy'),b(2)])}
   const s=X.seg('Fälttest',1,[86,96],9,[85,100],'test');s.sec=Math.round(id?est(id):mins()*60);s.len=id?len(id):0;
   return ends([s])}

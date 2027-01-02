@@ -8,7 +8,7 @@ from PIL import Image,ImageDraw,ImageFilter
 from scipy.ndimage import gaussian_filter1d
 from scipy.interpolate import splprep,splev
 from scipy.spatial import cKDTree
-# rutor till get.py: 'namur':(4.835,50.44,4.885,50.472), 'hammarby':(18.085,59.283,18.15,59.308)
+# rutor till get.py: 'namur':(4.835,50.44,4.885,50.472), 'hammarby':(18.085,59.283,18.15,59.308), 'koppenberg':(3.55,50.795,3.62,50.828), 'tabor':(14.635,49.385,14.70,49.445)
 # wp = (lon, lat), sm = utjämning av höjden längs banan i meter, lm = kort [punktens nummer i wp, rubrik, text]
 C={
 'hammarby':dict(scene='34/V/CL/2023/8/S2B_34VCL_20230829_0_L2A',sm=32,wp=[
@@ -19,7 +19,16 @@ C={
 'namur':dict(scene='31/U/FR/2023/9/S2B_31UFR_20230907_0_L2A',sm=32,wp=[
  (4.8570,50.4571),(4.8552,50.4573),(4.8537,50.4572),(4.8520,50.4574),(4.8505,50.4579),(4.8501,50.4587),(4.8509,50.4594),(4.8524,50.4595),(4.8537,50.4599),(4.8534,50.4607),(4.8545,50.4611),(4.8554,50.4605),
  (4.8565,50.4603),(4.8580,50.4601),(4.8591,50.4602),(4.8592,50.4596),(4.8580,50.4593),(4.8572,50.4588),(4.8581,50.4584),(4.8592,50.4588),(4.8601,50.4584),(4.8600,50.4577),(4.8588,50.4575)],
- lm=[[0,'Citadellet i Namur','Start och mål vid Esplanaden högst upp'],[5,'Runt slottskullen','Skogsstigen under Château de Namur'],[9,'Utför i skogen','Banans brantaste parti nedåt'],[12,'Vändningen','Längst ner, nu går det uppåt igen'],[19,'Uppe på platån','Sista kurvorna in mot Esplanaden']])}
+ lm=[[0,'Citadellet i Namur','Start och mål vid Esplanaden högst upp'],[5,'Runt slottskullen','Skogsstigen under Château de Namur'],[9,'Utför i skogen','Banans brantaste parti nedåt'],[12,'Vändningen','Längst ner, nu går det uppåt igen'],[19,'Uppe på platån','Sista kurvorna in mot Esplanaden']]),
+# kb = gatsten mellan två punkter i wp
+'koppenberg':dict(scene='31/U/ES/2023/8/S2A_31UES_20230823_0_L2A',sm=16,kb=[(1,6)],wp=[
+ (3.5722,50.8118),(3.57275,50.81255),(3.5742,50.8122),(3.5757,50.8118),(3.5771,50.81138),(3.5781,50.81108),(3.5793,50.81075),(3.5805,50.81055),(3.58115,50.8101),(3.5805,50.8096),(3.5794,50.8098),(3.5784,50.8102),(3.5772,50.81065),
+ (3.5760,50.8111),(3.5748,50.8115),(3.5739,50.8115),(3.5738,50.81105),(3.5748,50.8107),(3.5760,50.8103),(3.5770,50.8098),(3.5768,50.8093),(3.5757,50.8094),(3.5746,50.8098),(3.5735,50.8103),(3.5726,50.8110)],
+ lm=[[0,'Koppenberg cross','Start och mål på ängen nedanför backen'],[2,'Koppenberg','Rakt upp på kullerstenen, samma backe som i Flandern runt'],[8,'Ut på ängen','Utför på gräs och lera'],[16,'Upp igen','Halva backen en gång till, nu i leran'],[20,'Sista utförskörningen','Snett längs sluttningen ner mot målet']]),
+'tabor':dict(scene='33/U/VQ/2023/9/S2B_33UVQ_20230905_0_L2A',sm=22,wp=[
+ (14.6682,49.4050),(14.6682,49.4058),(14.6686,49.4064),(14.6695,49.40645),(14.6704,49.4062),(14.6712,49.4057),(14.6706,49.4053),(14.6696,49.4053),(14.6692,49.4048),(14.6698,49.4044),(14.6709,49.4046),(14.6718,49.40505),(14.6726,49.4046),
+ (14.6733,49.4040),(14.6738,49.4034),(14.6731,49.4031),(14.6722,49.4035),(14.6714,49.4040),(14.6705,49.40385),(14.6703,49.4033),(14.6694,49.4031),(14.6685,49.4034),(14.6681,49.4041)],
+ lm=[[0,'Tábor','Start och mål på ängen ovanför floden Lužnice'],[3,'Skogskanten','Banans lägsta del, runt under träden'],[7,'Serpentinerna','Kort och brant upp över ängen'],[12,'Mot floden','Utför på gräs, håll farten'],[16,'Sista stigningen','Tillbaka upp till platån och målet']])}
 name,src,out=sys.argv[1],*map(pathlib.Path,sys.argv[2:4]);c=C[name]
 exec((pathlib.Path(__file__).parent.parent/'stad'/'terrain.py').read_text().split('name,gpxf,tile')[0])
 SCENE='/vsicurl/'+S3+'sentinel-s2-l2a-cogs/'+c['scene']+'/TCI.tif'
@@ -71,7 +80,8 @@ if nod.any():o[nod]=o[~nod].mean(0);print('saknad yttre bild',nod.mean())
 Image.fromarray((o*255).astype(np.uint8)).save(out/f'{name}-outer-sat.jpg',quality=80)
 lm=[[int(max(20,wd[k])//10*10),a,b] for k,a,b in c['lm']];tot=(len(rx)-1)*10
 q=lambda a,k=1:[round(float(v),k) for v in a];gain=float(np.clip(np.diff(ele),0,None).sum())
-json.dump(dict(name=name,size=size,N=N,dq=16,hmin=hmin,lat0=lat0,lon0=lon0,x=q(rx),y=q(ry),ele=q(ele,2),rh=q(ele-hmin,2),total=float(tot),gain=gain,lm=lm),open(out/f'{name}-route.json','w'),separators=(',',':'),ensure_ascii=False)
+kb=[[int(wd[a]//10*10),int(wd[b]//10*10)] for a,b in c.get('kb',[])]
+json.dump(dict(name=name,size=size,N=N,dq=16,hmin=hmin,lat0=lat0,lon0=lon0,x=q(rx),y=q(ry),ele=q(ele,2),rh=q(ele-hmin,2),total=float(tot),gain=gain,lm=lm,**({'kb':kb} if kb else {})),open(out/f'{name}-route.json','w'),separators=(',',':'),ensure_ascii=False)
 gr=(np.roll(ele[:-1],-5)-np.roll(ele[:-1],5));h=np.unwrap(np.arctan2(np.gradient(Y),np.gradient(X)));R=1/np.maximum(np.abs(np.gradient(gaussian_filter1d(h,2))),1e-6)
 P=np.c_[X,Y];pr=cKDTree(P).query_pairs(12,output_type='ndarray');sep=np.abs(pr[:,0]-pr[:,1]);sep=np.minimum(sep,n-sep)
 print(name,'längd',tot,'höjdmeter',round(gain),'höjd',ele.min(),ele.max(),'brantast %',gr.max(),gr.min(),'minsta radie',R[20:-20].min(),'egna korsningar',(sep>60).sum(),'sida',size,'i vatten',sum(mask[int((half-b)/size*2048),int((a+half)/size*2048)]>127 for a,b in zip(rx,ry)));print(lm)

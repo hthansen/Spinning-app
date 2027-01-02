@@ -17,6 +17,8 @@ const CFG={
  tourmalet:{t:[[0,.34],[1,.2],[3,.3],[2,.16]],o:[0,2],w:'r'},galibier:{t:[[3,.5],[5,.5]],o:[5],w:'r'},giau:{t:[[3,.62],[5,.24],[4,.14]],o:[5,3],w:'m'},mortirolo:{t:[[1,.24],[0,.26],[3,.34],[2,.16]],o:[0,3],w:'m'},
  tremalzo:{t:[[1,.3],[0,.24],[3,.28],[4,.18]],o:[1,5]},hellas:{t:[[4,.42],[3,.34],[2,.15],[5,.09]],o:[2,4],forest:1},velamsund:{t:[[3,.42],[4,.34],[2,.14],[5,.10]],o:[2,4],forest:1},
  hammarby:{t:[[4,.34],[2,.28],[1,.2],[3,.18]],o:[2,1]},namur:{t:[[0,.4],[1,.42],[2,.18]],o:[0,1]},
+ koppenberg:{t:[[1,.4],[0,.38],[2,.22]],o:[0,1],aker:1},tabor:{t:[[1,.34],[0,.3],[2,.2],[3,.16]],o:[0,2],aker:1},
+ flandern:{t:[[1,.36],[0,.42],[2,.22]],o:[0,2],aker:1},ardennerna:{t:[[1,.42],[0,.3],[3,.16],[2,.12]],o:[0,1],w:'r',aker:1},
  valkenburg:{t:[[1,.4],[0,.42],[2,.18]],o:[0,1],w:'r',aker:1},annecy:{t:[[0,.36],[1,.26],[3,.24],[2,.14]],o:[0,2],w:'r',aker:1}};
 const SURF={road:{hw:3.4,pl:6.3,dip:.32,cut:1.05,fill:.72,clear:7.6},gravel:{hw:2.9,pl:4.0,dip:.17,cut:1.15,fill:.8,clear:4.6},trail:{hw:1.2,pl:1.75,dip:.11,cut:.9,fill:.7,clear:2.5}};
 let C,K;
@@ -124,8 +126,10 @@ function sat(x,y){const a=clamp(Math.round((x/F.size+.5)*1023),0,1023),b=clamp(M
 
 /* ---------- väg med vägren ---------- */
 const PROF=[[-6.4,-.95],[-5.5,-.17],[-4.5,-.04],[-3.4,0],[0,.03],[3.4,0],[4.5,-.04],[5.5,-.17],[6.4,-.95]];
-function roadGeo(pts){const v=[],uv=[],rt=[],k=[],idx=[],C0=PROF.length;
-  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;for(const[o,dh]of PROF){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(o,s);rt.push(nx,0,-ny);k.push(0,0)}
+// kb = sträckor med kullersten, [[från, till], ...] i meter
+const onKb=(kb,s)=>kb&&kb.some(([a,b])=>s>=a&&s<=b)?1:0;
+function roadGeo(pts,kb,PR=PROF){const v=[],uv=[],rt=[],k=[],idx=[],C0=PR.length;
+  pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx,q=onKb(kb,s);for(const[o,dh]of PR){v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(o,s);rt.push(nx,0,-ny);k.push(q,0)}
     if(i<pts.length-1)for(let j=0;j<C0-1;j++){const a=i*C0+j,b=a+C0;idx.push(a,b,a+1,a+1,b,b+1)}});
   const g=new T.BufferGeometry();for(const[n,a,s]of[['position',v,3],['uv',uv,2],['aRt',rt,3],['aK',k,2]])g.setAttribute(n,new T.Float32BufferAttribute(a,s));g.setIndex(idx);g.computeVertexNormals();return g}
 // uv = meter: tvärs från mitten, längs vägen
@@ -141,20 +145,31 @@ const ROAD=`float rl=vUv.x,rs=vUv.y,rd=length(vWp-cameraPosition),onR;{
   float cr=abs(rl-(texture2D(uNoise,vec2(rs*.013,floor(rs/61.0)*.37)).r-.5)*5.0);c*=1.0-.6*(1.0-smoothstep(.012,.03+aa,cr))*step(.72,hsh(vec2(floor(rs/61.0),4.0))); // slingrande tjärfog
   float wear=smoothstep(.20,.55,n2*.6+dt(0.0,gp/3.0).r*.32),dash=lin1(rl,.06,aa)*smoothstep(-as,as,3.0-mod(rs,9.0))*smoothstep(-as,as,mod(rs,9.0)),ln=max(dash,lin1(al-3.0,.055,aa));
   c=mix(c,vec3(.60,.60,.57),ln*(.40+.55*wear));
+  // kullersten, rundad mot kanterna och med jord i fogarna
+  vec2 kq=vec2(rl,rs)/1.9,km=vec2(0.0);if(vK>.002){vec3 k=dt(2.0,kq)*vec3(.165,.155,.142)*(.70+.6*n1);k=mix(k,k*vec3(.70,.64,.52),smoothstep(1.7,3.2,al+n2*.5));c=mix(c,k,vK);km=nt(2.0,kq);}
   // kanten smulas sönder: grus och sedan gräs
   float ed=3.36+(n2-.5)*.30+(n1-.5)*.16;onR=1.0-smoothstep(ed-.02-aa,ed+.02+aa,al);
   vec3 gv=da(4.0,gp/1.9)*vec3(.180,.168,.145)*(.85+.3*n1);float gg=smoothstep(3.7,4.7,al+(n2-.5)*1.5+(n1-.5)*1.3);
   vec3 sh=mix(gv,g,gg);sh*=1.0-.35*exp(-max(al-ed,0.0)*7.0);
   c=mix(c,c*vec3(.80,.76,.69),smoothstep(2.5,3.3,al+n2*.3));
   diffuseColor.rgb=mix(sh,c,onR);vec2 n=mix(mix(nt(4.0,gp/1.9),nt(3.0,gp/2.6),gg),nt(0.0,gp/3.0),onR);
-  normal=normalize(normal+mat3(viewMatrix)*vec3(n.x,0.0,-n.y)*(1.0-smoothstep(12.0,60.0,rd)));}`;
-function road(pts,sat){
+  vec3 nw=mix(vec3(n.x,0.0,-n.y),vRt*km.x+cross(vec3(0.0,1.0,0.0),vRt)*km.y,vK*onR);
+  normal=normalize(normal+mat3(viewMatrix)*nw*(1.0-smoothstep(12.0,60.0,rd)));}`;
+// kullersten ovanpå en crossbanas lera, kanten försvinner ner i jorden
+const STEN=`{float rl=vUv.x,rs=vUv.y,rd=length(vWp-cameraPosition);vec2 gp=vec2(vWp.x,-vWp.z),q=vec2(rl,rs)/1.9;float n1=texture2D(uNoise,gp*.05).r,n2=texture2D(uNoise,gp*.31).r,al=abs(rl);
+  vec3 k=dt(2.0,q)*vec3(.165,.155,.142)*(.70+.6*n1);k=mix(k,k*vec3(.66,.56,.42),smoothstep(.9,2.0,al+n2*.5));diffuseColor.rgb=k;diffuseColor.a=vK*(1.0-smoothstep(1.75,2.15,al+(n2-.5)*.7));if(diffuseColor.a<.02)discard;
+  vec2 m=nt(2.0,q);normal=normalize(normal+mat3(viewMatrix)*(vRt*m.x+cross(vec3(0.0,1.0,0.0),vRt)*m.y)*(1.0-smoothstep(12.0,60.0,rd)));}`;
+function sten(pts,kb){
+  const m=hook(new T.MeshLambertMaterial({color:0xffffff,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-5}),'natsten',f=>MARK.VAR+f.replace(MARK.AFTER,MARK.AFTER+'\n'+STEN).replace('#include <output_fragment>',WETG),MARK.VTX);
+  m.defines={USE_UV:''};
+  for(const[a,b]of kb){const o=new T.Mesh(roadGeo(pts.filter(p=>p[5]>=a-5&&p[5]<=b+5),kb,[[-2.3,0],[0,.02],[2.3,0]]),m);o.receiveShadow=true;o.userData.noenv=1;X.scene.add(o)}}
+function road(pts,sat,kb){
   const m=hook(new T.MeshLambertMaterial({map:sat,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),'natvag',(f,sh)=>MARK.VAR+uni(sh,X.d.size)+mapless(f).replace(MARK.AFTER,MARK.AFTER+'\n'+ROAD).replace('#include <output_fragment>',`#include <output_fragment>
     if(uWet>.01){vec3 vd=normalize(vWp-cameraPosition);float n=texture2D(uNoise,vWp.xz*.035).r*.65+texture2D(uNoise,vWp.xz*.17).r*.35,pd=smoothstep(.52,.76,n)*uWet*onR;
       vec2 rp=(texture2D(uNoise,vWp.xz*.9+uT*.35).rg-.5)*(.03+.10*uRain)*(1.0-.4*pd);vec3 nn=normalize(vec3(rp.x,1.0,rp.y));float fr=.04+.96*pow(1.0-max(dot(-vd,nn),0.0),4.0);vec3 rd2=reflect(vd,nn);rd2.y=abs(rd2.y)*.8+.02;
       gl_FragColor.rgb*=mix(1.0,mix(.62,.44,pd),uWet);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(envAt(rd2,3.6)*.55,envAt(rd2,1.6)*.8,pd),min(.6,fr*(.5+.5*pd))*uWet*onR);}`),MARK.VTX);
   // i bitar om 500 m så att bara det som syns ritas
-  const S=200;for(let a=0;a<pts.length-1;a+=S){const o=new T.Mesh(roadGeo(pts.slice(a,a+S+1)),m);o.receiveShadow=true;o.userData.noenv=1;X.scene.add(o)}}
+  const S=200;for(let a=0;a<pts.length-1;a+=S){const o=new T.Mesh(roadGeo(pts.slice(a,a+S+1),kb),m);o.receiveShadow=true;o.userData.noenv=1;X.scene.add(o)}}
 // leran och pölarna speglar den riktiga himlen i stället för en ritad
 const mud=m=>{m.envMap=null;m.transparent=true;return hook(m,'natlera',f=>f.replace('#include <output_fragment>',`#include <output_fragment>
   {vec3 vd=normalize(vWp-cameraPosition),wn=inverseTransformDirection(normal,viewMatrix);wn=normalize(mix(vec3(0.0,1.0,0.0),wn,.6));vec3 rd=reflect(vd,wn);rd.y=abs(rd.y)+.03;float fr=.06+.94*pow(1.0-max(dot(-vd,wn),0.0),3.0),k=clamp(specularStrength*1.1+uWet*.25,0.0,1.0);vec3 ev=envAt(normalize(rd),2.2);ev=mix(ev,vec3(dot(ev,vec3(.3,.6,.1))),.85);
@@ -250,4 +265,4 @@ function rails(){
   inst(X.mergeGeos([box(.12,1.05,.10,.42,'#e8e8e3'),box(.125,.20,.105,.74,'#1c1d1f'),box(.05,.13,.115,.74,'#d42a22')]),new T.MeshLambertMaterial({vertexColors:true}),L,at)}
 
 function props(){trees();rocks();grass();if(X.surf==='road')rails()}
-return{load,begin,terrain,grund,road,mud,puddle,props,fill,roadD,GLSL,TERR,uni,mapless,get A(){return A},get cfg(){return C},get F(){return F},free(){F=null}}})();
+return{load,begin,terrain,grund,road,sten,mud,puddle,props,fill,roadD,GLSL,TERR,uni,mapless,get A(){return A},get cfg(){return C},get F(){return F},free(){F=null}}})();

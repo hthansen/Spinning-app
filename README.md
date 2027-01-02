@@ -20,6 +20,8 @@ Köpenhamn har dessutom riktiga gator: `tools/stad/gata.py kobenhavn <datamapp>`
 
 Landsväg, MTB eller cross: `S.bike` väljs med tre knappar (`BIKES`, `data-bk`) ovanför banorna och gäller både Träna och Tävla. `bikeOf` räknar ut vilken cykel en rutt är till för av underlaget, eller läser `bike` i `ROUTES`. Terrängfiltret (`KINDS`) visas bara för landsväg. Crossbanorna (`hammarby`, `namur`) är egna slingor på riktig terräng, inte arrangörernas banor, och ritas med `surf:'gravel'`. De byggs av `tools/cross/build.py`, där punkterna ligger i `C`.
 
+Kuperade landsvägsrutter (`valkenburg`, `flandern`, `ardennerna`) byggs av `tools/vag/build.py` på riktiga vägar. Kullersten står som `kb` (`[[från, till]]` i meter) i `<bana>-route.json`, hämtad ur kartans vägytor, och ritas av `NAT.road` och på crossbanor av `NAT.sten`. Den syns men ändrar inte rullmotståndet. `sn` är gatunamn och `lm` kort som visas vid backarna; på banor under 4 km visas korten bara första varvet.
+
 Underlag: varje rutt är landsväg, MTB (`surf:'gravel'`) eller trail (`surf:'trail'`), se `RTYPES`. Leran i terrängen ritas av `mudMaterial`, `buildPuddles` och `mudSpray`.
 
 MTB vid Hellasgården (`hellas`): riktiga stigar med namn, ritas som stig men räknas som MTB (`type:'gravel'`). Stignamnen (`sn`) och korten (`lm`) ligger i `data/hellas-route.json`, sjöarna i `hellas-mask.png`. Byggs med `tools/skog/` (kör `get.py`, `route_mtb.py`, `build.py <underlag> <datamapp>`).
@@ -53,3 +55,5 @@ Sällskap (`mate.js`, bara träningspass): `S.mate` är tomt, `side` (kör bredv
 Språk (`i18n.js`): appen skrivs på svenska och översätts till engelska när texten visas. Knappen `langB` högst upp byter, valet ligger i `spin-lang`. Ny text behöver en rad i `EN`, "svenska → engelska", annars visas svenskan även i engelskt läge. `node tools/sprak/kolla.js` listar det som saknas (kräver `npm i --no-save acorn acorn-walk`).
 
 Fälttest (`ftest.js`, målet `field`): uppvärmning, en fast sträcka med allt man har, nedvarvning. Blocket `test` tar slut vid mållinjen, inte efter en viss tid (`tick`). Bara själva testet sparas i loggen: `kind:'field'`, `cut` (meter), `kg`, `tot` (hela passets tid). Träningsmålet ligger i `spin-mal` och räknas i watt. Utan wattmätare skriver man in watten från cykeln (`mw`), och tiden räknas om från den (`T`), eftersom tid och watt ur pulsen inte visar form. Snabbaste testet på samma bana kör med som spökcyklist via `mate.js` (`bud:'test'`). Formen 2×8 min körs på tid: blocken har `set` i stället för `len`, `leave` stänger dem, och i loggen står `set:2` och `blk` i stället för `cut`.
+
+Uppvärmning (`warmUp` i app.js): byggs i steg efter passets mål, se `WUHARD`. Alla steg har `wu:true` och `kind:'easy'`, så de räknas aldrig som träningsblock. `cutWu` och ⏭ tar bort dem.

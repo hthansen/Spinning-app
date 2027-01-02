@@ -1,6 +1,6 @@
 """Bygger en landsvägsrutt (utan hus) av öppna data: vägnät från Overture Maps, höjd från Mapzen Terrain Tiles, bild från Sentinel-2.
    python tools/vag/build.py valkenburg data     (sparar hämtade vägar som *-segment.parquet i mappen du står i)"""
-import sys,os,io,re,json,math,base64,urllib.request
+import sys,os,io,re,json,math,itertools,base64,urllib.request
 import numpy as np,rasterio
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +17,21 @@ R={
   ('Bemelerberg',50.8425,5.7990,'Gasthuis'),('Sibbergrubbe',50.8540,5.8345,'Sibbergrubbe'),('Cauberg',50.8605,5.8270,'Cauberg')]),
 'annecy':dict(tiles=['31/T/GL','32/T/KR','32/T/LR'],margin=1.8,loop=False,smooth=45,wp=[
   ('Faverges',45.7475,6.2900,'.*'),('Duingt',45.8270,6.2030,'.*'),
-  ('Saint-Jorioz',45.8340,6.1650,'.*'),('Sevrier',45.8640,6.1410,'.*'),('Annecy',45.8930,6.1320,'Marquisats')])}
+  ('Saint-Jorioz',45.8340,6.1650,'.*'),('Sevrier',45.8640,6.1410,'.*'),('Annecy',45.8930,6.1320,'Marquisats')]),
+# Flandern runts backar. Kullerstenen (kb) tas ur kartans vägytor.
+'flandern':dict(tiles=['31/U/ES'],margin=1.5,loop=True,smooth=9,kb=True,wp=[
+  ('Mål på Paterberg',50.7822,3.5488,'Paterbergstraat'),('Rotelenberg',50.8110,3.5735,'Rotelenberg'),('Koppenberg',50.8118,3.5790,'Koppenberg'),('Oude Steenweg',50.8020,3.5940,'Oude Steenweg'),
+  ('Hotond',50.7620,3.5650,'Rue du Sable'),
+  ('Berchem',50.7890,3.5110,'Stationsstraat'),('Oude Kwaremont',50.7800,3.5255,'Broektestraat'),('Schilderstraat',50.7725,3.5275,'Schilderstraat'),
+  ('Ronde van Vlaanderenstraat',50.7672,3.5305,'Ronde Van'),('Paterberg',50.7826,3.5445,'Paterbergstraat')],
+  # kort som visas vid backarna: [lat, lon, rubrik, text]
+  lm=[(50.8122,3.5735,'Koppenberg','Kullersten upp till 22 %. Här har proffsen fått kliva av och gå'),(50.7610,3.5640,'Hotond','Rundans högsta del, sedan bär det ner mot Schelde'),
+   (50.7815,3.5258,'Oude Kwaremont','Lång backe på kullersten upp genom byn'),(50.7824,3.5452,'Paterberg','Sista backen: kort, rak och brant på kullersten ända till mål')]),
+'ardennerna':dict(tiles=['31/U/FS','31/U/FR'],margin=1.6,loop=False,smooth=13,end=17250,wp=[
+  ('Remouchamps',50.4800,5.7130,'.*'),('La Redoute',50.4880,5.7045,'Redoute'),('Sprimont',50.5080,5.6600,'.*'),
+  ('Mery',50.5470,5.5900,'.*'),('Roche-aux-Faucons',50.5538,5.5675,'Avister')],
+  lm=[(50.4868,5.7050,'Côte de La Redoute','Klassikerns mest kända backe, upp från Remouchamps'),(50.5010,5.6645,'Sprimont','Ner genom byn och vidare mot nästa stigning'),
+   (50.5440,5.6045,'Ner till Ourthe','Snabb utförskörning till floden. Vila, det värsta är kvar'),(50.5465,5.5800,'Roche-aux-Faucons','Sista backen, där loppet ofta avgörs. Mål på krönet')])}
 S3='https://sentinel-cogs.s3.us-west-2.amazonaws.com/'
 
 def segments(n,pad=.02):
@@ -51,9 +65,32 @@ def line(n):
         es,cur=r;last=es[-1] if es else last;E+=es
         for e in es:used.add(frozenset((e[2][0],e[2][-1])))
         print(W[i%len(W)][0],round(sum(e[0] for e in es)),'m',list(dict.fromkeys((e[3] or e[4]) for e in es))[:9])
+    global SN;SN=[];tot=0 # gatunamn längs vägen: [meter, namn]
+    for nm,es in itertools.groupby(E,key=lambda e:(e[3] or '').split(' / ')[-1]):
+        L=sum(e[0] for e in es)
+        if nm and L>150 and not(SN and SN[-1][1]==nm):SN.append([int(tot//10*10),nm])
+        tot+=L
     pts=[]
     for e in E:pts+=e[2][(1 if pts else 0):]
-    return np.array([(b,a) for a,b in pts])
+    P=np.array([(b,a) for a,b in pts])
+    if 'end' in R[n]: # sluta på krönet, så många meter från start
+        d=np.r_[0,np.cumsum(np.hypot(np.diff(P[:,1])*math.cos(math.radians(P[0,0])),np.diff(P[:,0]))*111320)];P=P[d<R[n]['end']]
+    return P
+
+def cobbles(n,la,lo):
+    """sträckor med gatsten enligt kartan, i meter längs rutten: [[från, till], ...]"""
+    import pyarrow.parquet as pq,shapely,shapely.ops
+    k=math.cos(math.radians(la[0]));L=[]
+    for r in pq.read_table(f'{n}-segment.parquet',columns=['subtype','class','geometry','road_surface']).to_pylist():
+        if r['subtype']!='road' or r['class'] in('footway','path','steps'):continue
+        for q in r['road_surface'] or []:
+            if q['value']=='paving_stones':
+                a,b=q['between'] or(0,1);g=shapely.ops.transform(lambda x,y:(x*k*111320,y*111320),shapely.from_wkb(r['geometry']));L.append(shapely.ops.substring(g,a,b,normalized=True))
+    U=shapely.union_all(L);shapely.prepare(U);on=shapely.dwithin(U,shapely.points(lo*k*111320,la*111320),5);out=[]
+    for i in np.nonzero(on)[0]*10:
+        if out and i-out[-1][1]<=60:out[-1][1]=int(i)
+        else:out.append([int(i),int(i)])
+    return [q for q in out if q[1]-q[0]>=100]
 
 def tiles(b,z):
     tx=lambda lo:(lo+180)/360*2**z
@@ -119,7 +156,11 @@ if __name__=='__main__':
     te=sample(T,lat0+ry/ml,lon0+rx/mo);es=te;k=C.get('smooth',15)
     for _ in range(2):es=np.convolve(np.pad(es,k//2,mode='wrap' if C['loop'] else 'edge'),np.ones(k)/k,'valid')
     r1=lambda a:[round(float(v),1) for v in a];g=np.diff(es)
-    json.dump(dict(name=n,size=2*half,N=N,hmin=hmin,lat0=lat0,lon0=lon0,x=r1(rx),y=r1(ry),ele=r1(es),ter=r1(te),total=float(D[-1]),gain=float(np.clip(g,0,None).sum())),open(f'{out}/{n}-route.json','w'),separators=(',',':'))
+    X={}
+    if C.get('kb'):X['kb']=cobbles(n,lat0+ry/ml,lon0+rx/mo);print('gatsten',X['kb'])
+    if 'lm' in C: # närmaste punkten på rutten
+        X['sn']=[q for q in SN if q[0]<D[-1]];X['lm']=sorted([int(D[np.argmin(np.hypot(rx-(lo-lon0)*mo,ry-(la-lat0)*ml))]),a,t] for la,lo,a,t in C['lm']);print(X['sn'],X['lm'])
+    json.dump(dict(name=n,size=2*half,N=N,hmin=hmin,lat0=lat0,lon0=lon0,x=r1(rx),y=r1(ry),ele=r1(es),ter=r1(te),total=float(D[-1]),gain=float(np.clip(g,0,None).sum()),**X),open(f'{out}/{n}-route.json','w'),separators=(',',':'),ensure_ascii=False)
     print(n,'längd',D[-1],'hm',round(np.clip(g,0,None).sum()),'höjd',es.min().round(),es.max().round(),'brantast 100 m %',round(float(np.max(es[10:]-es[:-10])),1),'ruta km',round(2*half/1000,1),flush=True)
     if '--bara-vag' in sys.argv:sys.exit()
     o=box(half*3);T=tiles(o,11);LO,LA=np.meshgrid(np.linspace(o[0],o[2],200),np.linspace(o[3],o[1],200))

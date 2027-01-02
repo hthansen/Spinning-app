@@ -22,7 +22,9 @@ MTB vid Hellasgården (`hellas`): riktiga stigar med namn, ritas som stig men r�
 
 4×4: målet `x4` kör testet (4×4 min, 85–95 % av maxpuls, 3 min lugnt emellan) eller något av stegen dit, se `X4`. `x4Next` föreslår nästa steg efter puls och RPE. Passet sparas med `lvl`, `blk` (puls och watt per block), `rpe` och `mw` (watt avläst på cykeln).
 
-Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Banloppen ligger i `EV` (scratch, temporace, utslagning, poänglopp, keirin, förföljelse, förföljelsecup, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, cupen i `spin-cup` och tider i förföljelsen per distans i `spin-tt-velodrom@1000` till `@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.
+Velodromen (`velodrome.js`): 250 m träbana där allt byggs i kod, inga kartdata. Banans form ges av `curv` och `at`, höjden i doseringen av `pt(s,u)`. Banloppen ligger i `EV` (scratch, temporace, utslagning, poänglopp, parlopp, keirin, förföljelse, förföljelsecup, omnium) med egen motor i `run`. Omniet sparas mellan loppen i `spin-omnium`, cupen i `spin-cup` och tider i förföljelsen per distans i `spin-tt-velodrom@1000` till `@4000`. Varvning: `r.lg` är antal varv före (+) eller efter (−) klungan.
+
+Parlopp (`madison`): åtta par, `r.mt` är partnern och `r.rest` är satt på den som vilar. Den vilande rullar högst upp tills partnern har kört ett varv och når fram (`rest`), och i `swap` tar hen över plats, varv och poäng. Allt som räknar lä, köer och ställning använder bara dem som tävlar (`on`).
 
 Velodromens nya hall (`hall.js`) byggs när ny grafik är på, annars den gamla i `velodrome.js`. Trägolvet räknas ut i skuggaren och speglar en ritad bild av taklamporna (`lamps`, `REFL`). Publiken är riktiga modeller nära kameran och bilder på avstånd; bilderna fotograferas från modellerna när hallen byggs (`atlas`). Cyklister, människor och kvalitetsnivåer delas med `gfx.js` via `GFX.hall`.
 

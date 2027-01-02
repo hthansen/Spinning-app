@@ -443,6 +443,7 @@ function rider(c1,c2,nm,polka,lk,tt){
       off(p1,s+' Clavicle',s+' UpperArm',cl.quaternion);const sh=p1.add(cl.position).clone();
       tgtv.set(sg*(.205+.006*dr),lerp(.965,.835,dr),lerp(.545,.515,dr));pole.set(sg*(.55+.2*dr),-.75,-.45);
       if(tt){tgtv.set(sg*lerp(.208,AERO.hand[0]+.012,dr),lerp(.905,AERO.hand[1]+.005,dr),lerp(.585,AERO.hand[2]-.06,dr));pole.set(sg*lerp(.55,.10,dr),-.75,lerp(-.45,-.02,dr))}
+      if(R.reach>.01&&sg===R.rs){p0.set(sg*.5,1.02,.30);tgtv.lerp(p0,R.reach)} // parlopp: handen ut mot partnern i växlingen
       const hp=limb(sh,tgtv,bi[s+' UpperArm'],bi[s+' Forearm'],a1,a2,pole,q.ua,q.fa,sg);const ha=bi[s+' Hand'];ha.position.copy(hp);basis(tt?p0.set(-sg*.04,lerp(-.30,.42,dr),1):p0.set(-sg*.06,lerp(-.22,-.62,dr),1),pole.set(sg,.25,0),ha.quaternion).multiply(q.ha);
       // ben: foten sitter fast i pedalen och hälen sjunker i nedtrampet
       const a=ang+(sg>0?0:Math.PI),sn=Math.sin(a),cs=Math.cos(a),pit=.24-.20*sn+.10*cs;off(p1,'Pelvis',s+' Thigh',bi.Pelvis.quaternion);const hip=p1.add(H).clone();

@@ -56,7 +56,7 @@ const RKINDS=[
  {id:'one',name:'Endagslopp',d:'Ett lopp, nytt startfält varje gång. Först över linjen vinner.'},
  {id:'tt',name:'Tempolopp',d:'Ensam mot klockan. Du kör mot en spökcyklist från ditt bästa försök.'},
  {id:'tour',name:'Etapplopp',d:'Flera etapper med samma motståndare. Du väljer hur många. Gul, grön och prickig tröja. Sparas mellan passen.'},
- {id:'bana',name:'Banlopp',d:'Velodromen: scratch, poänglopp, utslagning, keirin och de andra klassiska loppen på 250 meter träbana.'}
+ {id:'bana',name:'Banlopp',d:'Velodromen: scratch, poänglopp, parlopp, utslagning, keirin och de andra klassiska loppen på 250 meter träbana.'}
 ];
 const FMT={prolog:'Prolog',itt:'Tempolopp',sprint:'Sprintetapp',flat:'Platt etapp',hill:'Kuperad etapp',mtb:'Terrängetapp',mtn:'Bergsetapp',mtt:'Bergstempo'};
 const isITT=f=>f==='prolog'||f==='itt'||f==='mtt'; // ensam mot klockan
@@ -617,7 +617,7 @@ function renderSetup(){renderResume();
   $('tsum').classList.toggle('hide',!isT);
   $('mixBox').innerHTML=isT?'<button class="vbtn" id="mixGo">Blanda om etapperna</button>':'';
   $('fieldNew').classList.toggle('hide',!!(rt.tt||so));
-  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).map(r=>r.mate?{...r,team:LOOK.team()}:r).sort((a,b)=>b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
+  $('field').innerHTML=(rt.tt?'<p class="note" style="grid-column:1/-1">Tempolopp körs ensam mot klockan.</p>':(so?so.field:rt.bana?VELO.fieldFor(getField()):getField(rt.gt)).map(r=>r.mate?{...r,team:LOOK.team()}:r).sort((a,b)=>b.p!=null&&a.p!=null?a.p-b.p:b.wkg-a.wkg).map(r=>`<div${r.mate?' style="outline:1px solid var(--acc)"':''}><i style="background:linear-gradient(${r.team[0]} 60%,${r.team[1]} 60%)"></i><b>${esc(r.name)}<small>${r.mate?r.p===0?'Din partner i parloppet':'Din lagkamrat, drar åt dig':TY(r).n+'. '+TY(r).d}</small></b><span>${nf(r.wkg,1)} W/kg</span></div>`).join(''))+
     `<div style="outline:1px solid var(--acc)"><i style="background:linear-gradient(${LOOK.team()[0]} 60%,${LOOK.team()[1]} 60%)"></i><b>Du</b><span>${nf(S.pftp/(S.pkg-8),1)} W/kg</span></div>`;
   const top=S.mode==='race'?rt.stages[0]:list[0].r.id;
   $('hero').style.backgroundImage=`url(data/${top}-sat.jpg)`;
@@ -652,6 +652,8 @@ document.addEventListener('click',e=>{
   else if(ds.rk){S.rkind=ds.rk;save();renderSetup()}
   else if(ds.ve){const y=b.getBoundingClientRect().top;VELO.pick(ds.ve);save();renderSetup();const n=document.querySelector(`[data-ve="${ds.ve}"]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})}
   else if(ds.vk){S.vip=+ds.vk;save();renderSetup()}
+  else if(ds.vm){S.vml=+ds.vm;save();renderSetup()}
+  else if(ds.vt){S.vturn=+ds.vt;save();renderSetup()}
   else if(ds.vl!=null){S.vlen=+ds.vl;save();renderSetup()}
   else if(b.id==='veloCont')VELO.begin(null,true);
   else if(ds.rd!=null){S.rdur=+ds.rd;save();renderSetup()}
@@ -1494,7 +1496,7 @@ function sights(){
 }
 /* ---------- fortsätt efter omladdning ----------
    Passet sparas var femte sekund i spin-live. Laddas sidan om, eller stängs av telefonen, går det att köra vidare inom sex timmar. */
-const LIVEV=1,LIVESET=['goal','dur','x4','src','rkind','rroute','rdur','diff','vev','vlen','vip'];
+const LIVEV=1,LIVESET=['goal','dur','x4','src','rkind','rroute','rdur','diff','vev','vlen','vip','vturn','vml'];
 let LIVE=null,liveT=0;
 const liveRide=()=>{const s=LS.get('spin-live',null);return s&&s.v===LIVEV&&s.R&&ROUTES.some(r=>r.id===s.R.id)&&Date.now()-s.at<6*36e5?s:null};
 function saveLive(){if(!R||R.done||R.t<10)return;
@@ -2186,7 +2188,7 @@ function finishStage(){
 // Förhandsvisningen visar alltid cyklisten på torr asfalt, vilken rutt man än körde senast
 LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
-VELO.init({zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
+VELO.init({NAMES,zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
   enterRide,restoreLive,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});

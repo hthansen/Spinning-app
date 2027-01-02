@@ -150,13 +150,13 @@ function riders(rdt){
 }
 let cP=null,cL=null,cR=0,cN=-1,side=0;
 function camera(dt){
-  const R=X.R,S=X.S,me=R.me,cam=X.camera,s=phys(me),u=me.u??.35,f=at(s);let tgt,look,roll=0;const lean=-(me.lean||0);
+  const R=X.R,S=X.S,me=R.me,cam=X.camera,s=phys(me),u=me.u??.35,f=at(s);const z=X.zoomK();let tgt,look,roll=0;const lean=-(me.lean||0);
   const kp=(a,b,h)=>pt(a,Math.max(-3,b),h);
   if(S.cam===3){const h=1.5+.1*(me.st||0),b=me.v3d.bodyG.rotation.z;tgt=pt(s+.25,u);const ox=f.ty,oz=f.tx;tgt.x+=ox*Math.sin(b)*h;tgt.z+=oz*Math.sin(b)*h;tgt.y+=Math.cos(b)*h;look=pt(s+13,Math.max(.3,u*.8),1);roll=lean*.8}
   else if(S.cam===0){ // ligger någon på ditt hjul flyttar kameran utåt och uppåt så att du syns
-    const beh=R.all.some(r=>{const g=ahead(me,r);return r!==me&&!r.done&&g>.5&&g<8.5&&Math.abs((r.u??.35)-u)<1.6});side+=((beh?1:0)-side)*(1-Math.exp(-dt*1.4));tgt=kp(s-6.6,u+.5+side*1.5,2.15+side*.75);look=kp(s+5,u*.8,1);roll=lean*.42}
-  else if(S.cam===1){tgt=pt(s+5,-6.5);tgt.y=1.7;look=kp(s+.6,u,.9)}
-  else{tgt=pt(s-24,OUT);tgt.y=11;tgt.multiplyScalar(1);look=kp(s+16,1,0)}
+    const beh=R.all.some(r=>{const g=ahead(me,r);return r!==me&&!r.done&&g>.5&&g<8.5&&Math.abs((r.u??.35)-u)<1.6});side+=((beh?1:0)-side)*(1-Math.exp(-dt*1.4));tgt=kp(s-6.6*z,u+(.5+side*1.5)*z,1.3+(.85+side*.75)*z);look=kp(s+5,u*.8,1);roll=lean*.42}
+  else if(S.cam===1){tgt=pt(s+5*z,u+(-6.5-u)*z);tgt.y=Math.max(tgt.y+.9,1.7);look=kp(s+.6,u,.9)}
+  else{tgt=pt(s-24,OUT);tgt.y=11;tgt.multiplyScalar(1);look=kp(s+16*clamp((z-.4)/.6,0,1),1+(u-1)*clamp((1-z)/.6,0,1),0)}
   if(!cP||cN!==S.cam||X.camReset||cP.distanceTo(tgt)>40){cP=tgt.clone();cL=look.clone();cR=roll;cN=S.cam;X.camReset=false}
   const a=S.cam===3?1:1-Math.exp(-dt*(S.cam===2?3:7));
   // följer med i kurvan: flytta först kameran lika långt som cyklisten rört sig, dämpa sedan resten
@@ -164,7 +164,7 @@ function camera(dt){
   cP.lerp(tgt,a);cL.lerp(look,S.cam===3?1-Math.exp(-dt*14):a);cR+=(roll-cR)*Math.min(1,dt*6);
   cam.position.copy(cP);if(!X.CALM&&S.cam!==2&&!R.paused){const t=performance.now()/1000;cam.position.y+=Math.sin(t*33)*.004*clamp(me.v/12,0,1)}
   cam.lookAt(cL);cam.rotateZ(cR+(X.CALM?0:Math.sin(me.v3d.phase||0)*.01*(me.st||0)));
-  const fov=(S.cam===3?72:S.cam===2?50:62)+(X.CALM||S.cam===2?0:clamp((me.v-6)/9,0,1)*13),n=cam.fov+(fov-cam.fov)*Math.min(1,dt*1.5);if(Math.abs(n-cam.fov)>.02){cam.fov=n;cam.updateProjectionMatrix()}
+  const fov=(S.cam===3?72:S.cam===2?clamp(50*z,24,80):62)+(X.CALM||S.cam===2?0:clamp((me.v-6)/9,0,1)*13),n=cam.fov+(fov-cam.fov)*Math.min(1,dt*1.5);if(Math.abs(n-cam.fov)>.02){cam.fov=n;cam.updateProjectionMatrix()}
   const p=pt(s,u);if(V&&V.sun)return V.sun(s,u);X.sun.position.set(p.x-5,p.y+24,p.z+4);X.sun.target.position.copy(p);
 }
 

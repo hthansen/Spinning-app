@@ -367,6 +367,12 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   #ride .tips{bottom:8px;padding:4px 14px;font-size:14px}
   #ride .alert{top:118px;font-size:20px;padding:4px 16px}#ride #view.compact .alert{top:60px}
 }
+/* zoom: smal och genomskinlig så att banan syns */
+#zoomB{position:absolute;right:8px;top:52%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:rgba(10,15,13,.42)}#zoomB.hide,.bigon #zoomB{display:none}
+#zoomB button{width:44px;height:44px;border:0;background:none;font-size:26px;font-weight:600;line-height:1;touch-action:manipulation}#zoomB button+button{border-top:1px solid rgba(255,255,255,.18)}#zoomB button:disabled{opacity:.35}
+#view{touch-action:none}
+@media (max-width:600px),(orientation:landscape) and (max-height:500px){#zoomB{flex-direction:row;top:122px;right:auto;left:8px;transform:none}#zoomB button+button{border-top:0;border-left:1px solid rgba(255,255,255,.18)}}
+@media (orientation:landscape) and (max-height:500px){#zoomB{top:90px}#view.compact #zoomB{top:112px}#view.compact #zoomB button{height:40px}}
 @media (prefers-reduced-motion:reduce){.gauge .needle,.alert,.wheel div{transition:none}}
 </style>
 </head>
@@ -488,6 +494,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div class="alert" id="alert"></div>
     <div id="sightW" class="hide"><div id="sight"><b id="sightN"></b><span id="sightT"></span></div></div>
     <div class="grade" id="gradeB"></div>
+    <div id="zoomB"><button id="zin" aria-label="Zooma in">+</button><button id="zout" aria-label="Zooma ut">−</button></div>
     <button id="wholeb" class="hide">Hela rutten</button>
     <div class="tips" id="tip">Trampa igång</div>
   </div>
@@ -504,19 +511,19 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="mark.js?v=20261227b"></script>
-<script src="nat.js?v=20261226y"></script>
-<script src="kbh.js?v=20261227b"></script>
-<script src="gfx.js?v=20261227d"></script>
-<script src="city.js?v=20261227b"></script>
-<script src="hall.js?v=20261226y"></script>
-<script src="velodrome.js?v=20261227r"></script>
-<script src="drone.js?v=20261227d"></script>
-<script src="look.js?v=20261226y"></script>
+<script src="mark.js?v=20270102a"></script>
+<script src="nat.js?v=20270102a"></script>
+<script src="kbh.js?v=20270102a"></script>
+<script src="gfx.js?v=20270102a"></script>
+<script src="city.js?v=20270102a"></script>
+<script src="hall.js?v=20270102a"></script>
+<script src="velodrome.js?v=20270102a"></script>
+<script src="drone.js?v=20270102a"></script>
+<script src="look.js?v=20270102a"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="line.js?v=20261227d"></script>
-<script src="resume.js?v=20261227r"></script>
-<script src="app.js?v=20261227r"></script>
+<script src="line.js?v=20270102a"></script>
+<script src="resume.js?v=20270102a"></script>
+<script src="app.js?v=20270102a"></script>
 </body>
 </html>

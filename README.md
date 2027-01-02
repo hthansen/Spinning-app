@@ -10,6 +10,8 @@ Historik: varje pass sparas i webbläsarens localStorage (`spin-log`, tempolopp 
 
 Omladdning mitt i passet (`resume.js`): dra ned för att uppdatera spärras medan man cyklar. Passet sparas dessutom var femte sekund, och när sidan lämnas, i `spin-live`. Startsidan frågar då om man vill fortsätta, inom sex timmar (`renderResume`, `resumeRide`, `restoreLive` i app.js). Hela `R` sparas utom det som står i `SKIP`. Värden som ett lopp håller utanför `R` måste läggas i `R.live` för att följa med. Ändras `R` så att gamla sparade pass inte passar: höj `LIVEV`.
 
+Startsidan: varje sak finns på ett ställe. De tre bästa rutterna visas, resten bakom `rmore` (`TOPN`). Datakälla, profil, röst samt grafik och film ligger hopfällda under Inställningar (`details.fold`) och visar det valda värdet i rubriken. Datakällan är öppen från start när puls eller Bluetooth är vald.
+
 Lopp: startfält, dagsform och attacker lottas varje gång (`TYPES`, `makeField`, `runStage` i app.js). Banan kortas eller körs i flera varv efter vald tid (`courseFor`); resultat och rekord sparas per banlängd (`e.cut`, `spin-tt-adh@6500`).
 
 Stadsrutter (Stockholm, Köpenhamn, Oslo, Sydney): slingor på riktiga gator. `city.js` ritar kvarter, vatten, broar, träd och landmärken från `data/<stad>-city.json`. Skripten som bygger datan ligger i `tools/stad/` (kör `get.py`, `route.py`, `build_city.py <stad> <datamapp>`). Kartdata © OpenStreetMap-bidragsgivare (ODbL) och Overture Maps Foundation.

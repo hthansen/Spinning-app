@@ -98,8 +98,16 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .devs span{background:#1a2420;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px}
 
 /* Min cyklist */
+.fold{border:1px solid var(--line);border-radius:14px;background:#111916;padding:0 16px}.fold+.fold{margin-top:10px}.fold[open]{padding-bottom:16px}
+.fold>summary{display:flex;align-items:center;gap:12px;min-height:56px;cursor:pointer;list-style:none}.fold>summary::-webkit-details-marker{display:none}
+.fold>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:10px}
+.fold>summary h2,.fold>summary h3{margin:0;font-size:22px;line-height:1.1;flex:none}.fold>summary span{margin-left:auto;text-align:right;color:var(--mute);font-size:14px;line-height:1.25}
+.fold>summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 3px 0 2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(225deg);margin-top:4px}
+#goals{grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr))}#goals .goal{min-height:52px;padding:10px 14px}#goalD{margin-bottom:0;font-size:16px}
+.more{width:100%;max-width:420px;min-height:50px;margin:14px auto 0}
+.film{margin-top:20px}.film h3{margin:0 0 8px;font-size:20px}.film label{font-size:14px;color:var(--mute)}.film select{display:block;width:100%;max-width:420px;min-height:46px;margin:4px 0 10px;border-radius:10px;border:1px solid var(--line);background:#0f1714;color:var(--ink);font:inherit;font-size:16px;padding:0 10px}
 .lookbtn{display:block;margin-top:10px;min-height:48px;padding:6px 20px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.45);font-weight:700}
-.lookcard{display:flex;align-items:center;gap:14px;text-align:left;width:100%;max-width:560px;min-height:64px;padding:10px 16px;border-radius:14px;border:1px solid var(--line);background:#141d19}.lookcard b{display:block;font-size:17px}.lookcard small{color:var(--mute);font-size:14px;display:block}
+
 .lkdots{display:inline-flex;flex:none}.lkdots i{width:24px;height:24px;border-radius:50%;border:2px solid #8a968f;margin-left:-8px}.lkdots i:first-child{margin-left:0}
 #look{position:fixed;inset:0;z-index:6;background:var(--bg);display:grid;grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .lkhead{display:flex;align-items:center;justify-content:space-between;padding:8px 16px}.lkhead h2{margin:0;font-size:28px;line-height:1}#lookX{min-height:46px;padding:0 24px;border:0;border-radius:999px;background:var(--acc);color:#140a05;font-weight:700}
@@ -384,7 +392,6 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div>
       <h1 lang="en">Pullaway</h1>
       <p class="slogan" lang="en">Leave your limits behind.</p>
-      <p>Träna med puls, kadens och RPE, eller tävla mot datorstyrda ryttare som attackerar i backarna. Allt på riktiga stigningar i 3D, byggt av satellitbilder och höjddata.</p>
       <div class="modes" role="group" aria-label="Läge"><button data-m="train">Träna</button><button data-m="race">Tävla</button></div>
       <button class="lookbtn" data-look="1">🎨 Min cyklist</button>
     </div>
@@ -395,10 +402,11 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <section>
         <h2>Vad vill du träna?</h2>
         <div class="goals" id="goals"></div>
+        <p class="note" id="goalD" aria-live="polite"></p>
         <div id="x4box" class="hide" style="margin-top:14px"><div class="row" id="x4steps"></div><p class="note" id="x4note"></p></div>
         <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
       </section>
-      <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="routes" id="routes"></div></section>
+      <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="routes" id="routes"></div><button class="vbtn more" id="rmore"></button></section>
     </div>
     <div id="raceUI">
       <div id="chal"></div>
@@ -411,16 +419,24 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <section id="vevS" class="hide"><h2>Vilket banlopp?</h2><div class="goals" id="vevs"></div><div class="row" id="vlens" style="margin-top:12px"></div><p class="note" id="vnote"></p></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du, på Extra lätt är det drygt 20 % svagare.</p></section>
-      <section><h2 id="stagesH">Etapper</h2><p class="note hide" id="tsum" style="margin:0 0 12px"></p><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div>
+      <section><h2 id="stagesH">Ditt lopp</h2><p class="note hide" id="tsum" style="margin:0 0 12px"></p><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div>
         <div style="margin-top:18px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button><p class="note" id="raceN"></p></div></section>
-      <section><h2>Startfältet</h2><div class="field" id="field"></div>
+      <section><details class="fold"><summary><h2>Startfältet</h2><span id="fieldV"></span></summary><div class="field" id="field"></div>
         <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
-        <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p></section>
+        <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p></details></section>
     </div>
     <section><h2>Min utveckling</h2><div id="hist"></div></section>
-    <section><h2>Min cyklist</h2><div id="lookS"></div></section>
     <section>
-      <h2>Din profil</h2>
+      <h2>Inställningar</h2>
+      <details class="fold" id="foSrc"><summary><h3>Datakälla</h3><span id="foSrcV"></span></summary>
+      <div class="goals" id="srcs"></div>
+      <div id="bleBox" class="hide">
+        <div class="row" style="margin-top:10px"><button class="vbtn" id="addDev">Anslut enhet</button><button class="vbtn" id="addAll">Visa alla enheter</button></div>
+        <div class="devs" id="devs"></div><div class="diag hide" id="diag"></div>
+      </div>
+      <p class="note" id="srcnote"></p>
+      </details>
+      <details class="fold" id="foProf"><summary><h3>Din profil</h3><span id="foProfV"></span></summary>
       <div class="prof">
         <label>Maxpuls<input id="pmax" type="number" inputmode="numeric" min="120" max="230"></label>
         <label>Vilopuls<input id="prest" type="number" inputmode="numeric" min="30" max="100"></label>
@@ -430,30 +446,20 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <label>Pulsläge: justera watt (%)<input id="hrk" type="number" inputmode="numeric" min="-40" max="40" step="5"></label>
         <label>Namn (visas i utmaningar)<input id="pname" type="text" maxlength="24" autocomplete="nickname"></label>
       </div>
-      <button class="go" id="calGo" style="width:100%;margin-top:12px">Kalibrera pulsen mot cykeln (15 min)</button>
-      <div class="ftpest"><span>Eller gissa snabbt: vet du inte din FTP? Välj det som passar bäst, så uppskattas den från vikten:</span><div class="row" id="ftpLv"></div></div>
+      <div class="ftpest"><span>Vet du inte din FTP? Kör Kalibrera puls eller FTP-test under Träna. Eller välj det som passar bäst, så uppskattas den från vikten:</span><div class="row" id="ftpLv"></div></div>
       <p class="note" id="hrprev"></p>
-    </section>
-    <section>
-      <h2>Röst under passet</h2>
+      </details>
+      <details class="fold" id="foVoice"><summary><h3>Röst under passet</h3><span id="foVoiceV"></span></summary>
       <div class="goals" id="voices"></div>
       <div id="evs"></div>
       <p class="note">Rösten är telefonens egen talsyntes, så den låter bara så bra som rösterna du har i telefonen. På iPhone: Inställningar, Hjälpmedel, Uppläst innehåll, Röster, Engelska. Ladda ner till exempel "Daniel (Förbättrad)" eller "Malcolm (Premium)". Ladda sedan om appen och välj rösten här ovanför.</p>
-    </section>
-    <section>
-      <h2>Grafik</h2>
+      </details>
+      <details class="fold" id="foGfx"><summary><h3>Grafik och film</h3><span id="foGfxV"></span></summary>
       <div class="goals" id="gfxq"></div>
       <div id="gfxlS" style="margin-top:14px"><div class="row" id="gfxl"></div></div>
       <p class="note">Gäller alla rutter. Ljuset går också att byta under passet, men inte i velodromen.</p>
-    </section>
-    <section>
-      <h2>Datakälla</h2>
-      <div class="goals" id="srcs"></div>
-      <div id="bleBox" class="hide">
-        <div class="row" style="margin-top:10px"><button class="vbtn" id="addDev">Anslut enhet</button><button class="vbtn" id="addAll">Visa alla enheter</button></div>
-        <div class="devs" id="devs"></div><div class="diag hide" id="diag"></div>
-      </div>
-      <p class="note" id="srcnote"></p>
+      <div class="film"><h3>Film från vägen</h3><label>Rutt<select id="filmR"></select></label><div id="filmV"></div></div>
+      </details>
     </section>
     <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade. Människorna i Stockholm: Microsoft Rocketbox (MIT), via rocketbox-threejs. Blad och bark: ez-tree av Daniel Greenheck (MIT).</p>
   </main>
@@ -513,19 +519,19 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="mark.js?v=20270102b"></script>
-<script src="nat.js?v=20270102b"></script>
-<script src="kbh.js?v=20270102b"></script>
-<script src="gfx.js?v=20270102b"></script>
-<script src="city.js?v=20270102b"></script>
-<script src="hall.js?v=20270102b"></script>
-<script src="velodrome.js?v=20270102b"></script>
-<script src="drone.js?v=20270102b"></script>
-<script src="look.js?v=20270102b"></script>
+<script src="mark.js?v=20270102c"></script>
+<script src="nat.js?v=20270102c"></script>
+<script src="kbh.js?v=20270102c"></script>
+<script src="gfx.js?v=20270102c"></script>
+<script src="city.js?v=20270102c"></script>
+<script src="hall.js?v=20270102c"></script>
+<script src="velodrome.js?v=20270102c"></script>
+<script src="drone.js?v=20270102c"></script>
+<script src="look.js?v=20270102c"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="line.js?v=20270102b"></script>
-<script src="resume.js?v=20270102b"></script>
-<script src="app.js?v=20270102b"></script>
+<script src="line.js?v=20270102c"></script>
+<script src="resume.js?v=20270102c"></script>
+<script src="app.js?v=20270102c"></script>
 </body>
 </html>

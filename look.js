@@ -33,7 +33,6 @@ function draw(l){return(c,w,h)=>{c.fillStyle=l.jersey;c.fillRect(0,0,w,h);c.fill
 
 /* ---------- sidan ---------- */
 let V=null,open=false,part='jersey',std=false,dirty=false,back=null;
-function card(){const l=get();return`<button class="lookcard" data-look="1"><span class="lkdots" aria-hidden="true">${['jersey','detail','shorts','helmet','frame'].map(k=>`<i style="background:${l[k]}"></i>`).join('')}</span><span><b>Välj färger och mönster</b><small>Tröja, byxor, hjälm, ram, fälgar och mer</small></span></button>`}
 function same(a,b){return Object.keys(DEF).every(k=>k==='skin'||a[k]===b[k])}
 function ui(){
   const l=get(),grp=PARTS.find(g=>g[2].some(p=>p[0]===part)),name=grp[2].find(p=>p[0]===part)[1],pal=part==='skin'?SKIN:COLORS,own=!pal.some(c=>c[0]===l[part]);
@@ -90,4 +89,4 @@ function init(ctx){X=ctx;$('look').addEventListener('click',e=>{const b=e.target
   $('look').addEventListener('input',e=>{if(e.target.id==='lookOwn'){put({[part]:e.target.value},true);e.target.parentElement.style.background=e.target.value}});
   $('look').addEventListener('change',e=>{if(e.target.id==='lookOwn')ui()});
   $('look').addEventListener('keydown',e=>{if(e.key==='Escape')hide();else if(e.key==='Tab'){const f=[...$('look').querySelectorAll('button,input')].filter(n=>n.offsetParent),a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){z.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===z){a.focus();e.preventDefault()}}})}
-return{init,get,clean,team,draw,card}})();
+return{init,get,clean,team,draw}})();

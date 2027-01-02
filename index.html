@@ -30,7 +30,8 @@ input{font:inherit;font-size:16px}
 #nav>div{max-width:720px;margin:0 auto}
 #startbar{display:flex;align-items:center;gap:12px;padding:10px 0 4px}#startbar>span{flex:1;min-width:0;line-height:1.25}#startbar b{display:block;font:700 21px/1.1 "Barlow Condensed",Barlow,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#startbar small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #startbar .go{margin:0;flex:none;max-width:56%;padding:6px 22px;line-height:1.15}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr)}.tabs button{min-height:56px;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tabs button[aria-current=page]{color:var(--acc)}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;padding:6px;border-radius:18px;border:1px solid var(--line);background:#141d19;max-width:620px}.modes button{min-height:64px;border:0;border-radius:13px;background:none;padding:8px 10px;text-align:center}.modes b{display:block;font:700 26px/1.05 "Barlow Condensed",Barlow,sans-serif}.modes span{display:block;font-size:13px;line-height:1.25;color:var(--mute);margin-top:2px}.modes button[aria-pressed=true]{background:var(--acc);color:#140a05}.modes button[aria-pressed=true] span{color:#3a1605}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}.tabs button{min-height:56px;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tabs button[aria-current=page]{color:var(--acc)}
 .page>h1{font-size:40px;line-height:1;margin:28px 0 18px}
 main{max-width:1180px;margin:0 auto;padding:0 16px calc(144px + env(safe-area-inset-bottom))}
 section{margin-top:22px}
@@ -55,7 +56,7 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#33475c;color:#fff}.surf.gravel{background:#8a5a2b}.surf.trail{background:#3f6b35}.surf.track{background:#8c5a1e}
 .stages .surf{position:absolute;z-index:1;top:10px;right:10px;margin:0;padding:4px 10px;font-size:14px}
 #rfilt{margin-bottom:10px;gap:8px}#rfilt .chip{min-height:44px;padding:6px 14px}
-#durs,#rdurs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}#rdurs{grid-template-columns:repeat(5,1fr)}#durs .chip,#rdurs .chip{padding:4px 0;font-size:17px}#diffs{display:grid;grid-template-columns:repeat(4,auto);gap:6px}#diffs .chip{padding:4px 0}
+#durs,#rdurs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}#rdurs{grid-template-columns:repeat(6,1fr)}#durs .chip,#rdurs .chip{padding:4px 0;font-size:17px}#diffs{display:grid;grid-template-columns:repeat(4,auto);gap:6px}#diffs .chip{padding:4px 0}
 @media (min-width:700px){#durs,#rdurs,#diffs{max-width:620px}}
 #kinds{margin-bottom:10px}
 #vevs{gap:8px}#vevs .goal[aria-pressed=false]{min-height:50px;padding:9px 12px}#vevs .goal[aria-pressed=false] :is(span,.vmore){display:none}
@@ -405,6 +406,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     </div>
   </div>
   <main>
+    <div class="modes" id="modes" role="group" aria-label="Träna eller tävla"><button data-tab="train"><b>Träna</b><span>Pass efter tid och mål</span></button><button data-tab="race"><b>Tävla</b><span>Lopp mot andra ryttare</span></button></div>
     <div id="trainUI">
       <section><h2>Hur många minuter?</h2><div class="row" id="durs"></div></section>
       <section>
@@ -475,8 +477,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   <div id="nav"><div>
     <div id="startbar"><span aria-live="polite"><b id="sbN"></b><small id="sbF"></small></span><button class="go" id="trainGo">Starta</button><button class="go" id="raceGo">Starta</button></div>
     <nav class="tabs" aria-label="Sidor">
-      <button data-tab="train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.500 7.500M9 9l3 7.500L15 9M8 6.500h2.500M15 9l-.8-3H17"/></svg>Träna</button>
-      <button data-tab="race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v6a4 4 0 0 1-8 0zM8 5H4.500c0 3.500 1.300 5 3.500 5.300M16 5h3.500c0 3.500-1.300 5-3.500 5.300M12 14v4M8 20h8"/></svg>Tävla</button>
+      <button data-tab="ride"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.500 7.500M9 9l3 7.500L15 9M8 6.500h2.500M15 9l-.8-3H17"/></svg>Cykla</button>
       <button data-tab="dev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-4 3 3 6-7M15 7h4v4"/></svg>Utveckling</button>
       <button data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Inställningar</button>
     </nav></div></div>

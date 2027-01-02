@@ -1,4 +1,4 @@
-# Spinning app (prototyp)
+# Pullaway
 
 Cykelsimulator för inomhuscykel: träningspass och lopp mot datorstyrda ryttare på Alpe d'Huez och Passo dello Stelvio i 3D.
 

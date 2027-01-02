@@ -54,8 +54,11 @@ function setup(id,sec){
 
 /* ---------- under passet ---------- */
 function create(R,sv){ // sv = ryttaren från ett pass som laddats om
-  const m=sv?sv.bud:mode();if(!m)return null;
+  const ft=R.goal==='field',m=sv?sv.bud:ft?'test':mode();if(!m)return null;
   const dirt=X.trail();let b;
+  // fälttest: ditt snabbaste test på samma bana, syns först när testet börjar
+  if(m==='test'){const e=sv?X.getLog().find(x=>x.date===sv.src):FTEST.rival(R),o=e&&trace(e);if(!o&&!sv)return null;
+    b={name:'Ditt bästa test',team:HARE,ghost:true,trace:o,src:e?e.date:'',lane:dirt?.5:1.3}}else
   if(m==='pr'){const e=sv?X.getLog().find(x=>x.date===sv.src):(best(R.id,R.total)||{}).e,o=e&&trace(e);if(!o&&!sv)return null;
     b={name:'Ditt PR',team:HARE,ghost:true,trace:o,src:e?e.date:'',lane:dirt?.5:1.3}}
   else b={name:name(),team:TEAM,lane:dirt?0:1,m:X.S.pkg,ftp:X.S.pftp,won:0,rounds:0,sv:0,vt:0,vd:0};
@@ -68,8 +71,12 @@ function bubble(b,t){const el=X.$('mateB');el.innerHTML=`<span data-raw>${X.esc(
 function say(R,b,lines,en,cool=0){if(R.speed>5||cool&&b.saidT!=null&&R.t-b.saidT<cool)return;b.saidT=R.t;const t=pick([].concat(lines));bubble(b,t);X.speak(t);if(en)X.ds('mate'+Math.round(R.t),en,0,2)}
 
 function step(R,dt){
-  const b=R.buddy;if(!b||b.done)return;const d=R.d,me=R.me,A=R.laps*d.total+me.dist;b.t+=dt;
-  if(b.bud==='pr'){const o=b.trace;if(!o){hideHare(b);return}
+  const b=R.buddy;if(!b||b.done)return;const d=R.d,me=R.me,A=R.laps*d.total+me.dist;
+  if(b.bud==='test'){if(!R.fs){b.off=1e9;b.outT=-9;return}if(!b.trace||R.fin){hideHare(b);return}b.off=0;b.outT=null}
+  b.t+=dt;
+  if(b.bud==='test'){const o=b.trace;b.abs=at(o,b.t);b.v=(at(o,b.t+.5)-at(o,Math.max(0,b.t-.5)))/Math.min(1,b.t+.5);b.gap=b.abs-A;
+    if(b.t>=o.dur){hideHare(b);if(R.speed<=5)X.toast('Ditt bästa test är i mål. Kör klart!')}}
+  else if(b.bud==='pr'){const o=b.trace;if(!o){hideHare(b);return}
     b.abs=at(o,b.t);b.v=(at(o,b.t+.5)-at(o,Math.max(0,b.t-.5)))/Math.min(1,b.t+.5);b.gap=b.abs-A;
     const lead=b.gap<-8?1:b.gap>8?-1:0;if(lead&&lead!==b.lead){if(b.lead&&b.t>30&&R.speed<=5){X.speak(lead>0?'Du är förbi ditt PR':'Ditt PR är förbi dig, ta det tillbaka');X.ds('pr'+lead,lead>0?"You're ahead of your best ride! Keep it going!":"Your best ride just came past. Go and get it back!",60,2)}b.lead=lead}
     if(b.t>=o.dur){b.res={m:A-o.D[o.D.length-1],t:o.dur};hideHare(b);if(R.t<R.total-5&&R.speed<=5)X.toast(`Ditt PR slutar här. Du är ${Math.abs(Math.round(b.res.m))} m ${b.res.m>=0?'före':'efter'}. Nu kör du längre än du gjort här förut!`)}
@@ -123,8 +130,8 @@ function chat(R,b,c){
 function hud(R){
   const el=X.$('clockD'),b=R.buddy;if(!b){el.className='hide';return}
   let t='',l='',k='led';
-  if(b.bud==='pr'){if(!b.done&&b.trace){const A=R.laps*R.d.total+R.me.dist,w=when(b.trace,A),x=w==null?null:b.t-w;
-    if(b.t>5){t=x==null?`+${Math.round(-b.gap)} m`:(x<=0?'−':'+')+X.fmt(Math.abs(x));l='mot ditt PR';k=x==null||x<=0?'led':'lag'}}}
+  if(b.bud==='pr'||b.bud==='test'&&R.fs&&!R.fin){if(!b.done&&b.trace){const A=R.laps*R.d.total+R.me.dist,w=when(b.trace,A),x=w==null?null:b.t-w;
+    if(b.t>5){t=x==null?`+${Math.round(-b.gap)} m`:(x<=0?'−':'+')+X.fmt(Math.abs(x));l=b.bud==='pr'?'mot ditt PR':'mot bästa testet';k=x==null||x<=0?'led':'lag'}}}
   else if(b.bud==='chase'&&b.ch){if(b.ch.got){t='Ikapp!';l=`${b.won} av ${b.rounds}`}else if(b.gap>1){t=`${Math.round(b.gap)} m`;l='till '+b.name;k='lag'}}
   else if(b.bud==='pace'&&b.gap>8){t=`${Math.round(b.gap)} m`;l='till '+b.name;k='lag'}
   el.className=t?k:'hide';el.innerHTML=t?`${t}<small>${X.esc(l)}</small>`:''}

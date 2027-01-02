@@ -862,7 +862,7 @@ function buildWorld(id,course,A,gfx){
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
   if(gfx)GFX.ready(course);
-  DRONE.build({scene,d:course,h:W.rh,loop:!!(ROUTES.find(r=>r.id===id)||{}).loop,trail:SURFK==='trail',$,lerpArr,gradeAt,routeFrame,terrainH,CALM});
+  DRONE.build({zoomK,zoomUI,scene,d:course,h:W.rh,loop:!!(ROUTES.find(r=>r.id===id)||{}).loop,trail:SURFK==='trail',$,lerpArr,gradeAt,routeFrame,terrainH,CALM});
   resize();
 }
 function terrainH(x,y){
@@ -1519,7 +1519,7 @@ async function resumeRide(){const s=LIVE,id=s.R.id;LIVE=null;renderResume();Obje
 // Anropas när passet är uppbyggt på nytt, precis innan det rullar igång
 function restoreLive(s){RESUME.unpack(R,s.R);R.speed=1;R.paused=R.auto=S.src!=='demo';camPos=null;liveT=performance.now();
   if(R.auto){$('pause').textContent='▶';$('tip').textContent='Trampa för att fortsätta'}toast('Du fortsätter från '+fmt(R.t))}
-function startLoop(){last=performance.now();requestAnimationFrame(loop)}
+function startLoop(){placeCamera.p=null;zoomUI();last=performance.now();requestAnimationFrame(loop)}
 function loop(now){
   if(!R)return;
   const rdt=Math.min(.1,(now-last)/1000);last=now;
@@ -1562,10 +1562,18 @@ function updateRiders3d(now,rdt){
     v.turn=(v.turn||0)+(clamp(Math.atan2(f.tx*n2.ty-f.ty*n2.tx,f.tx*n2.tx+f.ty*n2.ty)*.7,-.6,.6)-(v.turn||0))*Math.min(1,rdt*4);
     r.coast=(r.coast??1)+((r.braking&&!r.me?0:1)-(r.coast??1))*Math.min(1,rdt*5); // de andra slutar trampa när de bromsar
     v.bodyG.rotation.z=r.lean+Math.sin(v.phase)*(.012+.085*r.st);
-    const cad=(r.cad??(r.v>.5?88:0))*r.coast;v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done);
+    const cad=(r.cad??(r.v>.5?88:0))*r.coast;v.phase+=cad/60*Math.PI*2*rdt;v.pose(v.phase,r.st,r.dr);if(v.roll)v.roll(r.v*rdt);v.g.visible=!(r.off>R.t)&&!(r.me&&S.cam===3&&!R.done)&&!(!r.me&&S.cam<2&&zoomK()<1&&camera.position.distanceTo(v.g.position)<2.6); // den som ligger precis framför kameran skulle skymma dig
     if(v.label){const dd=camera.position.distanceTo(v.g.position);v.label.visible=dd<60&&dd>(S.cam===3?3:9)&&near.has(r)}
   }
 }
+/* ---------- zoom ----------
+   S.zoom är avståndet till cyklisten jämfört med grundläget 1, ett värde när du kör ensam, ett i lopp med andra och ett för drönaren */
+const ZOOM={solo:.55,race:1,drone:1},ZMIN=.4,ZMAX=2.2;
+const zoomKey=()=>S.cam===2?'drone':!R||R.kind!=='race'||R.itt||R.ev&&R.ev.id==='ip'||!R.all.some(r=>!r.me&&!r.ghost)?'solo':'race';
+const zoomK=()=>clamp(+(S.zoom||{})[zoomKey()]||ZOOM[zoomKey()],ZMIN,ZMAX);
+function zoomUI(){const z=zoomK(),whole=inDrone()&&DRONE.whole;$('zoomB').classList.toggle('hide',S.cam===3);$('zin').disabled=!whole&&z<=ZMIN+.001;$('zout').disabled=whole||z>=ZMAX-.001}
+function setZoom(z,keep){if(!R||S.cam===3)return;if(inDrone()&&DRONE.whole){if(z<zoomK()){DRONE.toggle();zoomUI()}return}
+  S.zoom={...S.zoom,[zoomKey()]:Math.round(clamp(z,ZMIN,ZMAX)*1000)/1000};if(!keep)save();zoomUI()}
 const inDrone=()=>S.cam===2&&DRONE.ready; // velodromen har sin egen drönarkamera
 function droneMode(){const on=inDrone();$('ride').classList.toggle('drone',on);$('wholeb').classList.toggle('hide',!on);if(on)DRONE.enter();else DRONE.leave()}
 function placeCamera(dt){
@@ -1577,18 +1585,20 @@ function placeCamera(dt){
   const la=at(25),lb=at(-20);
   let hx=la.x-lb.x,hy=la.y-lb.y;const L=Math.hypot(hx,hy)||1;hx/=L;hy/=L;
   const px=f.x,py=f.y;
+  // kameran släpar efter cyklisten i fart. Inzoomad följer den med mer, annars äter släpet upp zoomen
+  const zk=zoomK(),mp=R.me.v3d.g.position;if(camPos&&zk<1&&S.cam!==3&&placeCamera.p){const m=mp.clone().sub(placeCamera.p);if(m.length()<30){m.multiplyScalar(1-zk);camPos.add(m);camLook.add(m)}}placeCamera.p=mp.clone();
   let tgt,look;const g=gradeAt(d,D),me3=R.me;
   R.gCam=(R.gCam||0)+(g-(R.gCam||0))*Math.min(1,dt*1.2);const gc=R.gCam;
   if(S.cam===3){ // från sadeln
     const hd=(me3.v3d.phase||0),b=Math.sin(hd)*(.012+.05*(me3.st||0));tgt=new THREE.Vector3(px+f.tx*.25-f.ty*b,h+1.58+.1*(me3.st||0)+Math.abs(Math.cos(hd))*.012,-(py+f.ty*.25+f.tx*b));
     const a=at(16,lane*.6);look=new THREE.Vector3(a.x,lerpArr(W.rh,a.u)+1.15,-a.y)}
-  else if(S.cam===0){const b=at(-8),a2=at(10,0);
-    const bl=Math.hypot(b.x-px,b.y-py)||1,bk=Math.max(1,3.5/bl+.5);b.x=px+(b.x-px)*bk;b.y=py+(b.y-py)*bk; // i tvära svängar är vägen bakåt krokig: håll ändå avståndet
-    let cy=Math.max(lerpArr(W.rh,Math.max(0,D-8))+2.5,h+2.15-clamp(gc,0,.12)*6); // lägre kamera i brant backe, vägen reser sig framför dig
+  else if(S.cam===0){const b=at(-8*zk),a2=at(10,0);
+    const bl=Math.hypot(b.x-px,b.y-py)||1,bk=Math.max(1,3.5*Math.min(1,zk)/bl+.5);b.x=px+(b.x-px)*bk;b.y=py+(b.y-py)*bk; // i tvära svängar är vägen bakåt krokig: håll ändå avståndet
+    let cy=Math.max(lerpArr(W.rh,Math.max(0,D-8*zk))+1.3+1.2*zk,h+1.3+.85*zk-clamp(gc,0,.12)*6*Math.min(1,zk)); // lägre kamera i brant backe, vägen reser sig framför dig
     // lift the camera if the hillside would hide the rider
     for(let k=1;k<6;k++){const t=k/6,x=b.x+(px-b.x)*t,y=b.y+(py-b.y)*t;const lineY=cy+(h+1.2-cy)*t;const th=terrainH(x,y)+.6;if(th>lineY)cy+=(th-lineY)/(1-t)}
     tgt=new THREE.Vector3(b.x,cy,-b.y);look=new THREE.Vector3((px+a2.x)/2,h+1.0+clamp(gc,-.1,.14)*4,-((py+a2.y)/2))}
-  else{tgt=new THREE.Vector3(px+hx*6-hy*7,h+3.2,-(py+hy*6+hx*7));look=new THREE.Vector3(px,h+1,-py)}
+  else{tgt=new THREE.Vector3(px+(hx*6-hy*7)*zk,h+1.2+2*zk,-(py+(hy*6+hx*7)*zk));look=new THREE.Vector3(px,h+1,-py)}
   // kasta en blick mot det kända huset när skylten kommer upp (bara i städerna, inte på upploppet)
   if(R.gl){const G=R.gl;G.t+=R.paused?0:dt;if(G.t>6.5||d.total-D<400)R.gl=null;
     else if(!CALM&&(S.cam===0||S.cam===3)){
@@ -1677,10 +1687,18 @@ $('gapline').onclick=()=>$('boardO').classList.toggle('hide');$('boardO').onclic
 $('snd').onclick=()=>{S.sound=!S.sound;save();$('snd').textContent=S.sound?'🔊':'🔇';if(S.sound)audioInit();else{try{speechSynthesis.cancel()}catch(e){}crowdOff()}};$('snd').textContent=S.sound?'🔊':'🔇';
 $('bigb').onclick=()=>{S.bign=!S.bign;save();$('bigb').setAttribute('aria-pressed',S.bign);if(!S.bign)$('bign').classList.add('hide')};$('bigb').setAttribute('aria-pressed',!!S.bign);
 $('bign').onclick=()=>$('bigb').click();
-$('camb').onclick=()=>{S.cam=(S.cam+1)%CAMS.length;save();$('camb').textContent=CAMS[S.cam];camPos=null;droneMode()};
-$('wholeb').onclick=()=>DRONE.toggle();
+$('camb').onclick=()=>{S.cam=(S.cam+1)%CAMS.length;save();$('camb').textContent=CAMS[S.cam];camPos=null;droneMode();zoomUI()};
+$('zin').onclick=()=>setZoom(zoomK()/1.25);$('zout').onclick=()=>setZoom(zoomK()*1.25);
+{ // nyp med två fingrar på banan, eller rulla med mushjulet
+  const el=$('view');let p0=0,z0=1;const gap=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  el.addEventListener('touchstart',e=>{if(e.touches.length===2){p0=gap(e);z0=zoomK();e.preventDefault()}},{passive:false});
+  el.addEventListener('touchmove',e=>{if(e.touches.length!==2||!p0)return;if(e.cancelable)e.preventDefault();setZoom(z0*p0/Math.max(20,gap(e)),true)},{passive:false});
+  for(const k of['touchend','touchcancel'])el.addEventListener(k,()=>{if(p0){p0=0;save()}});
+  for(const k of['gesturestart','gesturechange'])el.addEventListener(k,e=>e.preventDefault()); // Safari och Bluefy zoomar annars hela sidan
+  el.addEventListener('wheel',e=>{if(!R||e.target.closest('.boardO'))return;e.preventDefault();setZoom(zoomK()*Math.exp(clamp(e.deltaY,-60,60)*.003))},{passive:false})}
+$('wholeb').onclick=()=>{DRONE.toggle();zoomUI()};
 $('cam').onclick=()=>{if(!R||!R.video)return;const V=R.video;V.show=!V.show;$('cam').textContent=V.show?'3D':'Film';$('vid').classList.toggle('hide',!V.show);$('mini').classList.toggle('hide',!V.show);if(!V.show)$('vid').pause()};
-document.addEventListener('keydown',e=>{if(!R)return;if(e.key==='ArrowUp')adjust(1);if(e.key==='ArrowDown')adjust(-1);if(e.key===' '){e.preventDefault();$('pause').click()}if(e.key==='f')$('spd').click();if(e.key==='n')$('skip').click();if(e.key==='c')$('camb').click()});
+document.addEventListener('keydown',e=>{if(!R)return;if(e.key==='ArrowUp')adjust(1);if(e.key==='ArrowDown')adjust(-1);if(e.key===' '){e.preventDefault();$('pause').click()}if(e.key==='f')$('spd').click();if(e.key==='n')$('skip').click();if(e.key==='c')$('camb').click();if(e.key==='+')$('zin').click();if(e.key==='-')$('zout').click()});
 function resetCtrls(kind){$('clockD').className='hide';$('spd').textContent='1×';$('spd').style.background='';$('spd').style.color='';$('pause').textContent='II';$('camb').textContent=CAMS[S.cam];$('skip').classList.toggle('hide',kind!=='train')}
 
 /* ---------- video sync (training) ---------- */
@@ -2168,7 +2186,7 @@ function finishStage(){
 // Förhandsvisningen visar alltid cyklisten på torr asfalt, vilken rutt man än körde senast
 LOOK.init({S,save,CALM,canvasTex,mergeGeos,labelTex,changed:()=>renderSetup(),rider:l=>{const s=SURFK;SURFK='road';try{return stdRider(l.jersey,l.detail,null,false,l)}finally{SURFK=s}}});
 // Velodromen (velodrome.js) använder samma hjälpfunktioner som loppen på väg
-VELO.init({diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
+VELO.init({zoomK,diffF:()=>(DIFFS.find(x=>x.id===S.diff)||DIFFS[2]).f,$,S,LS,esc,fmt,nf,save,TY,sur,shuffle,gauss,CALM,steadySpeed,powerFor,stepRider,draftAt,playerInputs,hrMode,fresh,recTick,stash,logSession,afterRide,fitBtn,endRide,ttLoad,ttSave,
   enterRide,restoreLive,resetCtrls,drawProfile,startLoop,commonHud,bigHud,bigAlert,speak,speakEn,ds,dsName,cheer,makeRider,myRider,mergeGeos,canvasTex,labelTex,resize,marker:drawProfileMarker,
   get R(){return R},set R(v){R=v},get W(){return W},set W(v){W=v},get scene(){return scene},set scene(v){scene=v},get camera(){return camera},set camera(v){camera=v},
   get sun(){return sunL},set sun(v){sunL=v},get renderer(){return renderer},get AC(){return AC},set TOUR(v){TOUR=v}});

@@ -76,7 +76,7 @@ function fit(pts,yaw,pitch,min){const cx=Math.cos(yaw),cy=Math.sin(yaw),cp=Math.
 const pt=(d,h,s)=>{s=clamp(s,0,d.total);return[X.lerpArr(d.x,s),X.lerpArr(h,s)+1,-X.lerpArr(d.y,s)]};
 // skyms vägen av ett berg härifrån?
 function hidden(c,pts){let n=0;for(const p of pts)for(let k=1;k<14;k++){const t=k/14.5,x=mix(p[0],c.x,t),z=mix(p[2],c.z,t);if(X.terrainH(x,-z)>mix(p[1]+3,c.y,t)){n++;break}}return n/pts.length}
-function follow(R,dt){const d=X.d,D=Math.min(R.me.dist,d.total),wrap=X.U.uWrap.value,win=Math.min(X.win,d.total),pts=[];
+function follow(R,dt){const d=X.d,D=Math.min(R.me.dist,d.total),wrap=X.U.uWrap.value,zk=X.zoomK(),win=Math.min(X.win*zk,d.total),min=X.min*zk,pts=[];
   // de närmaste hundra metrarna framåt, vid målet även det sista du kört
   for(let k=-1;k<=12;k++){let s=D+k*win/12;if(s>d.total)s=wrap?s-d.total:D-(s-d.total);pts.push(pt(d,X.h,s))}
   let mx=0,my=0;for(let k=2;k<pts.length;k++){mx+=pts[k][0]-pts[1][0];my-=pts[k][2]-pts[1][2]}
@@ -84,9 +84,9 @@ function follow(R,dt){const d=X.d,D=Math.min(R.me.dist,d.total),wrap=X.U.uWrap.v
   const want=Math.atan2(my,mx);
   if(!st)st={yaw:want,pitch:.72,wp:.72,chk:1};
   st.yaw+=clamp(wrapA(want-st.yaw)*Math.min(1,dt*.6),-.22*dt,.22*dt);
-  st.chk+=dt;if(st.chk>.5){st.chk=0;st.wp=1.3;for(const p of[.72,.9,1.08])if(hidden(fit(pts,st.yaw,p,X.min),pts)<.12){st.wp=p;break}if(st.fresh!==1){st.fresh=1;st.pitch=st.wp}}
+  st.chk+=dt;if(st.chk>.5){st.chk=0;st.wp=1.3;for(const p of[.72,.9,1.08])if(hidden(fit(pts,st.yaw,p,min),pts)<.12){st.wp=p;break}if(st.fresh!==1){st.fresh=1;st.pitch=st.wp}}
   st.pitch+=(st.wp-st.pitch)*Math.min(1,dt*.7);
-  return fit(pts,st.yaw,st.pitch,X.min)}
+  return fit(pts,st.yaw,st.pitch,min)}
 function overview(){if(X.yaw==null){let best=1e12;for(let k=0;k<24;k++){const a=Math.PI/2+k*Math.PI/12,c=fit(X.all,a,1.02,300),e=Math.hypot(...X.all[0].map((v,i)=>v-[c.x,c.y,c.z][i]))+k%24*1e-3;if(e<best){best=e;X.yaw=a}}}
   return fit(X.all,X.yaw,1.02,300)}
 function camera(dt,R,cam,look){
@@ -136,7 +136,7 @@ function draw(cv,cam,R){
 
 /* ---------- lägen ---------- */
 function show(on){if(X&&X.mesh){for(const m of X.mesh)m.visible=on;for(const c of X.clouds)c.visible=!on}}
-function btn(){const b=X.$('wholeb');b.textContent=whole?'Följ mig':'Hela rutten';b.setAttribute('aria-pressed',whole);X.$('ride').classList.toggle('whole',whole)}
+function btn(){const b=X.$('wholeb');b.textContent=whole?'Följ mig':'Hela rutten';b.setAttribute('aria-pressed',whole);X.$('ride').classList.toggle('whole',whole);X.zoomUI()}
 function setWhole(on){whole=on;auto=0;btn()}
 // när drönaren väljs syns hela rutten en stund, sedan flyger kameran ner till dig
 function enter(){st=null;rect=null;if(!X)return;X.cam=null;X.win=X.trail?600:900;X.min=X.trail?150:220;setWhole(!X.CALM);blend=whole?1:0;auto=whole?WHOLE:0}

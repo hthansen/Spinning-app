@@ -15,6 +15,8 @@ const ROUTES=[
  {id:'tremalzo',name:'Passo Tremalzo',where:'Vesio vid Gardasjön, Italien',tag:'MTB-klassiker på lerig grusväg via Passo Nota upp till 1 835 m',steep:7.2,pins:0,finish:'ARRIVO',surf:'gravel'},
  {id:'hellas',name:'Hellasgården',where:'Nackareservatet, Stockholm',tag:'MTB-runda runt Källtorpssjön på leriga stigar: Tresnåret, Russian BBQ, Stasi, CIA och Våta Vita',steep:3,pins:0,finish:'MÅL',surf:'trail',type:'gravel',loop:true,mask:true},
  {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
+ {id:'hammarby',name:'Hammarbybacken',where:'Björkhagen, Stockholm',tag:'Crossbana med många korta varv: leriga skogsvägar, serpentiner uppför skidbacken och snabb utförskörning',steep:5,pins:0,finish:'MÅL',surf:'gravel',bike:'cross',loop:true,mask:true},
+ {id:'namur',name:'Citadellet i Namur',where:'Namur, Belgien',tag:'Crossbana på kullen där världscupen brukar köras: brant utför genom skogen och lika brant upp igen',steep:6,pins:0,finish:'FINISH',surf:'gravel',bike:'cross',loop:true,mask:true},
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården, Stureplan, Kungsgatan, Sergels torg, Stadshuset och Stortorget',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
@@ -59,6 +61,8 @@ const isITT=f=>f==='prolog'||f==='itt'||f==='mtt'; // ensam mot klockan
 /* Sorts terräng en rutt har: flat, hill, mtb eller mtn. Räknas ut från underlaget, eller sätts med kind i ROUTES.
    En ny rutt i ROUTES kommer med i etapploppen av sig själv. */
 const kindOf=id=>{const r=ROUTES.find(x=>x.id===id)||{};return r.kind||(r.surf==='city'?'flat':r.surf==='track'?'track':r.surf==='gravel'||r.surf==='trail'?'mtb':'mtn')};
+// Cykeln rutten är till för: landsväg, MTB eller cross. Räknas ut från underlaget, eller sätts med bike i ROUTES
+const bikeOf=id=>{const r=ROUTES.find(x=>x.id===id)||{};return r.bike||(r.surf==='gravel'||r.surf==='trail'?'mtb':'road')};
 const FKIND={prolog:'flat',itt:'flat',sprint:'flat',flat:'flat',hill:'hill',mtb:'mtb',mtn:'mtn',mtt:'mtn'};
 /* ---------- etapplopp: vilka etapper som ingår ---------- */
 // seq = i vilken ordning etapptyperna läggs till när loppet blir längre, first/last = första och sista etappen om de ingår
@@ -113,6 +117,7 @@ const TY=r=>TYPES[r.type]||TYPES.all;
 
 let S={plthr:0,hrk:0,mode:'train',dur:60,goal:'end',src:'demo',pmax:185,prest:55,pkg:82,pftp:230,rkind:'one',rroute:'adh',diff:'mid',cam:0,rdur:30,tseed:0,tprof:'mix',tn:4,tov:{},sound:true,bign:false,name:'',voice:'ds',x4:X4T,gfx:'auto',light:'morgon'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('spin-settings')||'{}'))}catch(e){}
+if(!S.bike)S.bike=bikeOf(S.mode==='race'?S.rroute:'')==='mtb'||S.mode!=='race'&&S.rfilt==='mtb'?'mtb':'road'; // sparat före valet av cykel
 if(S.rtype&&!S.rkind0){const t=S.rtype;S.rkind=t==='tour'?'tour':t.startsWith('tt-')?'tt':'one';S.rroute=t.split('-')[1]||'adh';S.rkind0=1}
 if(S.rkind==='gt'){S.rkind='tour';S.tprof='mtn';S.tn=7}
 const LS={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')??d}catch(e){return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -237,8 +242,12 @@ function courseTxt(id,L){const d=routeData[id],n=d.x.length-1;if(!L)return'hela 
 /* ---------- setup UI ---------- */
 const VID={},TOPN=3;
 // Rutterna delas in efter terräng, samma grupper i Träna och Tävla (se kindOf)
-const KINDS=[['flat','Platt','Städer och sjö, hög fart'],['hill','Kuperat','Korta backar'],['mtn','Berg','Långa stigningar'],['mtb','Terräng','MTB och trail']];
+const KINDS=[['flat','Platt'],['hill','Kuperat'],['mtn','Berg']];
 const kindRoutes=k=>ROUTES.filter(r=>kindOf(r.id)===k);
+// Först väljer man cykel (samma val i Träna och Tävla), sedan terräng. Bara landsväg har så många banor att terrängen behövs.
+const BIKES=[['road','Landsväg','Berg och städer'],['mtb','MTB','Stig och grusväg'],['cross','Cross','Korta leriga varv']];
+const bikeRoutes=b=>ROUTES.filter(r=>bikeOf(r.id)===b&&r.surf!=='track');
+const bikeBtns=()=>BIKES.map(([k,n,d])=>`<button class="goal" data-bk="${k}" aria-pressed="${S.bike===k}"><b>${n}</b><span>${d}</span></button>`).join('');
 const routeRow=(r,{on,attr,facts,side,more})=>`<div class="ritem${on?' on':''}"><button ${attr}="${r.id}" aria-pressed="${on}"><i style="background-image:url(data/${r.id}-thumb.jpg)"></i><span><b>${r.name}</b><small>${facts}</small></span><em>${side||''}</em></button>${on&&more?`<div class="rmer">${more}</div>`:''}</div>`;
 let tab='',troute='',allRoutes=false,allRace=false,filmR=ROUTES[0].id;
 function vidPicker(id){const v=VID[id];
@@ -273,8 +282,10 @@ function routeFit0(r,goal,dur,d){
   const longR=d.total>17000,steepR=r.steep>=7.6;
   if(goal==='ftp')why='Rutten är bara kuliss, testet styrs av watt. Välj den du gillar.';
   else if(goal==='hrcal')why='Rutten är bara kuliss. Platt är bäst, då är det lättare att hålla jämnt.'+(r.steep<=2?' Den här är platt.':'');
+  else if(r.bike==='cross'&&goal!=='rec'&&goal!=='end')why+=' Korta branta stick om och om igen, du får ta i på varje varv.';
   else if(goal==='hills')why+=steepR?' Många branta partier, perfekt för backintervaller.':' Färre riktigt branta partier, intervallerna blir kortare.';
   else if(goal==='vo2'||goal==='x4'||goal==='thr'||goal==='climb')why+=steepR?' Brant, perfekt för hårda block.':' Lite flackare, bra men mindre intensiv.';
+  else if(r.bike==='cross')why+=' Korta varv med branta stick, bra för fartväxling.';
   else if(r.surf==='trail')why+=' Kurvig stig där farten är låg, du jobbar mer mot underlaget än mot backen.';
   else if(r.surf==='city')why+=' Platt stadsrunda, bra för jämn kadens och lugnare pass.';
   else if(r.kind==='hill')why+=' Korta backar med vila emellan, bra för fartväxling.';
@@ -588,9 +599,10 @@ function renderSetup(){renderResume();
   $('gfxq').innerHTML=[['auto','Automatisk','Snyggast möjligt. Dras ner av sig själv om telefonen inte hinner med.'],['hi','Högsta','Alltid full kvalitet. Drar mest batteri.'],['lo','Lätt','Färre träd och människor nära dig, lägre upplösning. Sparar batteri.'],['off','Som förut','Den gamla grafiken, bra att jämföra med.']].map(([k,n,d])=>`<button class="goal" data-gq="${k}" aria-pressed="${S.gfx===k}"><b>${n}</b><span>${d}</span></button>`).join('');
   $('gfxl').innerHTML=[...Object.entries(GFX.LIGHT).map(([k,l])=>[k,l.i+' '+l.n]),['slump','🎲 Slumpa']].map(([k,n])=>`<button class="chip" data-gl="${k}" aria-pressed="${S.light===k}">${n}</button>`).join('');$('gfxlS').classList.toggle('hide',S.gfx==='off');
   // routes
-  if(S.rfilt&&!kindRoutes(S.rfilt).length)S.rfilt='';
+  const road=S.bike==='road';if(!road||S.rfilt==='mtb'||S.rfilt&&!kindRoutes(S.rfilt).length)S.rfilt='';
+  $('bikesT').innerHTML=$('bikesR').innerHTML=bikeBtns();$('rfilt').classList.toggle('hide',!road);
   $('rfilt').innerHTML=[['','Alla'],...KINDS,['track','Bana']].map(([k,n])=>`<button class="chip" data-rf="${k}" aria-pressed="${(S.rfilt||'')===k}">${n}</button>`).join('');
-  const list=ROUTES.filter(r=>!S.rfilt||kindOf(r.id)===S.rfilt).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
+  const list=ROUTES.filter(r=>bikeOf(r.id)===S.bike&&(!S.rfilt||kindOf(r.id)===S.rfilt)).map(r=>({r,f:routeFit(r,S.goal,S.dur)})).sort((a,b)=>b.f.score-a.f.score);
   // den bästa är vald tills man väljer själv. De tre bästa räcker oftast, resten bakom en knapp.
   const sel=list.find(x=>x.r.id===troute)||list[0];
   const shown=allRoutes?list:list.filter((x,i)=>i<TOPN||x===sel||VID[x.r.id]);
@@ -609,11 +621,12 @@ function renderSetup(){renderResume();
   $('rdurH').textContent=S.rkind==='tour'?'Hur många minuter per etapp?':'Hur många minuter?';$('rdurN').textContent=!S.rdur?S.rkind==='tour'?'Du kör hela banorna. Prolog och sprint är alltid korta.':'Du kör hela banan, hur lång tid det än tar.':S.rkind==='tour'?`Vanliga etapper blir ungefär ${S.rdur} minuter. Prolog, sprint och tempo är kortare.`:'Loppet kortas så att det tar ungefär så lång tid. På bergen kör du sista biten upp till toppen.';
   // rutter som räcker för den valda tiden först
   const rl=ROUTES.map(r=>{const ok=routeData[r.id],L=ok?lenFor(r.id,S.rdur):0;return{r,L,min:ok?estTime(r.id,L)/60:0}}).map(x=>({...x,short:S.rdur&&x.min<S.rdur*.85}));
-  const kind=kindOf(S.rroute);
-  $('kinds').innerHTML=KINDS.map(([k,n,d])=>`<button class="goal" data-kr="${k}" aria-pressed="${kind===k}"><b>${n}</b><span>${d}</span></button>`).join('');
-  $('rroutes').innerHTML=[...rl.filter(x=>!x.short),...rl.filter(x=>x.short)].filter(x=>kindOf(x.r.id)===kind).filter((x,i,a)=>allRace||a.length<=TOPN+2||i<TOPN||x.r.id===S.rroute).map(({r,L,min})=>{const pb=S.rkind==='tt'?ttLoad(r.id+(L?'@'+L*10:'')).best:null,d=routeData[r.id]&&courseLen(r.id,L);
+  if(bikeOf(S.rroute)!==S.bike||S.rroute==='velodrom')S.rroute=bikeRoutes(S.bike)[0].id;
+  const kind=kindOf(S.rroute),inList=id=>bikeOf(id)===S.bike&&(!road||kindOf(id)===kind);$('kinds').classList.toggle('hide',!road);
+  $('kinds').innerHTML=KINDS.map(([k,n])=>`<button class="chip" data-kr="${k}" aria-pressed="${kind===k}">${n}</button>`).join('');
+  $('rroutes').innerHTML=[...rl.filter(x=>!x.short),...rl.filter(x=>x.short)].filter(x=>inList(x.r.id)).filter((x,i,a)=>allRace||a.length<=TOPN+2||i<TOPN||x.r.id===S.rroute).map(({r,L,min})=>{const pb=S.rkind==='tt'?ttLoad(r.id+(L?'@'+L*10:'')).best:null,d=routeData[r.id]&&courseLen(r.id,L);
     return routeRow(r,{on:S.rroute===r.id,attr:'data-rr',facts:d?`${/^sista/.test(courseTxt(r.id,L))?'Sista ':''}${nf(d.total/1000)} km · ${climbOf(d)} hm${/varv/.test(courseTxt(r.id,L))?' · '+courseTxt(r.id,L):''}`:routeErr[r.id]?'Kunde inte laddas':'Laddar …',side:d?(pb?`PB ${fmt(pb.time)}<br>`:'')+`ca ${Math.round(min)} min`:'',more:d&&`${profileSVG(d,300,40,'#ff6a2b')}<p>${r.where} · ${r.tag}</p>`})}).join('');
-  {const n=kindRoutes(kind).length;$('kmore').classList.toggle('hide',n<=TOPN+2);$('kmore').textContent=allRace?'Visa färre banor':`Visa alla ${n} banor`}
+  {const n=ROUTES.filter(r=>inList(r.id)).length;$('kmore').classList.toggle('hide',n<=TOPN+2);$('kmore').textContent=allRace?'Visa färre banor':`Visa alla ${n} banor`}
   $('chal').innerHTML=CHAL?`<div class="chal"><b>Utmaning från ${esc(CHAL.n||'en vän')}</b><span>${esc((ROUTES.find(r=>r.id===CHAL.r)||{}).name||CHAL.r)} ${CHAL.l?`(${nf(CHAL.l/1000)} km) `:''}på ${fmt(CHAL.t)}. Kör tempolopp mot vännens spökcyklist och slå tiden.</span><div class="row"><button class="go" id="chalGo">Anta utmaningen</button><button class="vbtn" id="chalX">Ta bort</button></div></div>`:'';
   const isT=S.rkind==='tour',svT=savedTour(),rt=getRT();
   $('tourBox').innerHTML=svT?tourCard(svT):'';$('contBox').innerHTML='';
@@ -657,6 +670,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='langB'){I18N.set(I18N.lang==='en'?'sv':'en');renderSetup()}
   else if(ds.tr){troute=ds.tr;renderSetup()}
   else if(b.id==='kmore'){allRace=!allRace;renderSetup();if(!allRace)$('kinds').scrollIntoView({block:'center'})}
+  else if(ds.bk){allRace=allRoutes=false;troute='';S.bike=ds.bk;save();renderSetup()}
   else if(ds.kr){allRace=false;if(kindOf(S.rroute)!==ds.kr){S.rroute=kindRoutes(ds.kr)[0].id;save();renderSetup()}}
   else if(ds.d){troute='';S.dur=+ds.d;save();renderSetup()}
   else if(ds.g){troute='';S.goal=ds.g;save();renderSetup()}
@@ -690,7 +704,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='fieldNew'){getField(getRT().gt,true);renderSetup()}
   else if(ds.rf!==undefined){allRoutes=false;troute='';S.rfilt=ds.rf;save();renderSetup()}
   else if(ds.rr){S.rroute=ds.rr;save();renderSetup()}
-  else if(b.id==='chalGo'){S.rkind='tt';S.rroute=CHAL.r;save();startRace()}
+  else if(b.id==='chalGo'){S.rkind='tt';S.rroute=CHAL.r;S.bike=bikeOf(CHAL.r);save();startRace()}
   else if(b.id==='chalX'){CHAL=null;history.replaceState(null,'',location.pathname+location.search);renderSetup()}
   else if(b.id==='contGo')resumeTour();
   else if(b.id==='resGo')resumeRide();
@@ -1452,7 +1466,7 @@ const b64d=t=>decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/
 function chalLink(){const L=LAST;if(!L||!L.trace)return null;const tr=[];let prev=0;for(let i=0;i<L.trace.length;i+=2){const v=Math.round(L.trace[i]);tr.push(v-prev);prev=v}
   return APPURL+'#utmaning='+b64e(JSON.stringify({r:L.route,...(L.cut?{l:L.cut}:{}),n:S.name||I18N.t('En vän'),t:Math.round(L.time),s:10,d:tr}))}
 let CHAL=null;
-try{const m=location.hash.match(/utmaning=([\w-]+)/);if(m){const o=JSON.parse(b64d(m[1]));let a=0;o.tr=o.d.map(x=>a+=x);o.l=Math.max(0,Math.min(60000,Math.round((+o.l||0)/500)*500));if(o.r&&o.t&&o.tr.length)CHAL=o;S.mode='race';S.rkind='tt';S.rroute=o.r}}catch(e){}
+try{const m=location.hash.match(/utmaning=([\w-]+)/);if(m){const o=JSON.parse(b64d(m[1]));let a=0;o.tr=o.d.map(x=>a+=x);o.l=Math.max(0,Math.min(60000,Math.round((+o.l||0)/500)*500));if(o.r&&o.t&&o.tr.length)CHAL=o;S.mode='race';S.rkind='tt';S.rroute=o.r;S.bike=bikeOf(o.r)}}catch(e){}
 async function shareChallenge(){const url=chalLink();if(!url)return;const L=LAST;const text=I18N.t(`Slå min tid på ${L.name}: ${fmt(L.time)}`);
   try{if(navigator.share){await navigator.share({title:I18N.t('Spinning-utmaning'),text,url});return}}catch(e){if(e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(text+' '+url);toast('Länken är kopierad. Skicka den till en vän.')}catch(e){}

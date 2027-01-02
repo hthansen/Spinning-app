@@ -19,17 +19,22 @@ input{font:inherit;font-size:16px}
 .hide{display:none!important}
 
 /* setup */
-.hero{position:relative;min-height:44vh;display:flex;align-items:flex-end;background:#16231c center/cover no-repeat;padding:28px max(16px,calc((100% - 1180px)/2)) 22px}
+.hero{position:relative;min-height:0;display:flex;align-items:flex-end;background:#16231c center/cover no-repeat;padding:22px max(16px,calc((100% - 1180px)/2)) 16px}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,20,17,.1) 0%,rgba(13,20,17,.35) 55%,var(--bg) 100%)}
 .hero>div{position:relative;z-index:1;max-width:680px}
-.hero h1{font-size:clamp(60px,11vw,104px);line-height:.9;margin:0 0 6px;text-transform:uppercase}
+.hero h1{font-size:clamp(50px,7vw,76px);line-height:.9;margin:0 0 4px;text-transform:uppercase}
 .hero p{margin:0;color:#dfe7e2;font-size:17px}
-.hero .slogan{font:600 clamp(25px,4vw,34px)/1.1 "Barlow Condensed",Barlow,sans-serif;color:#ff8a57;text-shadow:0 1px 10px rgba(0,0,0,.75);margin:0 0 14px}
-.modes{display:flex;gap:6px;margin-top:18px;background:rgba(0,0,0,.45);border-radius:999px;padding:5px;width:max-content;max-width:100%}
-.modes button{min-height:48px;padding:6px 24px;border-radius:999px;border:0;background:none;font-weight:700;font-size:17px}
-.modes button[aria-pressed=true]{background:var(--acc);color:#140a05}
-main{max-width:1180px;margin:0 auto;padding:6px 16px 60px}
-section{margin-top:28px}
+.hero .slogan{font:600 clamp(21px,3vw,27px)/1.1 "Barlow Condensed",Barlow,sans-serif;color:#ff8a57;text-shadow:0 1px 10px rgba(0,0,0,.75);margin:0}
+.hpills{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#0b110e;border-top:1px solid var(--line);padding:0 max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
+#nav>div{max-width:720px;margin:0 auto}
+#startbar{display:flex;align-items:center;gap:12px;padding:10px 0 4px}#startbar>span{flex:1;min-width:0;line-height:1.25}#startbar b{display:block;font:700 21px/1.1 "Barlow Condensed",Barlow,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#startbar small{display:block;color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#startbar .go{margin:0;flex:none;max-width:56%;padding:6px 22px;line-height:1.15}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px;padding:6px;border-radius:18px;border:1px solid var(--line);background:#141d19;max-width:620px}.modes button{min-height:64px;border:0;border-radius:13px;background:none;padding:8px 10px;text-align:center}.modes b{display:block;font:700 26px/1.05 "Barlow Condensed",Barlow,sans-serif}.modes span{display:block;font-size:13px;line-height:1.25;color:var(--mute);margin-top:2px}.modes button[aria-pressed=true]{background:var(--acc);color:#140a05}.modes button[aria-pressed=true] span{color:#3a1605}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr)}.tabs button{min-height:56px;border:0;background:none;color:var(--mute);font-size:13px;font-weight:600;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tabs button[aria-current=page]{color:var(--acc)}
+.page>h1{font-size:40px;line-height:1;margin:28px 0 18px}
+main{max-width:1180px;margin:0 auto;padding:0 16px calc(144px + env(safe-area-inset-bottom))}
+section{margin-top:22px}
 section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .row{display:flex;flex-wrap:wrap;gap:10px}
 .chip{min-height:48px;padding:8px 20px;border-radius:999px;border:1px solid var(--line);background:#16201b;font-weight:600}
@@ -43,20 +48,20 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .prof{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .prof label{display:block;font-size:14px;color:var(--mute)}
 .prof input{width:100%;margin-top:4px;padding:10px 12px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#141d19;color:var(--ink)}
-.routes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px}
-.route{border-radius:18px;overflow:hidden;background:#141d19;border:1px solid var(--line);display:flex;flex-direction:column}
-.route .pic{height:170px;background:center/cover;position:relative}
-.route .fit{position:absolute;z-index:1;top:12px;left:12px;background:rgba(0,0,0,.65);padding:4px 10px;border-radius:999px;font-weight:600;font-size:14px}
-.route .fit.top{background:var(--acc);color:#140a05}
+.rlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:8px;align-items:start}
+.ritem{border:1px solid var(--line);border-radius:14px;background:#141d19;overflow:hidden}.ritem.on{border-color:var(--acc);background:#2a1a12}
+.ritem>button{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:8px 12px 8px 8px;border:0;background:none;text-align:left}.ritem>button:focus-visible{outline-offset:-3px}
+.ritem>button>i{flex:none;width:68px;height:52px;border-radius:9px;background:#22302a center/cover}.ritem>button>span{flex:1}.ritem b{display:block;font:700 20px/1.1 "Barlow Condensed",Barlow,sans-serif}.ritem small{display:block;color:var(--mute);font-size:13px;line-height:1.3;margin-top:2px}.ritem em{flex:none;font-style:normal;font-weight:600;font-size:13px;color:var(--mute);text-align:right}.ritem.on em{color:var(--ink)}
+.ritem .rmer{padding:2px 12px 12px;font-size:14px}.ritem .rmer p{margin:6px 0 0}.ritem .rmer p+p{color:var(--mute)}
 .surf{display:inline-block;vertical-align:middle;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.02em;background:#33475c;color:#fff}.surf.gravel{background:#8a5a2b}.surf.trail{background:#3f6b35}.surf.track{background:#8c5a1e}
-.route .pic .surf,.stages .surf{position:absolute;z-index:1;top:10px;right:10px;margin:0;padding:4px 10px;font-size:14px}.route .pic .surf{top:auto;right:auto;left:12px;bottom:12px}.route .fit{right:auto}
-.rgrp{margin-bottom:14px}.rgrp>.surf{margin:0 0 8px;font-size:14px;padding:4px 10px}#rfilt{margin-bottom:12px}
+.stages .surf{position:absolute;z-index:1;top:10px;right:10px;margin:0;padding:4px 10px;font-size:14px}
+#rfilt{margin-bottom:10px;gap:8px}#rfilt .chip{min-height:44px;padding:6px 14px}
+#durs,#rdurs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}#rdurs{grid-template-columns:repeat(6,1fr)}#durs .chip,#rdurs .chip{padding:4px 0;font-size:17px}#diffs{display:grid;grid-template-columns:repeat(4,auto);gap:6px}#diffs .chip{padding:4px 0}
+@media (min-width:700px){#durs,#rdurs,#diffs{max-width:620px}}
+#kinds{margin-bottom:10px}
+#vevs{gap:8px}#vevs .goal[aria-pressed=false]{min-height:50px;padding:9px 12px}#vevs .goal[aria-pressed=false] :is(span,.vmore){display:none}
+@media (max-width:350px){#goals .goal{padding:9px 10px}#goals .goal b{font-size:19px;white-space:nowrap}#goals .goal i{margin-right:6px}}
 .splat{position:absolute;z-index:1;pointer-events:none;background:radial-gradient(circle at 40% 35%,#5a3f26,#3a2614 70%);border-radius:58% 42% 63% 37%/45% 60% 40% 55%;animation:splat 3.5s ease-in forwards}@keyframes splat{0%{opacity:.85}60%{opacity:.7}100%{opacity:0;translate:0 26px}}
-.route .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
-.route h3{margin:0;font-size:26px;line-height:1.05}
-.route .where{color:var(--mute);font-size:14px}
-.route .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute)}
-.route .stats b{display:block;color:var(--ink);font-size:20px;font-family:"Barlow Condensed"}
 .prof-svg{width:100%;height:46px;display:block}
 .go{margin-top:auto;min-height:50px;border:0;border-radius:12px;background:var(--acc);color:#140a05;font-weight:700;font-size:18px}
 .plan{display:flex;height:30px;border-radius:8px;overflow:hidden;gap:2px}
@@ -103,10 +108,10 @@ section h2{font-size:26px;margin:0 0 12px;line-height:1.1}
 .fold>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:10px}
 .fold>summary h2,.fold>summary h3{margin:0;font-size:22px;line-height:1.1;flex:none}.fold>summary span{margin-left:auto;text-align:right;color:var(--mute);font-size:14px;line-height:1.25}
 .fold>summary::after{content:"";flex:none;width:9px;height:9px;margin:-4px 3px 0 2px;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(225deg);margin-top:4px}
-#goals{grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr))}#goals .goal{min-height:52px;padding:10px 14px}#goalD{margin-bottom:0;font-size:16px}
+#goals,#rtypes,#kinds{grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:8px}#goals .goal,#rtypes .goal,#kinds .goal{min-height:50px;padding:9px 12px}#kinds .goal span{display:block;font-size:13px;line-height:1.3;margin-top:2px}#goalD,#rtypeD{margin-bottom:0;font-size:16px}
 .more{width:100%;max-width:420px;min-height:50px;margin:14px auto 0}
 .film{margin-top:20px}.film h3{margin:0 0 8px;font-size:20px}.film label{font-size:14px;color:var(--mute)}.film select{display:block;width:100%;max-width:420px;min-height:46px;margin:4px 0 10px;border-radius:10px;border:1px solid var(--line);background:#0f1714;color:var(--ink);font:inherit;font-size:16px;padding:0 10px}
-.lookbtn{display:block;margin-top:10px;min-height:48px;padding:6px 20px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.45);font-weight:700}
+.lookbtn{min-height:44px;padding:4px 16px;border-radius:999px;border:1px solid var(--line);background:rgba(0,0,0,.45);font-weight:700}
 
 .lkdots{display:inline-flex;flex:none}.lkdots i{width:24px;height:24px;border-radius:50%;border:2px solid #8a968f;margin-left:-8px}.lkdots i:first-child{margin-left:0}
 #look{position:fixed;inset:0;z-index:6;background:var(--bg);display:grid;grid-template:auto minmax(0,42fr) minmax(0,58fr)/minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
@@ -392,13 +397,13 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div>
       <h1 lang="en">Pullaway</h1>
       <p class="slogan" lang="en">Leave your limits behind.</p>
-      <div class="modes" role="group" aria-label="Läge"><button data-m="train">Träna</button><button data-m="race">Tävla</button></div>
-      <button class="lookbtn" data-look="1">🎨 Min cyklist</button>
+      <div class="hpills"><button class="lookbtn" data-look="1">🎨 Min cyklist</button><button class="lookbtn" data-tab="set" data-open="foSrc" id="srcPill"></button></div>
     </div>
   </div>
   <main>
+    <div class="modes" id="modes" role="group" aria-label="Träna eller tävla"><button data-tab="train"><b>Träna</b><span>Pass efter tid och mål</span></button><button data-tab="race"><b>Tävla</b><span>Lopp mot andra ryttare</span></button></div>
     <div id="trainUI">
-      <section><h2>Hur länge vill du cykla?</h2><div class="row" id="durs"></div></section>
+      <section><h2>Hur många minuter?</h2><div class="row" id="durs"></div></section>
       <section>
         <h2>Vad vill du träna?</h2>
         <div class="goals" id="goals"></div>
@@ -406,28 +411,26 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <div id="x4box" class="hide" style="margin-top:14px"><div class="row" id="x4steps"></div><p class="note" id="x4note"></p></div>
         <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
       </section>
-      <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="routes" id="routes"></div><button class="vbtn more" id="rmore"></button></section>
+      <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="rlist" id="routes"></div><button class="vbtn more" id="rmore"></button></section>
     </div>
     <div id="raceUI">
       <div id="chal"></div>
-      <div id="tourBox"></div>
-      <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div></section>
+      <div id="tourBox"></div><div id="contBox" style="margin-top:18px"></div>
+      <section><h2>Vilket lopp?</h2><div class="goals" id="rtypes"></div><p class="note" id="rtypeD" aria-live="polite"></p></section>
       <section id="tourS" class="hide"><h2>Vilken sorts etapplopp?</h2><div class="goals" id="tprofs"></div>
         <h2 style="margin-top:28px">Hur många etapper?</h2><div class="tnum"><button data-tn="-1" id="tless" aria-label="Färre etapper">−</button><div aria-live="polite"><b id="tnum"></b><span id="tnumL"></span></div><button data-tn="1" id="tmore" aria-label="Fler etapper">+</button></div></section>
       <section id="rdurS"><h2 id="rdurH">Hur lång tid har du?</h2><div class="row" id="rdurs"></div><p class="note" id="rdurN"></p></section>
-      <section id="rrouteS"><h2>Vilken rutt?</h2><div id="rroutes"></div></section>
+      <section id="rrouteS"><h2>Vilken bana?</h2><div class="goals" id="kinds"></div><div class="rlist" id="rroutes"></div><button class="vbtn more" id="kmore"></button></section>
       <section id="vevS" class="hide"><h2>Vilket banlopp?</h2><div class="goals" id="vevs"></div><div class="row" id="vlens" style="margin-top:12px"></div><p class="note" id="vnote"></p></section>
       <section><h2>Hur starkt motstånd?</h2><div class="row" id="diffs"></div>
         <p class="note">Ryttarnas styrka utgår från din FTP och vikt. På Medel är fältet ungefär lika starkt som du, på Extra lätt är det drygt 20 % svagare.</p></section>
-      <section><h2 id="stagesH">Ditt lopp</h2><p class="note hide" id="tsum" style="margin:0 0 12px"></p><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div>
-        <div style="margin-top:18px"><div id="contBox"></div><button class="go" id="raceGo" style="width:100%;max-width:420px">Starta loppet</button><p class="note" id="raceN"></p></div></section>
+      <section id="stagesS"><h2 id="stagesH">Ditt lopp</h2><p class="note hide" id="tsum" style="margin:0 0 12px"></p><div class="stages" id="stages"></div><div class="row" id="mixBox" style="margin-top:10px"></div><p class="note" id="raceN"></p></section>
       <section><details class="fold"><summary><h2>Startfältet</h2><span id="fieldV"></span></summary><div class="field" id="field"></div>
         <div class="row" style="margin-top:10px"><button class="vbtn" id="fieldNew">Lotta nytt startfält</button></div>
         <p class="note">Dagsformen lottas när loppet startar, så samma ryttare kan vara stark en dag och tom nästa.</p></details></section>
     </div>
-    <section><h2>Min utveckling</h2><div id="hist"></div></section>
-    <section>
-      <h2>Inställningar</h2>
+    <div id="devUI" class="page"><h1>Min utveckling</h1><div id="hist"></div></div>
+    <div id="setUI" class="page"><h1>Inställningar</h1>
       <details class="fold" id="foSrc"><summary><h3>Datakälla</h3><span id="foSrcV"></span></summary>
       <div class="goals" id="srcs"></div>
       <div id="bleBox" class="hide">
@@ -460,9 +463,16 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
       <p class="note">Gäller alla rutter. Ljuset går också att byta under passet, men inte i velodromen.</p>
       <div class="film"><h3>Film från vägen</h3><label>Rutt<select id="filmR"></select></label><div id="filmV"></div></div>
       </details>
-    </section>
     <p class="credit">Satellitbilder: Copernicus Sentinel-2 (ESA), sommaren 2023. Höjddata: Mapzen Terrain Tiles via AWS Open Data. Städernas hus, gator, vatten och träd samt stigarna vid Hellasgården: © OpenStreetMaps bidragsgivare och Overture Maps Foundation. Rutterna är bearbetade GPS-spår av de verkliga vägarna. Ryttarna är påhittade. Människorna i Stockholm: Microsoft Rocketbox (MIT), via rocketbox-threejs. Blad och bark: ez-tree av Daniel Greenheck (MIT).</p>
+    </div>
   </main>
+  <div id="nav"><div>
+    <div id="startbar"><span aria-live="polite"><b id="sbN"></b><small id="sbF"></small></span><button class="go" id="trainGo">Starta</button><button class="go" id="raceGo">Starta</button></div>
+    <nav class="tabs" aria-label="Sidor">
+      <button data-tab="ride"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6l3.500 7.500M9 9l3 7.500L15 9M8 6.500h2.500M15 9l-.8-3H17"/></svg>Cykla</button>
+      <button data-tab="dev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-4 3 3 6-7M15 7h4v4"/></svg>Utveckling</button>
+      <button data-tab="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>Inställningar</button>
+    </nav></div></div>
 </div>
 
 <div id="look" class="hide" role="dialog" aria-modal="true" aria-label="Min cyklist">
@@ -519,19 +529,19 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="mark.js?v=20270102c"></script>
-<script src="nat.js?v=20270102c"></script>
-<script src="kbh.js?v=20270102c"></script>
-<script src="gfx.js?v=20270102c"></script>
-<script src="city.js?v=20270102c"></script>
-<script src="hall.js?v=20270102c"></script>
-<script src="velodrome.js?v=20270102c"></script>
-<script src="drone.js?v=20270102c"></script>
-<script src="look.js?v=20270102c"></script>
+<script src="mark.js?v=20270102d"></script>
+<script src="nat.js?v=20270102d"></script>
+<script src="kbh.js?v=20270102d"></script>
+<script src="gfx.js?v=20270102d"></script>
+<script src="city.js?v=20270102d"></script>
+<script src="hall.js?v=20270102d"></script>
+<script src="velodrome.js?v=20270102d"></script>
+<script src="drone.js?v=20270102d"></script>
+<script src="look.js?v=20270102d"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="line.js?v=20270102c"></script>
-<script src="resume.js?v=20270102c"></script>
-<script src="app.js?v=20270102c"></script>
+<script src="line.js?v=20270102d"></script>
+<script src="resume.js?v=20270102d"></script>
+<script src="app.js?v=20270102d"></script>
 </body>
 </html>

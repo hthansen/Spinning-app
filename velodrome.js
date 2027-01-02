@@ -222,7 +222,7 @@ const GUIDE={
   omni:{go:'Scratch, temporace, utslagning och poänglopp i följd. Seger i något av de tre första ger 40 poäng, tvåan får 38, trean 36 och så vidare. I poängloppet läggs spurtpoängen till, och flest poäng totalt vinner.',
     how:['Jämna placeringar slår en seger och ett dåligt lopp.','Lägg krutet på utslagningen, där är det lätt att åka ut tidigt.','Räkna inför poängloppet: är du nära täten räcker det med några bra spurter.','Du kan vila mellan loppen, ställningen sparas.'],miss:'Att tömma sig helt i scratchen när tre lopp återstår.'}};
 const ROLL=2; // så sakta rullar den som vilar i parlopp, m/s
-let gOpen=true;
+let gOpen=false;
 function guide(id){const g=GUIDE[id],S=X.S,W=k=>Math.round(S.pftp*k/5)*5,f=t=>t.replace('{h}',W(.73)).replace('{p}',W(ipF(ipKm()))).replace('{km}',ipKm()).replace('{varv}',ipKm()*4).replace('{s}',W(1.5)).replace('{m}',W([1.3,1.22][turn()-1])).replace(/\{vv\}/g,turn()===2?'två varv':'ett varv').replace('{vs}',turn()*20);
   return`<div class="vguide" id="vguide"><h3>Reglerna</h3><p>${f(g.go)}</p><h3>Så kör du</h3><ol>${g.how.map(t=>`<li>${f(t)}</li>`).join('')}</ol><p><b>Vanligaste misstaget:</b> ${g.miss}</p>${S.src==='hr'&&id==='madison'?'<p><b>Med bara puls:</b> pulsen hinner inte upp och ned på så kort tid, så appen räknar upp watten lite när det är din tur.</p>':S.src==='hr'&&id!=='ip'&&id!=='cup'?'<p><b>Med bara puls:</b> börja dina spurter lite tidigare, för pulsen ligger några sekunder efter benen.</p>':''}</div>`}
 const LENS=[['Kort','Halva distansen eller mindre'],['Full längd','Som på VM och OS']];
@@ -529,5 +529,5 @@ function buildDerny(){const v=X.makeRider(0x1b1b1b,0xffd200,null),b=(w,h,d,c,x,y
 // Klockan som ringer för spurt och sista varvet
 function bell(n){const AC=X.AC;if(!AC||!X.S.sound||X.R.speed>5)return;for(let i=0;i<n*2;i++)for(const[f,a]of[[1180,.09],[2790,.05],[4210,.025]]){const t=AC.currentTime+i*.34,o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.0005,t+.9);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.95)}}
 
-return{init(ctx){X=ctx},pick(k){gOpen=k===evId()?!gOpen:true;X.S.vev=k},course,live:()=>({OM,CUP}),resume(s){({OM,CUP}=s.velo);return run(s.R.ev.id,s.R.all.filter(r=>!r.me&&!r.derny),s)},build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
+return{init(ctx){X=ctx},pick(k){gOpen=k===evId()?!gOpen:false;X.S.vev=k},course,live:()=>({OM,CUP}),resume(s){({OM,CUP}=s.velo);return run(s.R.ev.id,s.R.all.filter(r=>!r.me&&!r.derny),s)},build,riders,camera,profile,marker,tiles,setup,begin,fieldFor,EV,at,pt,resetCam(){cP=null;camera.p=null}};
 })();

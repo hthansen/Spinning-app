@@ -17,11 +17,15 @@ const ROUTES=[
  {id:'velamsund',name:'Röda spåret Velamsund',where:'Nacka, Stockholm',tag:'Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick',steep:4,pins:0,finish:'MÅL',surf:'trail',loop:true},
  {id:'hammarby',name:'Hammarbybacken',where:'Björkhagen, Stockholm',tag:'Crossbana med många korta varv: leriga skogsvägar, serpentiner uppför skidbacken och snabb utförskörning',steep:5,pins:0,finish:'MÅL',surf:'gravel',bike:'cross',loop:true,mask:true},
  {id:'namur',name:'Citadellet i Namur',where:'Namur, Belgien',tag:'Crossbana på kullen där världscupen brukar köras: brant utför genom skogen och lika brant upp igen',steep:6,pins:0,finish:'FINISH',surf:'gravel',bike:'cross',loop:true,mask:true},
+ {id:'koppenberg',name:'Koppenberg cross',where:'Melden, Belgien',tag:'Crossbana på Flanderns mest kända backe: upp på kullerstenen, ut på ängen och halva backen en gång till',steep:7,pins:0,finish:'FINISH',surf:'gravel',bike:'cross',loop:true,mask:true},
+ {id:'tabor',name:'Tábor',where:'Tábor, Tjeckien',tag:'Crossbana i staden där VM har körts fyra gånger: snabba gräsängar ovanför floden Lužnice med korta stigningar',steep:4,pins:0,finish:'CÍL',surf:'gravel',bike:'cross',loop:true,mask:true},
  {id:'kobenhavn',name:'Köpenhamn',where:'Runda från Rådhuspladsen, Danmark',tag:'Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'stockholm',name:'Stockholm',where:'Runda från Slottet',tag:'Strandvägen, Djurgården, Stureplan, Kungsgatan, Sergels torg, Stadshuset och Stortorget',steep:1,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'oslo',name:'Oslo',where:'Runda från Rådhuset, Norge',tag:'Bjørvika med Operaen, Munch och Barcode, Karl Johan, Slottet, Vigelandsparken och Aker Brygge',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'sydney',name:'Sydney',where:'Runda från Operahuset, Australien',tag:'Harbour Bridge åt båda hållen, Luna Park, The Rocks, Queen Victoria Building och Botaniska trädgården',steep:2,pins:0,finish:'MÅL',surf:'city',loop:true},
  {id:'valkenburg',name:'Cauberg',where:'Runda från Valkenburg, Nederländerna',tag:'Klassikerbackar som i Amstel Gold Race: Geulhemmerberg, Bemelerberg och Cauberg till mål',steep:4,pins:0,finish:'FINISH',loop:true,kind:'hill'},
+ {id:'flandern',name:'Flandern runt',where:'Runda från Paterberg, Belgien',tag:'Kullerstensbackarna som avgör Flandern runt: Koppenberg, Oude Kwaremont och Paterberg till mål',steep:4,pins:0,finish:'FINISH',loop:true,kind:'hill'},
+ {id:'ardennerna',name:'Liège–Bastogne–Liège',where:'Remouchamps till Roche-aux-Faucons, Belgien',tag:'De avgörande backarna i Ardennerna: La Redoute, Sprimont och mål uppe på Roche-aux-Faucons',steep:5,pins:0,finish:'ARRIVÉE',kind:'hill'},
  {id:'annecy',name:'Annecysjön',where:'Faverges till Annecy, Frankrike',tag:'Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt',steep:1,pins:0,finish:'ARRIVÉE',kind:'flat',mask:true},
  {id:'velodrom',name:'Velodromen',where:'Inomhusbana',tag:'250 meter träbana med 42 graders dosering i kurvorna',steep:0,pins:0,finish:'MÅL',surf:'track',loop:true}
 ];
@@ -910,7 +914,7 @@ function buildWorld(id,course,A,gfx){
   og.computeVertexNormals();scene.add(new THREE.Mesh(og,new THREE.MeshLambertMaterial({map:otex})))}
   // road
   buildRoad(d,rh);
-  W.city=null;W.sight=A.cd||(d.sn?d:null);if(!A.cd&&!nat)buildTrees(d,A.img);
+  W.city=null;W.sight=A.cd||(d.lm?{sn:d.sn||[],lm:d.lm,once:d.total<4000&&new Set()}:null);if(!A.cd&&!nat)buildTrees(d,A.img);
   buildProps(id,d,rh);
   if(course!==d&&course.idx)W.rh=Float32Array.from(course.idx,i=>rh[i]);
   W.timed=[];buildFinish(id,course);
@@ -940,7 +944,7 @@ function lineOf(d){if(d.frame)return null;let l=LINES.get(d);if(!l||l.kind!==SUR
 function cornerBrake(r,prev,dt){const m=LINE.vmax(lineOf(R.d),r.dist);r.braking=r.v>m;if(r.braking)r.v=Math.min(r.v,Math.max(m,prev-6*dt))}
 function roadPts(d){const o=[];for(let s=0;s<=d.total;s+=2.5){const f=routeFrame(d,s);if(SURFK==='city'){f.x=crArr(d.x,s);f.y=crArr(d.y,s)}o.push([f.x,f.y,f.h,f.tx,f.ty,s])}return o} // mjuka gathörn
 function buildRoad(d,rh){
-  if(W.nat&&!isDirt())return NAT.road(W.gfx.pts,W.gfx.satT);
+  if(W.nat&&!isDirt())return NAT.road(W.gfx.pts,W.gfx.satT,d.kb);
   const pts=roadPts(d);
   const across=SURFK==='trail'?[[-1.7,-.35,0],[-1.1,0,.1],[-.6,0,.22],[.6,0,.78],[1.1,0,.9],[1.7,-.35,1]]
     :SURFK==='city'?[[-5.2,-.25,0],[-4.4,0,.03],[-3.2,0,.2],[3.2,0,.8],[4.4,0,.97],[5.2,-.25,1]]
@@ -951,7 +955,7 @@ function buildRoad(d,rh){
   pts.forEach(([x,y,h,tx,ty,s],i)=>{const nx=-ty,ny=tx;across.forEach(([o,dh,u],k)=>{v.push(x+nx*o,h+dh+.05,-(y+ny*o));uv.push(u,s/(isDirt()?16:8))});
     if(i<pts.length-1)for(let k=0;k<C-1;k++){const a=i*C+k,b=a+C;idx.push(a,b,a+1,a+1,b,b+1)}});
   let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();if(W.gfx&&!W.nat)g=MARK.roadGeo(pts);
-  if(isDirt()){const mm=mudMaterial(SURFK),road=new THREE.Mesh(g,W.nat?NAT.mud(mm):mm);road.renderOrder=W.nat?-1:0;road.receiveShadow=true;scene.add(road);buildPuddles(d);return}
+  if(isDirt()){const mm=mudMaterial(SURFK),road=new THREE.Mesh(g,W.nat?NAT.mud(mm):mm);road.renderOrder=W.nat?-1:0;road.receiveShadow=true;scene.add(road);if(W.nat&&d.kb)NAT.sten(pts,d.kb);buildPuddles(d);return}
   const rt=SURFK==='city'?CITY.street(canvasTex):canvasTex(256,512,(c,w,h)=>{c.fillStyle='#6b6f5a';c.fillRect(0,0,w,h);
     const x0=w*.2,x1=w*.8;c.fillStyle='#3a3c3f';c.fillRect(x0,0,x1-x0,h);
     for(let k=0;k<5000;k++){const g2=40+Math.random()*50;c.fillStyle=`rgba(${g2},${g2},${g2+3},.5)`;c.fillRect(x0+Math.random()*(x1-x0),Math.random()*h,2,2)}
@@ -1015,6 +1019,7 @@ function muddyTex(c,k){return canvasTex(64,64,(g,w,h)=>{if(typeof c==='function'
 function buildPuddles(d){
   const trail=SURFK==='trail',v=[],nr=[],col=[],idx=[],list=[],n=16,rnd=Math.random;
   for(let s=14;s<d.total-14;s+=(trail?4:3)+rnd()*(trail?12:11)){
+    if(d.kb&&d.kb.some(([a,b])=>s>a-4&&s<b+4))continue; // kullersten
     if(Math.abs(gradeAt(d,s))>.09&&rnd()<.4)continue; // vattnet rinner undan där det är brant
     const half=trail?.5:1.75,b=(trail?.22:.3)+rnd()*(trail?.34:.75),a=b*(1.3+rnd()*2),off=(rnd()*2-1)*(half-b*.5),p1=rnd()*6,p2=rnd()*6,o=v.length/3;
     const put=(ds,dx,c)=>{const f=routeFrame(d,s+ds),q=off+dx;v.push(f.x-f.ty*q,f.h+.075,-(f.y+f.tx*q));nr.push(0,1,0);col.push(...c)};
@@ -1543,7 +1548,8 @@ function sights(){
   const i=Math.round(Math.min(R.me.dist,d.total)/10),m=(d.idx?d.idx[Math.min(i,d.idx.length-1)]:i)*10;
   if(R.sAt===m)return;const p=R.sAt;R.sAt=m;
   let st='';for(const[a,n]of c.sn)if(a<=m)st=n;R.sSt=st;
-  if(p!=null&&m>p&&m-p<200&&R.speed<=10){const l=c.lm.filter(x=>x[0]>p&&x[0]<=m).pop();if(l){$('sightN').textContent=l[1];$('sightT').textContent=l[2];el.classList.add('on');$('view').classList.add('sighting');R.sOff=performance.now()+7000;if(l.length>5)R.gl={x:l[4],y:l[5],t:0}}}
+  if(p!=null&&m>p&&m-p<200&&R.speed<=10){const l=c.lm.filter(x=>x[0]>p&&x[0]<=m).pop();if(l&&!(c.once&&c.once.has(l[0]))){if(c.once)c.once.add(l[0]); // korta varv: korten bara första varvet
+    $('sightN').textContent=l[1];$('sightT').textContent=l[2];el.classList.add('on');$('view').classList.add('sighting');R.sOff=performance.now()+7000;if(l.length>5)R.gl={x:l[4],y:l[5],t:0}}}
   if(R.sOff&&performance.now()>R.sOff){R.sOff=0;el.classList.remove('on');$('view').classList.remove('sighting')}
 }
 /* ---------- fortsätt efter omladdning ----------

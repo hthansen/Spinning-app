@@ -1356,6 +1356,102 @@ Täta kurvor, håll blicken långt fram → Tight turns, keep looking far ahead
 Hela vägen tillbaka västerut → All the way back west
 Mossad, Säpö och KGB följer tätt på varandra → Mossad, Säpö and KGB follow one after another
 Sista stigen, en dryg kilometer hem till Hellasgården → The last trail, just over a kilometre home to Hellasgården
+Kör ensam → Ride alone
+Bara du och vägen. → Just you and the road.
+Sällskap → Company
+Kör bredvid dig i din takt och pratar lite på vägen. → Rides beside you at your pace and chats a little along the way.
+Håller tempot → Sets the pace
+Kör precis så hårt som passet kräver. → Rides exactly as hard as the session asks for.
+Väntar in dig om du tappar. → Waits for you if you drop back.
+Jaga ikapp → Chase it down
+Drar iväg i varje block. → Rides off in every block.
+Ligg i målzonen så hinner du ikapp innan blocket är slut. → Stay in the target zone and you'll catch up before the block ends.
+Turas om att dra → Take turns pulling
+Ni delar på jobbet i blocken: kamraten drar, sedan är det din tur. → You share the work in the blocks: your companion pulls, then it's your turn.
+Jaga ditt PR → Chase your PR
+Ditt bästa pass på rutten kör framför dig som en hare. → Your best ride on the route goes ahead of you as a pacer.
+Vad heter kamraten? → What's your companion's name?
+Du har inget PR på {} än. → You have no PR on {} yet.
+Kör passet, så blir det haren nästa gång. → Ride the session and it becomes your pacer next time.
+Ditt PR på {}: {} på {}, från den {}. → Your PR on {}: {} in {}, from {}.
+Det är ett demopass. → It is a demo session.
+Ditt längsta pass på {} är {} på {}, från den {}. → Your longest ride on {} is {} in {}, from {}.
+Haren kör så långt, sedan är du ensam. → The pacer goes that far, then you're on your own.
+Ditt PR → Your PR
+Du är förbi ditt PR → You have passed your PR
+Ditt PR är förbi dig, ta det tillbaka → Your PR has passed you, take it back
+Ditt PR slutar här. → Your PR ends here.
+Du är 5 m före. → You are 5 m ahead.
+Du är 5 m efter. → You are 5 m behind.
+Nu kör du längre än du gjort här förut! → You're now riding further than you ever have here!
+Ta mig om du kan! → Catch me if you can!
+Nu drar jag! → I'm off!
+Häng på, jag sticker! → Come on, I'm going!
+Du tog mig! → You got me!
+Snyggt jobbat. → Nice work.
+Ikapp! → Caught!
+Starkt. → Strong.
+Där satt den! → There it is!
+Din tur att dra! → Your turn to pull!
+Jag är bakom, kör du! → I'm behind you, go!
+Jag tar över, sitt bakom. → I'll take over, sit in behind.
+Min tur, vila benen lite. → My turn, rest your legs a little.
+Jag höll undan. → I stayed away.
+Nästa tar du! → You'll get the next one!
+Nära! → Close!
+En gång till. → One more time.
+Skönt att köra ihop. → Nice to ride together.
+Kul att du är med i dag! → Good to have you along today!
+Då rullar vi i gång. → Let's get rolling.
+Bra kört i dag! → Great riding today!
+Nu rullar vi ner. → Let's cool down.
+Klart! → Done!
+Snurra benen lätt nu. → Spin the legs easy now.
+Skönt, andas lite. → Nice, take a breath.
+Snyggt block! → Nice block!
+Drick något. → Have a drink.
+Vila ordentligt nu. → Rest properly now.
+Nu kör vi! → Here we go!
+Jag är här. → I'm right here.
+Kom igen, det här tar vi ihop. → Come on, we'll do this together.
+Nytt block. → New block.
+Hitta rytmen. → Find your rhythm.
+Snart klart, håll i! → Nearly done, hold on!
+Lite till, sedan vila! → A little more, then rest!
+Brant här! → Steep here!
+Korta tramptag. → Quick, light pedalling.
+Uff, den här backen känns. → Ouch, I can feel this climb.
+Fin väg det här. → Lovely road, this.
+Hur känns benen? → How are the legs?
+Glöm inte att dricka. → Remember to drink.
+Du ser stark ut. → You look strong.
+Jämnt och fint, precis så. → Nice and steady, just like that.
+Släpp ner axlarna. → Drop your shoulders.
+Vi håller det här tillsammans. → We'll hold this together.
+mot ditt PR → vs your PR
+Mot ditt PR → Against your PR
+3 av 5 → 3 of 5
+till {} → to {}
+{} drar iväg! → {} is off!
+Jaga {}! → Chase {}!
+Din tur att dra, håll jämnt tryck → Your turn to pull, keep it steady
+{} drar, häng med → {} is pulling, stay with it
+5 m före → 5 m ahead
+5 m efter → 5 m behind
+Du tog haren! → You beat the pacer!
+Haren höll undan den här gången. → The pacer stayed away this time.
+När du slutade, efter {}. → When you stopped, after {}.
+Du jagade {} → You chased {}
+Ikapp 3 av 5 → Caught 3 of 5
+Alla! → All of them!
+Dags att höja målet? → Time to raise the target?
+Ligg i målzonen hela blocket, så hinner du. → Stay in the target zone for the whole block and you'll make it.
+Du och {} delade på jobbet → You and {} shared the work
+3 förningar → 3 [pull|pulls]
+Så många gånger var det din tur att dra. → That's how many times it was your turn to pull.
+Nytt PR på {}: → New PR on {}:
+{} på {}. → {} in {}.
+Det kan du jaga nästa gång. → You can chase it next time.
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

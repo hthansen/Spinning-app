@@ -383,6 +383,11 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
   #ride .tips{bottom:8px;padding:4px 14px;font-size:14px}
   #ride .alert{top:118px;font-size:20px;padding:4px 16px}#ride #view.compact .alert{top:60px}
 }
+/* sällskap: valet på startsidan och kamratens pratbubbla */
+#mates{gap:8px}#mates .goal{min-height:64px;padding:10px 14px}#mnameL{display:block;margin-top:12px;font-size:14px;color:var(--mute)}#mnameL input{display:block;width:100%;max-width:320px;margin-top:4px;padding:10px 12px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#141d19;color:var(--ink)}
+#view #mateB{background:#123a33;border:1px solid #2fc4a8;max-width:94%;overflow:hidden;text-overflow:ellipsis;font-size:22px}
+@media (max-width:600px),(orientation:landscape) and (max-height:500px){#view #mateB{font-size:18px;padding:3px 14px}}
+@media (orientation:landscape) and (max-height:500px){#ride .clock:has(#clockD:not(.hide)) #clockL{display:none}#ride .clock:has(#clockD:not(.hide)){flex:none}#ride #clockD{font-size:18px;margin-top:2px}#ride #clockD small{display:inline;margin-left:4px}} /* annars hamnar siffran under zoomknapparna */
 /* zoom: smal och genomskinlig så att banan syns */
 #zoomB{position:absolute;right:8px;top:52%;transform:translateY(-50%);z-index:2;display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:rgba(10,15,13,.42)}#zoomB.hide,.bigon #zoomB{display:none}
 #zoomB button{width:44px;height:44px;border:0;background:none;font-size:26px;font-weight:600;line-height:1;touch-action:manipulation}#zoomB button+button{border-top:1px solid rgba(255,255,255,.18)}#zoomB button:disabled{opacity:.35}
@@ -413,6 +418,9 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
         <div id="x4box" class="hide" style="margin-top:14px"><div class="row" id="x4steps"></div><p class="note" id="x4note"></p></div>
         <div style="margin-top:14px"><div class="plan" id="planbar"></div><div class="planlbl" id="planlbl"></div></div>
       </section>
+      <section><details class="fold" id="foMate"><summary><h2>Sällskap</h2><span id="foMateV"></span></summary>
+        <div class="goals" id="mates"></div><p class="note" id="mateN" aria-live="polite"></p>
+        <label id="mnameL">Vad heter kamraten?<input id="mname" type="text" maxlength="14" placeholder="Erik" autocomplete="off"></label></details></section>
       <section><h2>Föreslagna rutter</h2><div class="row" id="rfilt"></div><div class="rlist" id="routes"></div><button class="vbtn more" id="rmore"></button></section>
     </div>
     <div id="raceUI">
@@ -512,6 +520,7 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
     <div class="boardO hide" id="boardO"><div class="board" id="boardL"></div></div>
     <div class="bign hide" id="bign"></div>
     <div class="alert" id="alert"></div>
+    <div class="alert" id="mateB"></div>
     <div id="sightW" class="hide"><div id="sight"><b id="sightN"></b><span id="sightT"></span></div></div>
     <div class="grade" id="gradeB"></div>
     <div id="zoomB"><button id="zin" aria-label="Zooma in">+</button><button id="zout" aria-label="Zooma ut">−</button></div>
@@ -530,21 +539,22 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 
 <div id="summary" class="hide"><div class="box" id="sumbox"></div></div>
 
-<script src="i18n.js?v=20270102s"></script>
+<script src="i18n.js?v=20270102t"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
-<script src="mark.js?v=20270102s"></script>
-<script src="nat.js?v=20270102s"></script>
-<script src="kbh.js?v=20270102s"></script>
-<script src="gfx.js?v=20270102s"></script>
-<script src="city.js?v=20270102s"></script>
-<script src="hall.js?v=20270102s"></script>
-<script src="velodrome.js?v=20270102s"></script>
-<script src="drone.js?v=20270102s"></script>
-<script src="look.js?v=20270102s"></script>
+<script src="mark.js?v=20270102t"></script>
+<script src="nat.js?v=20270102t"></script>
+<script src="kbh.js?v=20270102t"></script>
+<script src="gfx.js?v=20270102t"></script>
+<script src="city.js?v=20270102t"></script>
+<script src="hall.js?v=20270102t"></script>
+<script src="velodrome.js?v=20270102t"></script>
+<script src="drone.js?v=20270102t"></script>
+<script src="look.js?v=20270102t"></script>
 <div id="hrcal" class="hrcal hide"><b id="hrcalT">Vad visar cykeln för watt?</b><span>Puls just nu: <em id="hrcalHr">–</em> slag. <i id="hrcalSub" style="font-style:normal">Håll jämnt en stund innan du skriver.</i></span>
   <div class="row"><input id="hrcalW" type="number" inputmode="numeric" min="30" max="800" placeholder="watt"><button class="vbtn" id="hrcalOk">Spara</button><button class="vbtn" id="hrcalX">Avbryt</button></div></div>
-<script src="line.js?v=20270102s"></script>
-<script src="resume.js?v=20270102s"></script>
-<script src="app.js?v=20270102s"></script>
+<script src="mate.js?v=20270102t"></script>
+<script src="line.js?v=20270102t"></script>
+<script src="resume.js?v=20270102t"></script>
+<script src="app.js?v=20270102t"></script>
 </body>
 </html>

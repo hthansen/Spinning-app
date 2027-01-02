@@ -1600,6 +1600,23 @@ Hitta ett tryck du precis kan hålla → Find an effort you can only just hold
 Håll trycket uppe, öka om du kan → Keep the pressure up, build if you can
 Testtid → Test time
 snitt 5 W → average 5 W
+Block 1 av 2 → Block 1 of 2
+Fälttest 2×8 min → Field test 2×8 min
+Fälttest, {} 2×8 min → Field test, {} 2×8 min
+Fälttest {} 2×8 min → Field test {} 2×8 min
+Det bästa blocket räknas i jämförelsen. → The best block counts in the comparison.
+Spara FTP 5 W → Save FTP 5 W
+Uppskattad FTP är 90 % av watten i det bästa blocket. → Estimated FTP is 90 % of the watts in your best block.
+Vad låg du på för watt i ditt bästa block? → What watts did you hold in your best block?
+Två block på 8 minuter där du ger allt, med 10 minuter lugnt emellan. → Two 8-minute blocks where you give it everything, with 10 easy minutes in between.
+Det bästa blocket räknas. → The best block counts.
+Allt du har i 8 minuter → Everything you've got for 8 minutes
+Testet är klart! → Test done!
+En minut kvar. → One minute left.
+Hoppa över uppvärmningen → Skip the warm-up
+Gäller bara nästa pass. → Applies to your next session only.
+Gör det bara om du redan är varm. → Only do this if you're already warm.
+Testet och 5 min nedvarvning. → The test and a 5 min cool-down.
 `;
 // Samma svenska ord, olika engelska beroende på var det står
 const CTX={'Lätt':['#gfxq,#foGfxV','Low']};

@@ -44,6 +44,34 @@ MÅL → FINISH
 🏁 Mål → 🏁 Finish
 Röda spåret Velamsund → Velamsund red trail
 Trailslinga på lerig stig genom skogen, rötter, pölar och korta branta stick → Trail loop on a muddy path through the forest, with roots, puddles and short steep kicks
+Björkhagen, Stockholm → Björkhagen in Stockholm
+Crossbana med många korta varv: leriga skogsvägar, serpentiner uppför skidbacken och snabb utförskörning → Cyclocross course with many short laps: muddy forest tracks, switchbacks up the ski slope and a fast descent
+Citadellet i Namur → Namur Citadel
+Namur, Belgien → Namur, Belgium
+Crossbana på kullen där världscupen brukar köras: brant utför genom skogen och lika brant upp igen → Cyclocross course on the hill that usually hosts the World Cup: steep down through the forest and just as steep back up
+Start och mål söder om backen → Start and finish south of the hill
+En sväng på skogsvägarna öster om backen → A loop on the forest tracks east of the hill
+Foten av backen → Foot of the hill
+Härifrån bär det uppåt i serpentiner → From here it goes up in switchbacks
+Toppen → The top
+Utför tillbaka till målet → Downhill back to the finish
+Start och mål vid Esplanaden högst upp → Start and finish by the Esplanade at the top
+Runt slottskullen → Around the castle hill
+Skogsstigen under Château de Namur → The forest path below Château de Namur
+Utför i skogen → Down through the forest
+Banans brantaste parti nedåt → The steepest descent of the course
+Vändningen → The turning point
+Längst ner, nu går det uppåt igen → The lowest point, now it goes up again
+Uppe på platån → Up on the plateau
+Sista kurvorna in mot Esplanaden → The last corners towards the Esplanade
+Vad vill du cykla? → What do you want to ride?
+Landsväg → Road
+Berg och städer → Mountains and cities
+Stig och grusväg → Trails and gravel
+Cross → Cyclocross
+Korta leriga varv → Short muddy laps
+Korta varv med branta stick, bra för fartväxling. → Short laps with steep kicks, good for changes of pace.
+Korta branta stick om och om igen, du får ta i på varje varv. → Short steep kicks over and over, you have to dig in on every lap.
 Köpenhamn → Copenhagen
 Runda från Rådhuspladsen, Danmark → Loop from Rådhuspladsen, Denmark
 Tivoli, Søerne, Den lille havfrue, Amalienborg, Nyhavn, Kongens Nytorv och Christianshavn → Tivoli, the Lakes, the Little Mermaid, Amalienborg, Nyhavn, Kongens Nytorv and Christianshavn
@@ -61,7 +89,6 @@ Snabb och platt längs sjön under alptopparna, gjord för tempo och klungspurt 
 Velodromen → The velodrome
 Inomhusbana → Indoor track
 250 meter träbana med 42 graders dosering i kurvorna → 250 metre wooden track with 42 degree banking in the turns
-Landsväg → Road
 Bana → Track
 Återhämtning → Recovery
 Lugn rullning i zon 1, kroppen får vila. → Easy spinning in zone 1, lets the body rest.

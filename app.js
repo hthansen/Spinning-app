@@ -46,8 +46,8 @@ const GOALS=[
 const X4=[{n:4,w:1,r:2,z:[80,90]},{n:4,w:2,r:2,z:[80,90]},{n:5,w:2,r:2,z:[80,90]},{n:4,w:3,r:3,z:[85,95]},{n:3,w:4,r:3,z:[85,95]},{n:4,w:4,r:3,z:[85,95]}];
 const X4T=X4.length-1,x4Lvl=l=>Math.max(0,Math.min(X4T,Math.round(+l||0)));
 const x4Dose=l=>`${X4[l].n}×${X4[l].w} min`,x4Name=l=>l===X4T?'Norskt 4×4-test':`4×4 steg ${l+1}: ${x4Dose(l)}`;
-const DURS=[20,30,45,60,75,90];
-const RDURS=[20,30,45,60,0]; // 0 = hela banan
+const DURS=[15,20,30,45,60,75,90];
+const RDURS=[15,20,30,45,60,0]; // 0 = hela banan
 const RKINDS=[
  {id:'one',name:'Endagslopp',d:'Ett lopp, nytt startfält varje gång. Först över linjen vinner.'},
  {id:'tt',name:'Tempolopp',d:'Ensam mot klockan. Du kör mot en spökcyklist från ditt bästa försök.'},
@@ -127,17 +127,18 @@ function toast(t){const m=document.createElement('div');m.className='msg';m.text
 /* ---------- workout plans ---------- */
 function seg(name,min,z,rpe,cad,kind){return{name,sec:Math.round(min*60),z,rpe,cad,kind:kind||'work'}}
 function buildPlan(goal,dur){
-  const wu=dur>=45?10:dur>=30?8:5,cd=dur>=45?5:dur>=30?4:3,main=dur-wu-cd;
+  const kort=dur<20; // 15 min: kortare uppvärmning, och blocken anpassas så att passet ryms
+  const wu=dur>=45?10:dur>=30?8:kort?4:5,cd=dur>=45?5:dur>=30?4:3,main=dur-wu-cd;
   const P=[seg('Uppvärmning',wu,[55,68],3,[85,95],'easy')];
   const reps=(w,r,mk)=>{const n=Math.max(1,Math.floor((main+r)/(w+r)));const extra=main-(n*w+(n-1)*r);
     for(let i=0;i<n;i++){P.push(mk(i,n));if(i<n-1)P.push(seg('Vila',r,[60,70],3,[85,95],'easy'))}
     if(extra>0)P.push(seg('Lugnt',extra,[60,70],3,[85,95],'easy'))};
   if(goal==='rec')P.push(seg('Lugn rullning',main,[50,60],2,[85,95]));
   else if(goal==='end')P.push(seg('Endurance',main,[62,70],4,[85,95]));
-  else if(goal==='tempo')reps(12,3,(i,n)=>seg(`Tempo ${i+1}/${n}`,12,[72,80],5,[85,95]));
+  else if(goal==='tempo'){const w=Math.min(12,main);reps(w,3,(i,n)=>seg(`Tempo ${i+1}/${n}`,w,[72,80],5,[85,95]))}
   else if(goal==='thr')reps(8,3,(i,n)=>seg(`Tröskel ${i+1}/${n}`,8,[82,89],7,[85,95]));
-  else if(goal==='vo2')reps(3,3,(i,n)=>seg(`VO2 ${i+1}/${n}`,3,[90,96],9,[95,105]));
-  else if(goal==='climb')reps(6,3,(i,n)=>seg(`Tungt tryck ${i+1}/${n}`,6,[75,84],6,[60,70]));
+  else if(goal==='vo2')reps(3,kort?2:3,(i,n)=>seg(`VO2 ${i+1}/${n}`,3,[90,96],9,[95,105]));
+  else if(goal==='climb'){const w=kort?3:6;reps(w,kort?2:3,(i,n)=>seg(`Tungt tryck ${i+1}/${n}`,w,[75,84],6,[60,70]))}
   else if(goal==='hills')P.push(seg('Backintervaller',main,[62,70],4,[85,95],'hills'));
   else if(goal==='ftp'){P.length=0;P.push(seg('Uppvärmning',6,[55,65],3,[85,95],'easy'));const w0=Math.max(60,Math.round(S.pftp*.45/10)*10);
     for(let i=0;i<30;i++){const w=w0+i*20,f=w/S.pftp;const s1=seg(`Steg ${i+1}: ${w} W`,1,[Math.min(94,Math.round(48+f*40)),Math.min(100,Math.round(55+f*40))],Math.min(10,Math.max(3,Math.round(2+f*6))),[85,100],'ramp');s1.w=w;P.push(s1)}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Spinning prototyp</title>
+<title>Pullaway</title>
 <meta name="claude:search" content="En cykelsimulator för inomhuscykel i webbläsaren. Man cyklar kända stigningar som Alpe d'Huez och Stelvio i 3D över riktiga satellitbilder och höjddata, antingen som träningspass med puls, kadens, RPE och intervaller eller som lopp mot datorstyrda ryttare som attackerar i backarna, i endagslopp och etapplopp. Liknar Zwift och ROUVY.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -22,8 +22,9 @@ input{font:inherit;font-size:16px}
 .hero{position:relative;min-height:44vh;display:flex;align-items:flex-end;background:#16231c center/cover no-repeat;padding:28px max(16px,calc((100% - 1180px)/2)) 22px}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,20,17,.1) 0%,rgba(13,20,17,.35) 55%,var(--bg) 100%)}
 .hero>div{position:relative;z-index:1;max-width:680px}
-.hero h1{font-size:clamp(40px,7vw,64px);line-height:1;margin:0 0 10px}
+.hero h1{font-size:clamp(60px,11vw,104px);line-height:.9;margin:0 0 6px;text-transform:uppercase}
 .hero p{margin:0;color:#dfe7e2;font-size:17px}
+.hero .slogan{font:600 clamp(25px,4vw,34px)/1.1 "Barlow Condensed",Barlow,sans-serif;color:#ff8a57;text-shadow:0 1px 10px rgba(0,0,0,.75);margin:0 0 14px}
 .modes{display:flex;gap:6px;margin-top:18px;background:rgba(0,0,0,.45);border-radius:999px;padding:5px;width:max-content;max-width:100%}
 .modes button{min-height:48px;padding:6px 24px;border-radius:999px;border:0;background:none;font-weight:700;font-size:17px}
 .modes button[aria-pressed=true]{background:var(--acc);color:#140a05}
@@ -381,7 +382,8 @@ h3 .jd{width:16px;height:16px!important;margin:0 4px 0 0;vertical-align:-1px}
 <div id="setup">
   <div class="hero" id="hero">
     <div>
-      <h1>Cykla bergen hemma</h1>
+      <h1 lang="en">Pullaway</h1>
+      <p class="slogan" lang="en">Leave your limits behind.</p>
       <p>Träna med puls, kadens och RPE, eller tävla mot datorstyrda ryttare som attackerar i backarna. Allt på riktiga stigningar i 3D, byggt av satellitbilder och höjddata.</p>
       <div class="modes" role="group" aria-label="Läge"><button data-m="train">Träna</button><button data-m="race">Tävla</button></div>
       <button class="lookbtn" data-look="1">🎨 Min cyklist</button>
